@@ -19,7 +19,11 @@ import type { SourceMetadata } from '@/types/source'
 import type { TextUIPart } from 'ai'
 import { memo, useMemo, type ReactNode } from 'react'
 import { DeliveredFileCard } from '@/fork/zeroclaw/delivered-file-card'
-import { toolPartHasDeliveredFiles } from '@/fork/zeroclaw/outbound-resource-blob'
+import {
+  type DeliveredFileRef,
+  type DeliveredFilesOutput,
+  toolPartHasDeliveredFiles,
+} from '@/fork/zeroclaw/outbound-resource-blob'
 import { ArtifactMessagePart } from './artifact-message-part'
 import { CopyMessageButton } from './copy-message-button'
 import { CreatedFileVersionGroup } from './created-file-version-group'
@@ -102,6 +106,15 @@ export const mountMessageParts = (
   // Count the source parts consumed by each group. Folding a synthetic file row
   // then leaves the identities of the surrounding message parts intact.
   let nextPartIndex = 0
+  // ZeroClaw deliver_file outputs in this message, flattened in delivery order. This is the
+  // persisted source of truth text parts resolve `[N]` / deliver-uri citations against — so
+  // citations open after a reload / in later turns, with no live map.
+  const deliveredFiles: DeliveredFileRef[] = groupedParts.flatMap((part) =>
+    toolPartHasDeliveredFiles(part as ToolOrDynamicToolUIPart)
+      ? ((part as ToolOrDynamicToolUIPart).output as DeliveredFilesOutput).deliveredFiles
+      : [],
+  )
+
   groupedParts.forEach((part, index) => {
     if (part.type === 'created_files') {
       // A later save can move a filename to another row, including after intervening text.
@@ -151,6 +164,7 @@ export const mountMessageParts = (
             messageId={messageId}
             sources={sources}
             haystackReferences={haystackReferences}
+            deliveredFiles={deliveredFiles}
           />,
           partIndex,
         )
