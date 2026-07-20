@@ -24,6 +24,7 @@ import {
   type DeliveredFilesOutput,
   toolPartHasDeliveredFiles,
 } from '@/fork/zeroclaw/outbound-resource-blob'
+import { useCollapseReasoning } from '@/fork/reasoning/use-collapse-reasoning'
 import { ArtifactMessagePart } from './artifact-message-part'
 import { collectMessageAsks } from '@/widgets/ask/message-asks'
 import { CopyMessageButton } from './copy-message-button'
@@ -86,6 +87,8 @@ export const mountMessageParts = (
   haystackReferences?: HaystackReferenceMeta[],
   mcpTools?: UIMessageMetadata['mcpTools'],
   hasReply = false,
+  loadingMessage?: string,
+  collapseReasoning?: boolean,
 ) => {
   const partElements: ReactNode[] = []
   // File chips are not counted, so holding them back never moves another part's animation class.
@@ -167,6 +170,7 @@ export const mountMessageParts = (
             reasoningTime={reasoningTime}
             reasoningStartTimes={reasoningStartTimes}
             mcpTools={mcpTools}
+            collapseReasoning={collapseReasoning}
           />,
           partIndex,
         )
@@ -246,6 +250,9 @@ export const AssistantMessage = memo(
     const sources = threadSources ?? metadata?.sources
     const haystackReferences = metadata?.haystackReferences
     const mcpTools = metadata?.mcpTools
+    // Fork: collapsed-by-default reasoning preference (synced). Read here so ReasoningGroup
+    // stays a pure, context-free component (prop-driven, testable without a DB provider).
+    const collapseReasoning = useCollapseReasoning()
 
     // Memoize part element creation to prevent recreating React nodes unnecessarily
     const partElements: ReactNode[] = useMemo(
@@ -260,6 +267,8 @@ export const AssistantMessage = memo(
           haystackReferences,
           mcpTools,
           hasReply,
+          loadingMessage,
+          collapseReasoning,
         ),
       [
         groupedParts,
@@ -270,7 +279,12 @@ export const AssistantMessage = memo(
         sources,
         haystackReferences,
         mcpTools,
+<<<<<<< HEAD
         hasReply,
+=======
+        loadingMessage,
+        collapseReasoning,
+>>>>>>> 13af3a7af (feat(fork/hooks): wire collapse-reasoning preference into the reasoning UI)
       ],
     )
 
