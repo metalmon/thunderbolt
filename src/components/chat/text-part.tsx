@@ -5,7 +5,7 @@
 import { type ContentPart, type ContentPartsState, parseContentPartsIncremental } from '@/ai/widget-parser'
 import { useSmoothText } from '@/hooks/use-smooth-text'
 import { buildDeliveredCitationPlaceholders } from '@/fork/zeroclaw/delivered-citations'
-import { listDeliveredUriRefs } from '@/fork/zeroclaw/delivered-uri-ref-map'
+import { type DeliveredFileRef } from '@/fork/zeroclaw/outbound-resource-blob'
 import { findSourceByIndex, sourceToCitation } from '@/lib/source-utils'
 import {
   buildDocumentSideviewId,
@@ -43,6 +43,9 @@ type TextPartProps = {
   askOffset?: number
   /** A later message exists in the thread, so the message's ask answers have gone out. */
   hasReply?: boolean
+  /** ZeroClaw files delivered in this message, in delivery order — the persisted source
+   *  of truth for `[N]` / deliver-uri citations (see delivered-citations). */
+  deliveredFiles?: DeliveredFileRef[]
 }
 
 /**
@@ -198,6 +201,7 @@ export const TextPart = memo(
     messageAsks,
     askOffset = 0,
     hasReply = false,
+    deliveredFiles,
   }: TextPartProps) => {
     const isPartStreaming = isStreaming && part.state === 'streaming'
     const revealedText = useSmoothText(part.text, isPartStreaming)
@@ -206,7 +210,7 @@ export const TextPart = memo(
     const privateSources = usePrivateSources(sources)
     const hasNewSources = !!sources && sources.length > 0
     const hasDocumentRefs = !!haystackReferences && haystackReferences.length > 0
-    const hasDeliveredRefs = listDeliveredUriRefs().length > 0
+    const hasDeliveredRefs = !!deliveredFiles && deliveredFiles.length > 0
 
     // Thread incremental parse state across renders so a streamed part re-scans only
     // its appended tail (marker-free prose) instead of the whole growing string.
@@ -232,7 +236,7 @@ export const TextPart = memo(
       const buildPlaceholders = hasDocumentRefs
         ? (text: string, offset: number) => buildDocumentCitationPlaceholders(text, haystackReferences, offset)
         : hasDeliveredRefs
-          ? (text: string, offset: number) => buildDeliveredCitationPlaceholders(text, offset)
+          ? (text: string, offset: number) => buildDeliveredCitationPlaceholders(text, deliveredFiles, offset)
           : hasNewSources
             ? (text: string, offset: number) => buildSourceCitationPlaceholders(text, sources, offset)
             : null
@@ -267,7 +271,7 @@ export const TextPart = memo(
         hasCitations: false,
         hasText: parts.some((p) => p.type === 'text'),
       }
-    }, [text, hasNewSources, hasDocumentRefs, hasDeliveredRefs, sources, haystackReferences])
+    }, [text, hasNewSources, hasDocumentRefs, hasDeliveredRefs, sources, haystackReferences, deliveredFiles])
 
     const renderParts = useMemo(() => groupAskSequences(deduplicateLinkPreviews(processedParts)), [processedParts])
     const asksInMessage = useMemo(() => messageAsks ?? messageAsksOf(renderParts), [messageAsks, renderParts])
