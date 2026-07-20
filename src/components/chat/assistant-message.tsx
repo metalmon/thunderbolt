@@ -18,6 +18,8 @@ import type { HaystackReferenceMeta, ThunderboltUIMessage, UIMessageMetadata } f
 import type { SourceMetadata } from '@/types/source'
 import type { TextUIPart } from 'ai'
 import { memo, useMemo, type ReactNode } from 'react'
+import { DeliveredFileCard } from '@/fork/zeroclaw/delivered-file-card'
+import { toolPartHasDeliveredFiles } from '@/fork/zeroclaw/outbound-resource-blob'
 import { ArtifactMessagePart } from './artifact-message-part'
 import { collectMessageAsks } from '@/widgets/ask/message-asks'
 import { CopyMessageButton } from './copy-message-button'
@@ -170,9 +172,19 @@ export const mountMessageParts = (
         )
         break
       }
-      case 'tool':
-        appendPart(<ArtifactMessagePart part={part as ToolOrDynamicToolUIPart} />, partIndex)
+      case 'tool': {
+        // groupMessageParts lifts render_html and ACP delivered-file parts.
+        const toolPart = part as ToolOrDynamicToolUIPart
+        appendPart(
+          toolPartHasDeliveredFiles(toolPart) ? (
+            <DeliveredFileCard output={toolPart.output} />
+          ) : (
+            <ArtifactMessagePart part={toolPart} />
+          ),
+          partIndex,
+        )
         break
+      }
     }
   })
 
