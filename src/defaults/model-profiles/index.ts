@@ -8,11 +8,23 @@ import { defaultModelProfileDeepSeekV41Flash } from './deepseek-flash'
 import { defaultModelProfileGlm53 } from './glm'
 import { defaultModelProfileKimiK31Pro } from './kimi'
 import { defaultModelProfileOpus55 } from './opus'
+import {
+  defaultModelProfileGemma431b,
+  defaultModelProfileNemotron3Super,
+  defaultModelProfileNemotron3Ultra,
+  defaultModelProfileNemotronNano9b,
+} from './openrouter'
 
 export { defaultModelProfileDeepSeekV41Flash } from './deepseek-flash'
 export { defaultModelProfileGlm53 } from './glm'
 export { defaultModelProfileKimiK31Pro } from './kimi'
 export { defaultModelProfileOpus55 } from './opus'
+export {
+  defaultModelProfileGemma431b,
+  defaultModelProfileNemotron3Super,
+  defaultModelProfileNemotron3Ultra,
+  defaultModelProfileNemotronNano9b,
+} from './openrouter'
 
 /**
  * Compute hash of user-editable fields for a model profile.
@@ -48,5 +60,7 @@ export const defaultModelProfiles: ReadonlyArray<ModelProfile> = [
   defaultModelProfileOpus55,
   defaultModelProfileDeepSeekV41Flash,
   defaultModelProfileGlm53,
-  defaultModelProfileKimiK31Pro,
+  defaultModelProfileNemotron3Super,
+  defaultModelProfileNemotron3Ultra,
+  defaultModelProfileNemotronNano9b,
 ] as const
