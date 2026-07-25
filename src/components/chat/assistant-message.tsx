@@ -87,7 +87,6 @@ export const mountMessageParts = (
   haystackReferences?: HaystackReferenceMeta[],
   mcpTools?: UIMessageMetadata['mcpTools'],
   hasReply = false,
-  loadingMessage?: string,
   collapseReasoning?: boolean,
 ) => {
   const partElements: ReactNode[] = []
@@ -267,7 +266,6 @@ export const AssistantMessage = memo(
           haystackReferences,
           mcpTools,
           hasReply,
-          loadingMessage,
           collapseReasoning,
         ),
       [
@@ -279,12 +277,8 @@ export const AssistantMessage = memo(
         sources,
         haystackReferences,
         mcpTools,
-<<<<<<< HEAD
         hasReply,
-=======
-        loadingMessage,
         collapseReasoning,
->>>>>>> 13af3a7af (feat(fork/hooks): wire collapse-reasoning preference into the reasoning UI)
       ],
     )
 
