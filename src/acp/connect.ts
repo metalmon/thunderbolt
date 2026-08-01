@@ -26,6 +26,7 @@ import type { FetchFn } from '@/lib/proxy-fetch'
 import type { Agent, AgentAdapter } from '@/types/acp'
 import { getAllSkills, getSettings } from '@/dal'
 import { isAgentActive } from '@/dal/agents'
+import { filterVoiceOnlySkills } from '@/defaults/skills'
 import { getDb } from '@/db/database'
 import { createAgentUnavailableError } from '@/lib/error-utils'
 import { selectEnabledSkillDefinitions } from '@/skills/skill-tool'
@@ -48,17 +49,14 @@ export type ConnectToAgentContext = {
 
 export type ConnectToAgentDeps = BuiltInAdapterOptions & AcpAdapterDeps
 
-/** Name of the voice-only skill, withheld from the advertised set unless the
- *  voice co-pilot feature is enabled (see {@link getEnabledSkills}). */
-const voiceOnlySkillName = 'say'
-
 /**
  * Read enabled skills from the same DAL source used by the built-in agent,
  * withholding the `say` widget skill unless the voice co-pilot feature is on
- * — advertising `<widget:say>` without a live realtime session running would
- * tell the agent to speak into a session that doesn't exist. The Office skills
- * stay behind by default too: they teach the app's `run_office_script`, which an
- * external agent does not have. Row ids stay behind as well, off the wire.
+ *  (see {@link filterVoiceOnlySkills}) — advertising `<widget:say>` without a live
+ *  realtime session running would tell the agent to speak into a session that doesn't
+ *  exist. The Office skills stay behind by default too: they teach the app's
+ *  `run_office_script`, which an external agent does not have. Row ids stay behind as
+ *  well, off the wire.
  *
  * Session-start limitation: this is only evaluated when a thread's ACP
  * session is first resolved (`session/new`, or the first `resume`/`load` of
@@ -76,9 +74,7 @@ const getEnabledSkills = async () => {
     instruction,
   }))
   const { experimentalFeatureVoice } = await getSettings(db, { experimental_feature_voice: false })
-  return isVoiceCoPilotEnabled(experimentalFeatureVoice)
-    ? skills
-    : skills.filter((skill) => skill.name !== voiceOnlySkillName)
+  return filterVoiceOnlySkills(skills, isVoiceCoPilotEnabled(experimentalFeatureVoice))
 }
 
 /**
