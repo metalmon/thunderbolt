@@ -47,6 +47,7 @@ import { getActiveLocale } from '@/i18n/active-locale'
 import { extractLastUserText, loadSkillTokenInstructions } from '@/skills/resolve-skill-system-messages'
 import { createSkillTool, selectEnabledSkillDefinitions, type RequestSkillDefinition } from '@/skills/skill-tool'
 import { loadPerSendNotes } from './per-send-notes'
+import { speakSayWidgets } from '@/voice/say-loop'
 import { isVoiceCoPilotEnabled, isVoiceModeActive, voiceModeSystemNote } from '@/voice/voice-mode'
 import { getDb } from '@/db/database'
 import { getLocalSetting } from '@/stores/local-settings-store'
@@ -1140,6 +1141,19 @@ export const aiFetchStreamingResponse = async ({
         abortSignal,
         onStepFinish: () => {
           telemetry?.recordStep()
+        },
+        onFinish: (finish) => {
+          console.info('finish', {
+            text: finish.text,
+            finishReason: finish.finishReason,
+            toolCallCount: finish.toolCalls?.length || 0,
+            usage: finish.totalUsage,
+          })
+
+          // Speak any `<widget:say>` tag the reply carries through the live
+          // realtime voice session (no-op when voice isn't active). See
+          // `say-loop.ts` — reuses the widget extractor, no bespoke parsing.
+          speakSayWidgets(finish.text)
         },
         onError: ({ error }) => {
           console.error('streamText error', { kind: classifyErrorKind(error) ?? 'unknown' })
