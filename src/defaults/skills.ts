@@ -10,7 +10,6 @@ import { instructions as askWidgetInstruction } from '@/widgets/ask/instructions
 import { instructions as connectIntegrationWidgetInstruction } from '@/widgets/connect-integration/instructions'
 import { instructions as linkPreviewWidgetInstruction } from '@/widgets/link-preview/instructions'
 import { instructions as mapWidgetInstruction } from '@/widgets/map/instructions'
-import { instructions as sayWidgetInstruction } from '@/widgets/say/instructions'
 import { instructions as weatherForecastWidgetInstruction } from '@/widgets/weather-forecast/instructions'
 
 /**
@@ -299,35 +298,12 @@ export const defaultSkillOfficePptx: Skill = {
   defaultHash: null,
   userId: null,
 }
-
-/**
- * Ships enabled like every other widget contract, but is only ever disclosed
- * to an agent when the voice co-pilot feature is on — see the gating filter
- * in `src/acp/connect.ts`. Without a live realtime voice session running,
- * `<widget:say>` would speak to nowhere, so the skill row exists for
- * reconciliation/UI purposes but is withheld from the advertised set.
- */
-export const defaultSkillSay: Skill = {
-  id: '01996330-0000-7000-8000-00000000000a',
-  name: 'say',
-  label: 'Say',
-  description:
-    'Use this skill when replying to a request that arrived via voice, to speak the answer aloud through the live voice session.',
-  instruction: sayWidgetInstruction,
-  enabled: 1,
-  pinnedOrder: null,
-  deletedAt: null,
-  defaultHash: null,
-  userId: null,
-}
-
 const widgetSkillIds = new Set([
   defaultSkillWeather.id,
   defaultSkillLinkPreview.id,
   defaultSkillConnectIntegration.id,
   defaultSkillAsk.id,
   defaultSkillMap.id,
-  defaultSkillSay.id,
 ])
 
 /** The Office format whose manual this build serves for each Office row, by stable id. Changing a manual needs no
@@ -391,21 +367,6 @@ export const selectOfferedSkillRows = <T extends Pick<Skill, 'id' | 'name'>>(
  * content is locked and reconciled; the user may only toggle it.
  */
 export const isContractSkillId = (id: string): boolean => isWidgetSkillId(id) || isOfficeSkillId(id)
-
-/**
- * Drop the `say` widget skill from a skill list unless the voice co-pilot
- * feature is enabled. `say` ships `enabled: 1` like every other widget
- * contract — its row always exists for reconciliation/UI purposes — but it
- * must never be *disclosed* to an agent without a live realtime voice session
- * to speak it. Shared by every skill-advertisement path so they can't drift:
- * the ACP `_meta` skills payload (`src/acp/connect.ts`) and the built-in
- * agent's skill tool + system-prompt catalog (`src/ai/fetch.ts`).
- */
-export const filterVoiceOnlySkills = <T extends { name: string }>(
-  skills: readonly T[],
-  voiceCoPilotEnabled: boolean,
-): T[] => (voiceCoPilotEnabled ? [...skills] : skills.filter((skill) => skill.name !== defaultSkillSay.name))
-
 export const defaultSkills: ReadonlyArray<Skill> = [
   defaultSkillDailyBrief,
   defaultSkillImportantEmails,
@@ -419,7 +380,6 @@ export const defaultSkills: ReadonlyArray<Skill> = [
   defaultSkillOfficeDocx,
   defaultSkillOfficeXlsx,
   defaultSkillOfficePptx,
-  defaultSkillSay,
 ] as const
 
 /**
