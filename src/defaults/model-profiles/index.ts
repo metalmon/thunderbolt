@@ -9,7 +9,6 @@ import { defaultModelProfileGlm53 } from './glm'
 import { defaultModelProfileKimiK31Pro } from './kimi'
 import { defaultModelProfileOpus55 } from './opus'
 import {
-  defaultModelProfileGemma431b,
   defaultModelProfileNemotron3Super,
   defaultModelProfileNemotron3Ultra,
   defaultModelProfileNemotronNano9b,
@@ -20,7 +19,6 @@ export { defaultModelProfileGlm53 } from './glm'
 export { defaultModelProfileKimiK31Pro } from './kimi'
 export { defaultModelProfileOpus55 } from './opus'
 export {
-  defaultModelProfileGemma431b,
   defaultModelProfileNemotron3Super,
   defaultModelProfileNemotron3Ultra,
   defaultModelProfileNemotronNano9b,
