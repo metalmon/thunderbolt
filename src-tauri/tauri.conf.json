@@ -42,6 +42,11 @@
     "publisher": "Окта Плюс",
     "shortDescription": "Volt: клиент ИИ-ассистента",
     "longDescription": "Volt, клиент ИИ-ассистента. Окта Плюс, info@oktaplus.ru",
+    "windows": {
+      "nsis": {
+        "languages": ["Russian", "English"]
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
