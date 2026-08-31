@@ -85,7 +85,14 @@ export const SlideInPanel = ({
         }
       }}
     >
-      <div className="h-full" style={{ width }}>
+      <div
+        className="h-full transition-transform duration-300 will-change-transform motion-reduce:transition-none"
+        style={{
+          width,
+          transform: open ? 'translateX(0)' : 'translateX(100%)',
+          transitionTimingFunction: slideEasing,
+        }}
+      >
         {children}
       </div>
     </aside>
