@@ -23,7 +23,6 @@ import { createClient } from '@/lib/http'
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { getClock } from '@/testing-library'
 import { assembleBuiltInModelInput, createPrompt } from '@/ai/prompt'
-import { createTurnTelemetry } from '@/ai/turn-telemetry'
 import {
   defaultSkillOfficeDocx,
   defaultSkillOfficePptx,
