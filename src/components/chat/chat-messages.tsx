@@ -26,6 +26,7 @@ import type { ThunderboltUIMessage } from '@/types'
 import { useShowCompactionSummary } from '@/content-view/context'
 import { CompactionNotice } from '../context-usage'
 import { isAskAnswersMessage } from '@/widgets/ask/lib'
+import { CanvasRegistryProvider } from '@/fork/zeroclaw/canvas-registry'
 
 const ShareDebugTranscriptAction = lazy(async () => {
   const module = await import('@/components/share-debug-transcript')
@@ -183,69 +184,71 @@ export const ChatMessages = memo(({ useChat = useChat_default }: ChatMessagesPro
   const canTurnOffTools = builtInModel !== undefined && builtInModel.id === lastUserMessage?.metadata?.modelId
 
   return (
-    <div>
-      {visibleMessages.map((message) => {
-        const isLast = message.id === lastMessage?.id
-        const checkpoint = message.metadata?.contextCompaction
-        const hideAssistant = (hasError || pendingEmptyTurnRecovery) && !message.parts?.length
+    <CanvasRegistryProvider messages={messages}>
+      <div>
+        {visibleMessages.map((message) => {
+          const isLast = message.id === lastMessage?.id
+          const checkpoint = message.metadata?.contextCompaction
+          const hideAssistant = (hasError || pendingEmptyTurnRecovery) && !message.parts?.length
 
-        return (
-          <Fragment key={message.id}>
-            {message.role === 'assistant' && !hideAssistant && (
-              <PrivateSourcesContext value={privateSourceMessageIds.has(message.id)}>
-                <AssistantMessage
-                  message={message}
-                  sources={threadSources.get(message.id)}
-                  isStreaming={isStreaming && isLast}
-                  holdFiles={holdFiles && isLast}
-                  isLastMessage={isLast && shouldUseViewportPositioning(visibleMessages.length)}
-                  isLastAssistantMessage={message.id === lastAssistantMessage?.id}
-                  hasReply={!isLast}
-                  lastAssistantAction={message.id === shareActionHostId ? shareDebugTranscriptAction : undefined}
-                  activity={isLast && compactionInLastMessage ? <CompactionNotice status="compacting" /> : undefined}
-                />
-              </PrivateSourcesContext>
-            )}
-            {/* An ask widget's answers stay out of the transcript; the card shows them. They still
+          return (
+            <Fragment key={message.id}>
+              {message.role === 'assistant' && !hideAssistant && (
+                <PrivateSourcesContext value={privateSourceMessageIds.has(message.id)}>
+                  <AssistantMessage
+                    message={message}
+                    sources={threadSources.get(message.id)}
+                    isStreaming={isStreaming && isLast}
+                    holdFiles={holdFiles && isLast}
+                    isLastMessage={isLast && shouldUseViewportPositioning(visibleMessages.length)}
+                    isLastAssistantMessage={message.id === lastAssistantMessage?.id}
+                    hasReply={!isLast}
+                    lastAssistantAction={message.id === shareActionHostId ? shareDebugTranscriptAction : undefined}
+                    activity={isLast && compactionInLastMessage ? <CompactionNotice status="compacting" /> : undefined}
+                  />
+                </PrivateSourcesContext>
+              )}
+              {/* An ask widget's answers stay out of the transcript; the card shows them. They still
                 count as the last message, so the card locks (`hasReply`) and the turn shows as active. */}
-            {message.role === 'user' && !isAskAnswersMessage(message) && (
-              <UserMessage
-                message={message}
-                lastMessageAction={message.id === shareActionHostId ? shareDebugTranscriptAction : undefined}
-                onResendAttachment={message.id === lastUserMessageId ? resendAttachment : undefined}
-              />
-            )}
-            {checkpoint?.version === 1 && (
-              <CompactionNotice status="compacted" onViewSummary={() => showCompactionSummary(checkpoint)} />
-            )}
-          </Fragment>
-        )
-      })}
+              {message.role === 'user' && !isAskAnswersMessage(message) && (
+                <UserMessage
+                  message={message}
+                  lastMessageAction={message.id === shareActionHostId ? shareDebugTranscriptAction : undefined}
+                  onResendAttachment={message.id === lastUserMessageId ? resendAttachment : undefined}
+                />
+              )}
+              {checkpoint?.version === 1 && (
+                <CompactionNotice status="compacted" onViewSummary={() => showCompactionSummary(checkpoint)} />
+              )}
+            </Fragment>
+          )
+        })}
 
-      {compacting && !compactionInLastMessage && <CompactionNotice status="compacting" />}
+        {compacting && !compactionInLastMessage && <CompactionNotice status="compacting" />}
 
-      {/* Keep a loading indicator up while remediation re-delivers + retries, so
+        {/* Keep a loading indicator up while remediation re-delivers + retries, so
           the suppressed error doesn't leave a blank gap. */}
-      {!compacting && (showSubmittedLoading || suppressError || pendingEmptyTurnRecovery) && (
-        <SyntheticLoadingPart isStreaming />
-      )}
+        {!compacting && (showSubmittedLoading || suppressError || pendingEmptyTurnRecovery) && (
+          <SyntheticLoadingPart isStreaming />
+        )}
 
-      {/* Show error message if there's an error and remediation isn't taking over */}
-      {hasError && !suppressError && (
-        <ErrorMessage
-          retryCount={retryCount}
-          retriesExhausted={retriesExhausted}
-          error={chatError}
-          onRetry={() => regenerate()}
-          deliveryExhausted={deliveryExhausted}
-          onTurnOffTools={canTurnOffTools ? () => turnOffTools(sessionId) : undefined}
-          isTurningOffTools={isTurningOffTools}
-        />
-      )}
+        {/* Show error message if there's an error and remediation isn't taking over */}
+        {hasError && !suppressError && (
+          <ErrorMessage
+            retryCount={retryCount}
+            retriesExhausted={retriesExhausted}
+            error={chatError}
+            onRetry={() => regenerate()}
+            deliveryExhausted={deliveryExhausted}
+            onTurnOffTools={canTurnOffTools ? () => turnOffTools(sessionId) : undefined}
+            isTurningOffTools={isTurningOffTools}
+          />
+        )}
 
-      {/* Floating "Reply" button over any text selection within a response. */}
-      <QuoteReplyButton />
-    </div>
+        {/* Floating "Reply" button over any text selection within a response. */}
+        <QuoteReplyButton />
+      </div>
+    </CanvasRegistryProvider>
   )
 })
 
