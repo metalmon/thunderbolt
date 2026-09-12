@@ -16,7 +16,7 @@ import { ResponsivePopover } from '@/components/ui/responsive-popover'
 import { SearchInput } from '@/components/ui/search-input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { maxPinnedSkills } from '@/dal'
-import { isContractSkillId, isWidgetSkillId, skillInstruction } from '@/defaults/skills'
+import { isContractSkillId, isOfficeSkillId, skillInstruction } from '@/defaults/skills'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { skillDisplayName, skillMatchesQuery } from '@/skills/display'
@@ -181,7 +181,12 @@ export const ChatSkillsBar = ({
   // Pinnable = enabled and not already pinned. The popover only ever lists
   // pin candidates, never a dual "pin / unpin" surface — unpin lives on the
   // chip's own dropdown.
-  const pinnable = library.filter((s) => !isContractSkillId(s.id) && isEnabled(s.id) && !pinnedSet.has(s.id))
+  // Widget skills (weather, map, …) are pin-manageable like any other: pinning is a
+  // display-only preference and never touches the model-facing widget contract, so they
+  // can be unpinned from the chip and re-pinned here. Office rows stay out — they are
+  // content the build owns, and this build never pins one. Only content-editing stays
+  // locked (see `onEdit` below).
+  const pinnable = library.filter((s) => !isOfficeSkillId(s.id) && isEnabled(s.id) && !pinnedSet.has(s.id))
   const query = addQuery.trim()
   const pinnableFiltered = pinnable.filter((s) => skillMatchesQuery(s, query))
   const pinCapReached = pinnedSet.size >= maxPinnedSkills
@@ -335,8 +340,9 @@ export const ChatSkillsBar = ({
               void loadReorderPanel()
               dispatch({ type: 'REORDER_OPENED' })
             }}
-            // This build never pins an Office skill, so a pin comes from an older build and the user may drop it.
-            onUnpin={isWidgetSkillId(skill.id) ? undefined : () => handleTogglePin(skill, 'unpin')}
+            // A pinned Office skill comes from an older build; the user may drop it, and a
+            // widget skill's pin is the user's to manage too.
+            onUnpin={() => handleTogglePin(skill, 'unpin')}
           />
         ))}
         {addControl}
