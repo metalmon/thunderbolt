@@ -8,6 +8,7 @@
     "core:app:allow-default-window-icon",
     "opener:default",
     "dialog:allow-open",
+    "opener:allow-open-path",
     "dialog:allow-save",
     "os:default",
     "deep-link:default",
