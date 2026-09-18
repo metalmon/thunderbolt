@@ -57,6 +57,9 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        // Fork: native "Save As" dialog for the document-chip "Download and open"
+        // action (see src/fork/documents/file-actions.ts).
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_haptics::init())
@@ -99,6 +102,7 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             file_search::commands::file_search_source,
             fork_page_fetch::fork_resolve_host,
             fork_page_fetch::fork_fetch_pinned,
+            commands::save_bytes_to_path,
         ]);
 
     #[cfg(debug_assertions)]
@@ -108,13 +112,6 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
         // exclude this plugin entirely so they're unaffected.
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         builder = builder.plugin(tauri_plugin_devtools::init());
-    }
-
-    // Fork: the folder picker the file-search settings page opens. Desktop only,
-    // behind the same feature as the search itself.
-    #[cfg(feature = "file-search")]
-    {
-        builder = builder.plugin(tauri_plugin_dialog::init());
     }
 
     // Native backstop for the frontend rule that keeps external links out of Linux previews.
