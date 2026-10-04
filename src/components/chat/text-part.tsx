@@ -43,7 +43,7 @@ type TextPartProps = {
   askOffset?: number
   /** A later message exists in the thread, so the message's ask answers have gone out. */
   hasReply?: boolean
-  /** ZeroClaw files delivered in this message, in delivery order — the persisted source
+  /** Volt files delivered in this message, in delivery order — the persisted source
    *  of truth for `[N]` / deliver-uri citations (see delivered-citations). */
   deliveredFiles?: DeliveredFileRef[]
 }
