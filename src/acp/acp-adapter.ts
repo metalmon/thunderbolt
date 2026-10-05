@@ -88,6 +88,10 @@ const defaultHandshakeTimeoutMs = 30_000
 /** ACP requires `cwd` on session/new + session/load. Browser clients cannot
  *  know a remote agent's absolute path, so use its launch-relative directory. */
 const sessionCwd = '.'
+/** What we announce to agents in the ACP handshake. Goes out over the wire and lands in
+ *  somebody else's allowlist (voltd's `interactive_clients`), so it carries our name. */
+const clientName = 'volt'
+const clientVersion = '0.2.0'
 
 /** Callback type the adapter invokes when the agent requests permission. The
  *  chat layer resolves it from a UI dialog; in tests it can be stubbed to
@@ -969,7 +973,9 @@ export const connectAcpAdapter = async (
         // Fork: if this turn is a canvas action, attach its MCP-Apps `_meta` so Volt
         // dispatches the tool/prompt (Wire B). The action rides the last user message's
         // metadata (picked the same way buildPromptBlocks selects the turn's user message).
-        const canvasAction = getCanvasAction([...parseRequestMessages(init)].reverse().find((m) => m.role === 'user') ?? {})
+        const canvasAction = getCanvasAction(
+          [...parseRequestMessages(init)].reverse().find((m) => m.role === 'user') ?? {},
+        )
         const response = await connection.prompt({
           sessionId,
           prompt,

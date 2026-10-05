@@ -27,6 +27,9 @@ import { openWebSocketTransport, type WebSocketFactory } from './transports/webs
 import type { AcpTransport } from './types'
 
 const protocolVersion = 1
+/** See the note in acp-adapter.ts. */
+const clientName = 'volt'
+const clientVersion = '0.2.0'
 const defaultTimeoutMs = 10000
 
 /** Minimal client handler: the probe mints at most one throwaway session and
