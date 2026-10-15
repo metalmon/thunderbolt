@@ -92,8 +92,10 @@ const authorizedAuth = (): Auth =>
 const downstream = () => {
   const closes: Array<{ code?: number; reason?: string }> = []
   const sent: unknown[] = []
+  const pings: number[] = []
   return {
     ws: {
+      ping: () => pings.push(Date.now()),
       data: {
         request: new Request('https://backend.volt.example/v1/voltd/ws?agent=crm_bot', {
           headers: { 'sec-websocket-protocol': `${wsBearerSubprotocolPrefix}${encodeWsBearer('session.sig')}` },
@@ -104,8 +106,12 @@ const downstream = () => {
     },
     closes,
     sent,
+    pings,
   }
 }
+
+/** Wait for the event loop to run the interval a few times. */
+const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Handlers whose `mint` is held open, so a test can act inside the await window. */
 const heldHandlers = (overrides: Partial<Parameters<typeof createVoltdRelayHandlers>[0]> = {}) => {
@@ -120,6 +126,32 @@ const heldHandlers = (overrides: Partial<Parameters<typeof createVoltdRelayHandl
   })
   return { handlers, release: () => release('minted') }
 }
+
+describe('voltd relay keepalive', () => {
+  // The server drops a socket idle for two minutes, and silence is normal here:
+  // an on-prem model thinks before its first token, and a person reads an answer
+  // before typing the next message. Without the heartbeat the session dies with
+  // 1006 mid-conversation and the answer is written into a closed socket.
+  it('pings while the session sits idle and stops on close', async () => {
+    const handlers = createVoltdRelayHandlers({
+      auth: authorizedAuth(),
+      service: service(),
+      gatewayUrl: 'wss://gateway.internal:8443/acp',
+      wsFactory: () => new FakeUpstream() as unknown as WebSocket,
+      keepaliveMs: 5,
+    })
+    const client = downstream()
+    await handlers.open(client.ws)
+    await tick(40)
+    const whileOpen = client.pings.length
+    expect(whileOpen).toBeGreaterThan(0)
+
+    handlers.close(client.ws, 1000)
+    const atClose = client.pings.length
+    await tick(40)
+    expect(client.pings.length).toBe(atClose)
+  })
+})
 
 describe('voltd relay handlers', () => {
   // Two distinct await windows, each needing its own guard: the close handler has

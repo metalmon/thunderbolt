@@ -74,9 +74,25 @@ type RelayState = {
   /** Armed while the gateway handshake is outstanding; cleared by whichever of
    *  open/close/error/timeout happens first. */
   connectTimer: ReturnType<typeof setTimeout> | null
+  /** Keeps an idle session alive; see `keepaliveMs` below. */
+  pingTimer: ReturnType<typeof setInterval> | null
   pending: Frame[]
   pendingBytes: number
 }
+
+/**
+ * A relayed session must survive silence. The server closes a socket idle for
+ * `idleTimeout` seconds (120 in `index.ts`, chosen for the cloud load balancer),
+ * and on this path silence is the normal case: an on-prem model can think for
+ * minutes before its first token, and a person reading an answer before typing
+ * the next message is silent for longer still. The socket then dies with 1006
+ * mid-session, the gateway finishes the turn into a closed writer and drops the
+ * answer, and the client reports a lost connection on the following message.
+ *
+ * A ping costs two frames and resets the idle timer at both ends, so the cap
+ * stops mattering instead of being traded for a larger one.
+ */
+const defaultKeepaliveMs = 30_000
 
 export type CreateVoltdRelayRoutesOptions = {
   auth: Auth
@@ -90,6 +106,8 @@ export type CreateVoltdRelayRoutesOptions = {
   observability?: ObservabilityRecorder
   /** Override the concurrent-session cap. */
   maxSessionsPerUser?: number
+  /** How often to ping an idle client. Test seam; production uses the default. */
+  keepaliveMs?: number
 }
 
 const frameBytes = (frame: Frame): number => {
@@ -138,6 +156,8 @@ export type RelayDownstream = {
   data: unknown
   send: (frame: Frame) => unknown
   close: (code?: number, reason?: string) => void
+  /** Optional: Bun's socket has it, the test double need not. */
+  ping?: (data?: unknown) => unknown
 }
 
 /** Where the per-connection state lives: on `ws.data`, which Bun keeps for the life
@@ -220,10 +240,25 @@ export const createVoltdRelayHandlers = (options: CreateVoltdRelayRoutesOptions)
         targetUrl: '',
         userId: '',
         connectTimer: null,
+        pingTimer: null,
         pending: [],
         pendingBytes: 0,
       }
       carrierOf(ws).voltdRelay = state
+
+      // Armed before the first await: the client is already connected, and the
+      // idle clock runs whether or not we finish authorizing.
+      const keepaliveMs = options.keepaliveMs ?? defaultKeepaliveMs
+      state.pingTimer = setInterval(() => {
+        if (state.closed) return
+        try {
+          ws.ping?.()
+        } catch {
+          // The socket went away between the tick and the send; `close` cleans up.
+        }
+      }, keepaliveMs)
+      // Never hold the process open for a heartbeat.
+      ;(state.pingTimer as { unref?: () => void }).unref?.()
 
       const request = (ws.data as unknown as { request?: Request }).request
       const headers = request?.headers ?? new Headers()
@@ -350,6 +385,8 @@ export const createVoltdRelayHandlers = (options: CreateVoltdRelayRoutesOptions)
       state.closed = true
       if (state.connectTimer) clearTimeout(state.connectTimer)
       state.connectTimer = null
+      if (state.pingTimer) clearInterval(state.pingTimer)
+      state.pingTimer = null
       state.pending = []
       state.pendingBytes = 0
       if (state.upstream) safeClose(state.upstream)
