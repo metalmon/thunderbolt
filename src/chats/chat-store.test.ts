@@ -744,7 +744,7 @@ describe('chat-store', () => {
 
         await useChatStore.getState().setSelectedAgent('hosted-thread', builtInAgent)
 
-        expect(getCurrentSession()?.selectedModel.id).toBe(otherStandard.id)
+        expect(getCurrentSession()?.selectedModel?.id).toBe(otherStandard.id)
       })
 
       it('keeps the model when no compatible one exists, for the composer to hold the send', async () => {
@@ -752,7 +752,7 @@ describe('chat-store', () => {
 
         await useChatStore.getState().setSelectedAgent('hosted-thread', builtInAgent)
 
-        expect(getCurrentSession()?.selectedModel.id).toBe(confidentialModel.id)
+        expect(getCurrentSession()?.selectedModel?.id).toBe(confidentialModel.id)
       })
     })
 
