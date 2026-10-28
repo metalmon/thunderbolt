@@ -3,6 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { resetTestDatabase, setupTestDatabase, teardownTestDatabase } from '@/dal/test-utils'
+import { updateSettings } from '@/dal'
+import { getDb } from '@/db/database'
 import {
   createMockChatInstance,
   createMockChatThread,
@@ -13,7 +15,7 @@ import {
 } from '@/test-utils/chat-store-mocks'
 import { createQueryTestWrapper } from '@/test-utils/react-query'
 import type { Model, ThunderboltUIMessage } from '@/types'
-import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { createElement, createRef, type ReactNode, useReducer } from 'react'
 import { BrowserRouter } from 'react-router'
@@ -1157,7 +1159,8 @@ describe('ChatPromptInput', () => {
   })
 
   describe('legacy encrypted chat on a non-built-in agent', () => {
-    const notice = "This private chat won't run on Assistant. Switch to Thunderbolt to run it."
+    // Fork: the built-in agent carries the product name (see fork/rebrand).
+    const notice = `This private chat won't run on Assistant. Switch to ${builtInAgent.name} to run it.`
 
     /** An automation thread (`isEncrypted` 1 unless overridden) ending on its unanswered prompt, on the hosted agent. */
     const renderAutomationThread = ({ isEncrypted = 1 }: { isEncrypted?: 0 | 1 } = {}) => {
@@ -1355,15 +1358,19 @@ describe('ChatPromptInput', () => {
       useConfigStore.setState({ config: {}, configLoaded: false })
     })
 
-    it(`${present ? 'shows' : 'hides'} the button in the empty composer`, () => {
+    it(`${present ? 'shows' : 'hides'} the button in the empty composer`, async () => {
       useConfigStore.setState({ config: minimalMode ? { minimalMode } : {}, configLoaded: true })
+      // Fork: the voice co-pilot is a switched-off experiment, so the button is
+      // withheld until the setting is on — this asserts the minimal-mode gate
+      // on top of that, not the setting.
+      await updateSettings(getDb(), { experimental_feature_voice: true })
       const { mockUseChat } = setupStore()
       render(
         <ChatPromptInput useChat={mockUseChat} useIsMobile={createMockUseIsMobile()} useWarmAcpCommands={noWarmUp} />,
         { wrapper: TestWrapper },
       )
 
-      expect(screen.queryByRole('button', { name: 'Start voice mode' }) !== null).toBe(present)
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Start voice mode' }) !== null).toBe(present))
     })
   })
 
