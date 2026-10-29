@@ -7,6 +7,7 @@
 // Fork: file search over the user's own folders (glossa linked in). Behind a feature
 // so the mobile targets, which have no folders to search, carry none of its tree.
 pub mod cli_installer;
+pub mod cli_path;
 #[allow(dead_code)]
 pub mod commands;
 pub mod fork_boot_log;
@@ -103,6 +104,7 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             fork_page_fetch::fork_resolve_host,
             fork_page_fetch::fork_fetch_pinned,
             commands::save_bytes_to_path,
+            commands::add_cli_dir_to_path,
             fork_boot_log::fork_boot_log,
             sandbox::store_sandbox_content,
             sandbox::revoke_sandbox_content,
