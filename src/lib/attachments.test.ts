@@ -147,10 +147,10 @@ describe('hydrateAttachmentsAsFileParts — history reduction', () => {
     // f3 (csv, latest turn) still extracts even though f1 could not be read.
     expect(texts(result[0])).toEqual([
       'summarize',
-      '[Attachment "doc.pdf" could not be read: gone]',
-      '[Attachment: "pic.png"]',
+      '[Attachment 1: "doc.pdf"] [Attachment "doc.pdf" could not be read: gone]',
+      '[Attachment 2: "pic.png"]',
     ])
-    expect(texts(result[2])).toEqual(['and this', '[Attachment 1: data.csv]', 'EXTRACTED'])
+    expect(texts(result[2])).toEqual(['and this', '[Attachment 1: "data.csv"]', 'EXTRACTED'])
   })
 
   test('the latest turn still delivers its attachment in full (here: csv as text)', async () => {
@@ -160,7 +160,7 @@ describe('hydrateAttachmentsAsFileParts — history reduction', () => {
     // Fork: the marker is its own part now, and carries the number the reply cites —
     // the raw-bytes and rasterized paths have no text to prefix. See
     // docs/development/attachment-citations.md.
-    expect(texts(u2)).toEqual(['and this', '[Attachment 1: data.csv]', 'EXTRACTED'])
+    expect(texts(u2)).toEqual(['and this', '[Attachment 1: "data.csv"]', 'EXTRACTED'])
   })
 
   test('an image on the latest turn would NOT be reduced (kept for full native delivery)', async () => {
