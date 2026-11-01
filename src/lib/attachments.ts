@@ -213,17 +213,34 @@ export const hydrateAttachmentsAsFileParts = async (
           // reader rejects. Every send re-reads the whole history, so a throw here
           // would fail the turn, burn all three auto-retries, and break even a
           // plain-text follow-up.
+          //
+          // Fork: it still OCCUPIES its number — the user sees its chip in the thread, and
+          // a numbering that shifted with the outcome of a disk read would be
+          // nondeterministic. So the note rides behind the marker instead of replacing it.
+          const undeliverable = (error?: unknown) =>
+            isCurrentTurn
+              ? [
+                  {
+                    type: 'text' as const,
+                    text: `${attachmentMarker(part.data.filename, citationIndexes.get(part) ?? 1)} ${
+                      error === undefined
+                        ? undeliverableAttachmentsNote([part.data.filename])
+                        : unreadableAttachmentNote(part.data.filename, error)
+                    }`,
+                  },
+                ]
+              : [part]
           try {
             const file = await deps.getAttachment(part.data.localFileId)
             if (!file) {
-              return [part]
+              return undeliverable()
             }
             return isCurrentTurn
               ? await hydrateCurrentAttachment(part.data, file, deps, citationIndexes.get(part) ?? 1)
               : await hydrateHistoricalAttachment(part.data, file, deps)
           } catch (error) {
             console.warn('Sending a note in place of an unreadable attachment', { filename: part.data.filename, error })
-            return [{ type: 'text' as const, text: unreadableAttachmentNote(part.data.filename, error) }]
+            return undeliverable(error)
           }
         }),
       )
