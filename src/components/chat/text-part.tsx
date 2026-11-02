@@ -328,18 +328,6 @@ export const TextPart = memo(
                 )
               }
               return (
-                <div key={`text-${index}`} className="p-4 my-2">
-                  <MemoizedMarkdown
-                    key={`${messageId}-text-${index}`}
-                    id={`${messageId}-${index}`}
-                    content={part.content}
-                    components={citationMarkdownComponents}
-                  />
-                </div>
-              )
-            }
-            if (part.type === 'widget-loading') {
-              return (
                 <div
                   key={
                     part.widget.widget === 'link-preview'
@@ -356,22 +344,6 @@ export const TextPart = memo(
         </CitationPopoverProvider>
       )
     }
-
-    // Default behavior for block-level widgets or no citations
-    return (
-      <>
-        {dedupedParts.map((contentPart, index) => {
-          if (contentPart.type === 'text') {
-            return (
-              <div key={`text-${index}`} className="p-4 my-2">
-                <MemoizedMarkdown key={`${messageId}-text`} id={messageId} content={contentPart.content} />
-              </div>
-            )
-          })}
-        </CitationContext.Provider>
-      </CitationPopoverProvider>
-    )
-  }
 
     // Default behavior for block-level widgets or no citations
     return (
@@ -414,8 +386,8 @@ export const TextPart = memo(
             )
           }
           return (
-            <div key={`text-${index}`} className="p-4 my-2">
-              <MemoizedMarkdown key={`${messageId}-text`} id={messageId} content={contentPart.content} />
+            <div key={`widget-${index}`} className="animate-in slide-in-from-bottom-2 fade-in duration-300 ease-out">
+              <WidgetRenderer widget={contentPart.widget} messageId={messageId} sources={sources} />
             </div>
           )
         })}
@@ -437,7 +409,10 @@ export const TextPart = memo(
       (Boolean(previous.isStreaming) === Boolean(next.isStreaming) &&
         Boolean(previous.hasReply) === Boolean(next.hasReply))) &&
     previous.messageAsks === next.messageAsks &&
-    previous.askOffset === next.askOffset,
+    previous.askOffset === next.askOffset &&
+    // Fork: the delivered-files prop drives its own citation builder, so it joins
+    // the inputs this renderer reads — without it a new delivery never repaints.
+    previous.deliveredFiles === next.deliveredFiles,
 )
 
 TextPart.displayName = 'TextPart'
