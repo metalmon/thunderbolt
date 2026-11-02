@@ -12,6 +12,7 @@ pub mod commands;
 pub mod fork_boot_log;
 #[cfg(feature = "file-search")]
 pub mod file_search;
+pub mod fork_page_fetch;
 pub mod oauth_server;
 pub mod platform_utils;
 #[cfg(any(target_os = "linux", test))]
@@ -96,6 +97,8 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             file_search::commands::file_search_query,
             #[cfg(feature = "file-search")]
             file_search::commands::file_search_source,
+            fork_page_fetch::fork_resolve_host,
+            fork_page_fetch::fork_fetch_pinned,
         ]);
 
     #[cfg(debug_assertions)]
