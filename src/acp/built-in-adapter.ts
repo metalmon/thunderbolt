@@ -755,6 +755,10 @@ const fetchViaHarness = async (
     chatThreadId: context.threadId,
     readWorkspaceFile: (path, maxBytes) => agentCore.readAgentWorkspaceFile(context.threadId, path, maxBytes),
     telemetry: context.telemetry,
+    // Fork: the turn's attached documents, registered in the same numbering as web
+    // results so `[N]` on one resolves to its preview. Must be here, not only in the
+    // legacy pipeline — this adapter is the one that runs.
+    attachmentSources: attachmentSourcesOfTurn(messages),
   })
   init.signal?.throwIfAborted()
   const resolved = await resolvePiModel(agentCore, context, config.profile, tinfoilOptions)
