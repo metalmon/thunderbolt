@@ -17,6 +17,13 @@ import { defaultSettings, defaultSettingsVersion, hashSetting } from './settings
  * newest defaults across devices (THU-637 pattern extended to settings in
  * THU-677). Changing defaults without bumping the version breaks that
  * ordering silently.
+ *
+ * Fork note: the hash below carries one row upstream does not ship,
+ * `artifact_view_width` at index 18, and the version stays at upstream's. The
+ * version is a cross-device ordering signal shared with the server payload, so
+ * running ahead of upstream would make its next bump lose to ours; a row that
+ * only ever gets inserted (never overwritten) needs no bump of its own. Keep
+ * the parity and re-insert the row after a sync — do not "fix" this by bumping.
  */
 const computeSnapshotHash = () =>
   defaultSettings.map((setting, index) => `${index}:${setting.key}:${hashSetting(setting)}`).join('|')
