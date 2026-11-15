@@ -336,10 +336,15 @@ const prepareMessage = async (
       if (isAttachmentPart(part)) {
         // History is re-prepared every turn, so a throw here would break this turn and every later one.
         try {
-          return await prepareAttachment(part, isCurrentTurn, options, deps)
+          return await prepareAttachment(part, isCurrentTurn, options, deps, citationIndexes.get(part) ?? 0)
         } catch (error) {
           console.warn('Sending a note in place of an unreadable attachment', { filename: part.data.filename, error })
-          const note = unreadableAttachmentNote(part.data.filename, error)
+          // Fork: it keeps its number, exactly as in `hydrateAttachments` — a numbering that
+          // shifted with the outcome of a disk read would be nondeterministic.
+          const reason = unreadableAttachmentNote(part.data.filename, error)
+          const note = isCurrentTurn
+            ? `${attachmentMarker(part.data.filename, citationIndexes.get(part) ?? 1)} ${reason}`
+            : reason
           return { text: note, images: [], files: [], unreadable: [note] }
         }
       }
@@ -389,11 +394,20 @@ export const prepareBuiltInConversation = async (
     throw new Error('Built-in adapter: current user message has no supported content')
   }
   const skillPrefix = skillInstructions?.length ? `${skillInstructions.join('\n\n')}\n\n` : ''
+  // Fork: the turn's documents, listed by the number the reply cites them as. It rides
+  // the TURN, never the system prompt: that one is fingerprinted by `harnessSignature`,
+  // so a per-turn list there would rebuild the whole harness on every send.
+  const documents = attachmentCitationNote(attachmentSourcesOfTurn(messages))
+  const documentsNote = documents
+    ? `
+
+${documents}`
+    : ''
   const files = [...previous.files, ...current.files]
   return {
     compaction: previous.compaction,
     history: turns.slice(0, -1),
-    prompt: { text: `${skillPrefix}${promptTurn.text}`, images: current.images },
+    prompt: { text: `${skillPrefix}${promptTurn.text}${documentsNote}`, images: current.images },
     files: [...new Map(files.map((file) => [file.path, file])).values()],
   }
 }
