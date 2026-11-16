@@ -18,12 +18,20 @@ import { defaultSettings, defaultSettingsVersion, hashSetting } from './settings
  * THU-677). Changing defaults without bumping the version breaks that
  * ordering silently.
  *
- * Fork note: the hash below carries one row upstream does not ship,
- * `artifact_view_width` at index 18, and the version stays at upstream's. The
+ * Fork note: the hash below carries two fork deviations, and the version still
+ * stays at upstream’s. One is a row upstream does not ship,
+ * `artifact_view_width` at index 18; the other is `data_collection` shipped
+ * `false` rather than `true`, because Volt ships into closed perimeters. The
  * version is a cross-device ordering signal shared with the server payload, so
  * running ahead of upstream would make its next bump lose to ours; a row that
  * only ever gets inserted (never overwritten) needs no bump of its own. Keep
  * the parity and re-insert the row after a sync — do not "fix" this by bumping.
+ *
+ * Not bumping is also what makes the `data_collection` change safe: with no
+ * newer version, reconcile only INSERTS the row where it is missing, so a fresh
+ * install gets `false` while a device that already has the row keeps it. A bump
+ * would overwrite it on every device that never touched the setting — a decision
+ * about someone else's consent, and not one to make silently.
  */
 const computeSnapshotHash = () =>
   defaultSettings.map((setting, index) => `${index}:${setting.key}:${hashSetting(setting)}`).join('|')
