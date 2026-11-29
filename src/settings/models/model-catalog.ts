@@ -10,6 +10,8 @@ import { http } from '@/lib/http'
 import type { FetchFn } from '@/lib/proxy-fetch'
 import type { Model } from '@/types'
 import { defaultModels } from '@shared/defaults/models'
+import { isLocalModelProvider } from '@/fork/models/local-model-rows'
+import { localModelCatalog } from '@/fork/models/local-catalog'
 import { catalogRequiresApiKey, providerRequiresUrl } from './model-policy'
 
 export type AvailableModel = {
@@ -107,6 +109,11 @@ export const fetchModelsForProvider = async (
   signal?: AbortSignal,
 ): Promise<AvailableModel[]> => {
   signal?.throwIfAborted()
+  // Fork: a local inference server is asked through its own discovery, which reads both
+  // shapes of its model list and the window and reasoning options with them.
+  if (isLocalModelProvider(provider)) {
+    return localModelCatalog(provider, url)
+  }
   if (provider === 'thunderbolt') {
     return thunderboltModelCatalog
   }

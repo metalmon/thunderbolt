@@ -31,6 +31,7 @@ import { normalizeBackendUrl } from '@/lib/url-utils'
 import { runDataMigrations } from '@/lib/data-migrations'
 import { openLocalData } from '@/lib/local-data-owner'
 import { applyDeferredOnboardedMark } from '@/lib/returning-user-onboarding'
+import { refreshLocalModelWindows } from '@/fork/models/local-catalog'
 import { reconcileDefaults, versionMarkerKeys, type VersionMarkerKey } from '@/lib/reconcile-defaults'
 import { defaultSettingsVersion } from '@/defaults/settings'
 import { defaultSkillsVersion } from '@/defaults/skills'
@@ -459,6 +460,11 @@ const executeInitializationSteps = async (httpClient?: HttpClient): Promise<Hand
   // failures itself (logging each one), so it never throws and never blocks
   // initialization — each migration retries on the next launch.
   await time('step4b_run_data_migrations', () => runDataMigrations(db))
+  // Fork: local inference servers are restarted with different windows all the time, and
+  // a stale one silently mis-sizes the compaction budget. Never blocks the launch.
+  void refreshLocalModelWindows(db).catch((error) => {
+    console.warn('[init] could not refresh local model context windows:', error)
+  })
   // After reconcile, which seeds the `false` this overwrites.
   await applyDeferredOnboardedMark(db)
 
