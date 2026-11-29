@@ -21,6 +21,7 @@ import { useMemo, useReducer } from 'react'
 import { useForm } from 'react-hook-form'
 import { v7 as uuidv7 } from 'uuid'
 import { z } from 'zod'
+import { localModelExtras } from '@/fork/models/local-catalog'
 
 import { useChatStore } from '@/chats/chat-store'
 import type { ComboboxItem } from '@/components/ui/combobox'
@@ -290,7 +291,11 @@ export const useAddModelForm = ({ isOpen, onClose, onSaved, onMutationStart }: U
 
   const submit = async (values: AddModelFormValues) => {
     try {
-      await addMutation.mutateAsync({ ...values, model: resolveModelId(values) })
+      const model = resolveModelId(values)
+      // Fork: a local server's window is asked, never typed — pinning one costs an 8x
+      // throughput collapse, and a row with no window never auto-summarises at all.
+      const discovered = await localModelExtras(values.provider, values.url, model)
+      await addMutation.mutateAsync({ ...values, ...discovered, model })
     } catch {
       // Mutation callbacks publish errors only while this form attempt is current.
     }
