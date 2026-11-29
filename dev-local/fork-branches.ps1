@@ -72,6 +72,14 @@ $ForkBranches = @(
     "fork/hide-integrations",
     "fork/docx-viewer",
     "fork/perm-title-interim",
+    # llama.cpp and LM Studio as first-class providers: device-local model rows,
+    # the window and reasoning options asked of the server, keyless endpoints.
+    # Applied here because its seams (src/ai/fetch.ts, src/acp/built-in-adapter.ts,
+    # src/dal/models.ts, src/db/tables.ts) are all files earlier branches edit —
+    # the models-table enum in particular, which fork/hooks also widens, and that
+    # one conflict is a list, so union is the right resolution there.
+    # Before fork/local-web-fetch so that branch keeps landing last on fetch.ts.
+    "fork/local-models",
     # Reading a page without the Pro lane. Applied late on purpose: its seams sit
     # in src/ai/fetch.ts, src/lib/tools.ts and src/integrations/thunderbolt-pro,
     # all of which earlier branches also edit, so it lands on a tree that already
