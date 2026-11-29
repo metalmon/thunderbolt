@@ -1,0 +1,24 @@
+{
+  "models": [
+    {
+      "name": "probe-upstream",
+      "model": "probe-upstream",
+      "modified_at": "",
+      "size": "",
+      "digest": "",
+      "type": "model",
+      "capabilities": ["completion"],
+      "details": { "format": "gguf", "family": "" }
+    }
+  ],
+  "object": "list",
+  "data": [
+    {
+      "id": "probe-upstream",
+      "aliases": ["probe-upstream"],
+      "object": "model",
+      "architecture": { "input_modalities": ["text"], "output_modalities": ["text"] },
+      "created": 1764460800
+    }
+  ]
+}

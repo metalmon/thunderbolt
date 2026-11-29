@@ -1,0 +1,169 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Fork-owned (metalmon / Volt). Do not upstream. */
+
+import { describe, expect, it } from 'bun:test'
+import ollamaShapedModels from './fixtures/llamacpp-models-ollama-shape.json'
+import upstreamModels from './fixtures/llamacpp-models-upstream.json'
+import lmBackendProps from './fixtures/llamacpp-props-lmstudio-backend.json'
+import upstreamProps from './fixtures/llamacpp-props-upstream.json'
+import type { JsonGet } from './discovery'
+import { discoverLlamaCpp } from './llamacpp-adapter'
+
+const base = 'http://localhost:8080/v1'
+const gguf = 'C:\\models\\lmstudio-community\\Qwen3.5-4B-GGUF\\Qwen3.5-4B-Q4_K_M.gguf'
+
+/** Serves whatever each endpoint of a measured build returned. */
+const serving =
+  (props: unknown, models: unknown): JsonGet =>
+  async (url) =>
+    url.includes('/props') ? props : models
+
+const upstream = serving(upstreamProps, upstreamModels)
+const lmBackend = serving(lmBackendProps, ollamaShapedModels)
+
+/** The same build with one `chat_template_caps` field changed. */
+const withCaps = (caps: Record<string, unknown> | undefined) =>
+  serving({ ...upstreamProps, chat_template_caps: caps }, upstreamModels)
+
+describe('discoverLlamaCpp', () => {
+  it('asks for properties without loading a model', async () => {
+    const asked: string[] = []
+    await discoverLlamaCpp(base, async (url) => {
+      asked.push(url)
+      return url.includes('/props') ? upstreamProps : upstreamModels
+    })
+
+    // a bare /props on a router-mode server loads a model just to answer
+    expect(asked).toContain('http://localhost:8080/props?autoload=false')
+    expect(asked).toContain('http://localhost:8080/v1/models')
+  })
+
+  it('reads the window from default_generation_settings', async () => {
+    const discovery = await discoverLlamaCpp(base, upstream)
+
+    expect(discovery.contextWindow('probe-upstream')).toBe(262144)
+  })
+
+  it('reads the id from data[] when the build offers it', async () => {
+    const { models } = await discoverLlamaCpp(base, upstream)
+
+    expect(models.map(({ id }) => id)).toEqual(['probe-upstream'])
+  })
+
+  it('falls back to models[].model where there is no data[]', async () => {
+    // LM Studio's bundled backend answers /v1/models in Ollama's shape only; an
+    // OpenAI-shaped parser finds nothing at all against it
+    const { models } = await discoverLlamaCpp(base, lmBackend)
+
+    expect(models.map(({ id }) => id)).toEqual([gguf])
+  })
+
+  it('sends a Windows-path id onward untouched', async () => {
+    const { models } = await discoverLlamaCpp(base, lmBackend)
+
+    // without --alias the id IS the path, backslashes and drive letter included
+    expect(models[0].id).toBe(gguf)
+    expect(models[0].id).toContain('\\')
+  })
+
+  it('serves one model, so everything reported applies to it', async () => {
+    const discovery = await discoverLlamaCpp(base, lmBackend)
+
+    expect(discovery.contextWindow(gguf)).toBe(262144)
+    expect(discovery.reasoning(gguf)).toEqual({ kind: 'absent' })
+  })
+
+  it('reads supports_reasoning_effort false as absent', async () => {
+    const discovery = await discoverLlamaCpp(base, upstream)
+
+    expect(discovery.reasoning('probe-upstream')).toEqual({ kind: 'absent' })
+  })
+
+  it('reads an empty levels array beside a false boolean as absent', async () => {
+    const discovery = await discoverLlamaCpp(
+      base,
+      withCaps({ supports_reasoning_effort: false, reasoning_effort_levels: [] }),
+    )
+
+    expect(discovery.reasoning('probe-upstream')).toEqual({ kind: 'absent' })
+  })
+
+  it('reads a non-empty levels array as those levels', async () => {
+    const discovery = await discoverLlamaCpp(
+      base,
+      withCaps({ supports_reasoning_effort: true, reasoning_effort_levels: ['low', 'medium', 'high'] }),
+    )
+
+    expect(discovery.reasoning('probe-upstream')).toEqual({ kind: 'levels', levels: ['low', 'medium', 'high'] })
+  })
+
+  it('prefers the levels array over a true boolean that names nothing', async () => {
+    const discovery = await discoverLlamaCpp(base, withCaps({ supports_reasoning_effort: true }))
+
+    // the template honours effort but the build did not enumerate the levels
+    expect(discovery.reasoning('probe-upstream')).toEqual({ kind: 'unknown' })
+  })
+
+  it('reads a build carrying neither field as unknown, never as absent', async () => {
+    const discovery = await discoverLlamaCpp(base, withCaps({ supports_tools: true }))
+
+    expect(discovery.reasoning('probe-upstream')).toEqual({ kind: 'unknown' })
+  })
+
+  it('reads a build with no chat_template_caps at all as unknown', async () => {
+    const discovery = await discoverLlamaCpp(base, withCaps(undefined))
+
+    expect(discovery.reasoning('probe-upstream')).toEqual({ kind: 'unknown' })
+  })
+
+  it('reports tool support from the template capabilities', async () => {
+    const discovery = await discoverLlamaCpp(base, upstream)
+
+    expect(discovery.tools('probe-upstream')).toBe(true)
+    expect((await discoverLlamaCpp(base, withCaps({}))).tools('probe-upstream')).toBe('unknown')
+  })
+
+  it('calls every served model a chat model', async () => {
+    const { models } = await discoverLlamaCpp(base, upstream)
+
+    expect(models.map(({ kind }) => kind)).toEqual(['chat'])
+  })
+
+  it('yields no models and does not throw when the endpoint is unreachable', async () => {
+    const discovery = await discoverLlamaCpp(base, async () => {
+      throw new Error('ECONNREFUSED')
+    })
+
+    expect(discovery.models).toEqual([])
+    expect(discovery.contextWindow('probe-upstream')).toBe('unknown')
+  })
+
+  it('still lists models when /props fails but the list answers', async () => {
+    // a window it cannot read must read as unknown, not as zero
+    const discovery = await discoverLlamaCpp(base, async (url) => {
+      if (url.includes('/props')) {
+        throw new Error('ECONNREFUSED')
+      }
+      return upstreamModels
+    })
+
+    expect(discovery.models.map(({ id }) => id)).toEqual(['probe-upstream'])
+    expect(discovery.contextWindow('probe-upstream')).toBe('unknown')
+    expect(discovery.reasoning('probe-upstream')).toEqual({ kind: 'unknown' })
+  })
+
+  it('yields no models when the list is an OpenAI-shaped body from something else', async () => {
+    const discovery = await discoverLlamaCpp(base, serving(upstreamProps, { object: 'list', data: [{}] }))
+
+    expect(discovery.models).toEqual([])
+  })
+
+  it('yields no models when the body is an error with status 200', async () => {
+    const discovery = await discoverLlamaCpp(base, serving({ error: 'nope' }, { error: 'nope' }))
+
+    expect(discovery.models).toEqual([])
+  })
+})

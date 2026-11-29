@@ -1,0 +1,25 @@
+{
+  "build_info": "b1-36e36e6",
+  "model_alias": "C:\\models\\lmstudio-community\\Qwen3.5-4B-GGUF\\Qwen3.5-4B-Q4_K_M.gguf",
+  "model_path": "C:\\models\\lmstudio-community\\Qwen3.5-4B-GGUF\\Qwen3.5-4B-Q4_K_M.gguf",
+  "bos_token": "<|im_start|>",
+  "eos_token": "<|im_end|>",
+  "chat_template": "{%- if tools %}…{%- endif %}",
+  "chat_template_caps": {
+    "supports_object_arguments": true,
+    "supports_parallel_tool_calls": true,
+    "supports_preserve_reasoning": false,
+    "supports_reasoning_effort": false,
+    "supports_string_content": true,
+    "supports_system_role": true,
+    "supports_tool_calls": true,
+    "supports_tools": true,
+    "supports_typed_content": true
+  },
+  "cors_proxy_enabled": false,
+  "default_generation_settings": { "n_ctx": 262144, "params": { "max_tokens": -1 } },
+  "endpoint_props": false,
+  "is_sleeping": false,
+  "modalities": { "vision": false, "video": false, "audio": false },
+  "total_slots": 4
+}
