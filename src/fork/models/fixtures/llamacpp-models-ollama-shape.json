@@ -1,0 +1,14 @@
+{
+  "models": [
+    {
+      "name": "C:\\models\\lmstudio-community\\Qwen3.5-4B-GGUF\\Qwen3.5-4B-Q4_K_M.gguf",
+      "model": "C:\\models\\lmstudio-community\\Qwen3.5-4B-GGUF\\Qwen3.5-4B-Q4_K_M.gguf",
+      "modified_at": "",
+      "size": "",
+      "digest": "",
+      "type": "model",
+      "capabilities": ["completion"],
+      "details": { "format": "gguf", "family": "" }
+    }
+  ]
+}
