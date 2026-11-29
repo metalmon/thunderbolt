@@ -133,7 +133,12 @@ describe('discoverLmStudio', () => {
   it('skips an entry with no key rather than inventing one', async () => {
     const discovery = await discoverLmStudio(
       base,
-      serving({ models: [{ type: 'llm', max_context_length: 4096 }, { key: 'good/one', type: 'llm' }] }),
+      serving({
+        models: [
+          { type: 'llm', max_context_length: 4096 },
+          { key: 'good/one', type: 'llm' },
+        ],
+      }),
     )
 
     expect(discovery.models.map(({ id }) => id)).toEqual(['good/one'])
