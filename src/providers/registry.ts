@@ -28,6 +28,24 @@ export const providerDefinitions: readonly ProviderDefinition[] = [
   { id: 'openai', name: 'OpenAI', capabilities: ['models'], oauth: true, requiresUrl: false },
   { id: 'anthropic', name: 'Anthropic', capabilities: ['models'], oauth: false, requiresUrl: false },
   { id: 'custom', name: 'OpenAI-compatible', capabilities: ['models'], oauth: false, requiresUrl: true },
+  // Fork: local inference servers. The default URLs are each server's own documented
+  // default port; a key is optional, because neither requires one.
+  {
+    id: 'llamacpp',
+    name: 'llama.cpp',
+    capabilities: ['models'],
+    oauth: false,
+    requiresUrl: true,
+    defaultUrl: 'http://localhost:8080/v1',
+  },
+  {
+    id: 'lmstudio',
+    name: 'LM Studio',
+    capabilities: ['models'],
+    oauth: false,
+    requiresUrl: true,
+    defaultUrl: 'http://localhost:1234/v1',
+  },
   { id: 'exa', name: 'Exa', capabilities: ['search'], oauth: true, requiresUrl: false },
   { id: 'brave', name: 'Brave', capabilities: ['search'], oauth: false, requiresUrl: false },
   { id: 'tavily', name: 'Tavily', capabilities: ['search'], oauth: true, requiresUrl: false },

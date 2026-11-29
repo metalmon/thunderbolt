@@ -6,7 +6,7 @@ import type { I18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { SiAnthropic } from '@icons-pack/react-simple-icons'
-import { Server } from 'lucide-react'
+import { Cpu, FlaskConical, Server } from 'lucide-react'
 
 import openAiLogoSrc from '@/assets/openai.svg'
 import { AppLogo } from '@/components/app-logo'
@@ -85,6 +85,12 @@ export const ModelProviderIcon = ({
       return <ProviderBrandLogo provider={model.provider} className={cn('size-5', className)} />
     case 'custom':
       return <Server className={cn('size-5 text-muted-foreground', className)} aria-hidden="true" />
+    // Fork: local inference servers. Distinct marks rather than the generic `custom`
+    // server, so the model list says which engine a row talks to.
+    case 'llamacpp':
+      return <Cpu className={cn('size-5', className)} aria-hidden="true" />
+    case 'lmstudio':
+      return <FlaskConical className={cn('size-5', className)} aria-hidden="true" />
     case 'thunderbolt':
       // Unreachable — isThunderboltManagedModel covers it — but keeps the
       // switch exhaustive.
