@@ -1,0 +1,33 @@
+{
+  "build_info": "b12849-84250b88e",
+  "model_alias": "probe-upstream",
+  "model_path": "C:\\models\\lmstudio-community\\Qwen3.5-4B-GGUF\\Qwen3.5-4B-Q4_K_M.gguf",
+  "bos_token": "<|im_start|>",
+  "eos_token": "<|im_end|>",
+  "chat_template": "{%- if tools %}…{%- endif %}",
+  "chat_template_caps": {
+    "supports_object_arguments": true,
+    "supports_parallel_tool_calls": true,
+    "supports_preserve_reasoning": false,
+    "supports_reasoning_effort": false,
+    "supports_string_content": true,
+    "supports_system_role": true,
+    "supports_tool_calls": true,
+    "supports_tools": true,
+    "supports_typed_content": true,
+    "reasoning_effort_levels": [],
+    "reasoning_effort_rejected": []
+  },
+  "cors_proxy_enabled": false,
+  "default_generation_settings": {
+    "n_ctx": 262144,
+    "params": { "max_tokens": -1, "min_p": 0.05, "mirostat": 0, "chat_format": "Content-only" }
+  },
+  "endpoint_metrics": false,
+  "endpoint_props": false,
+  "endpoint_slots": false,
+  "is_sleeping": false,
+  "media_marker": "<__media__>",
+  "modalities": { "vision": false, "video": false, "audio": false },
+  "total_slots": 4
+}
