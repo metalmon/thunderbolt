@@ -43,6 +43,7 @@
  */
 
 import { bindModelProvider, type ModelProviderBinding } from '@/providers/model-connection'
+import { isLocalModelProvider, piKeylessPlaceholder } from '@/fork/models/local-model-rows'
 import { readProfileThinkingLevel } from '@/ai/profile-thinking-level'
 import {
   aiFetchStreamingResponse,
@@ -397,7 +398,12 @@ export const resolvePiModel = async (
   // one with no auth header). A `custom` model pointing at a no-auth local
   // endpoint (ollama / llama.cpp) has no key, so it stays on the legacy pipeline
   // (which omits the Authorization header) rather than crashing the run.
-  if (!connection || !connection.apiKey) {
+  //
+  // Fork: the local providers are the exception. A keyless endpoint is first-class
+  // there, so Pi gets the same `"unused"` placeholder it would have used itself had an
+  // authorization header been present. `custom` is untouched.
+  const apiKey = connection?.apiKey || (isLocalModelProvider(model.provider) ? piKeylessPlaceholder : undefined)
+  if (!connection || !apiKey) {
     return null
   }
   return {
@@ -407,7 +413,7 @@ export const resolvePiModel = async (
       providerId: model.provider,
       modelId: model.model,
       baseURL: connection.baseURL,
-      apiKey: connection.apiKey,
+      apiKey,
       fetch: wrapFetch(connection.fetch),
       reasoning: hasExplicitReasoning(profile),
       contextWindow: model.contextWindow ?? undefined,
