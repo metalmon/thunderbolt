@@ -12,6 +12,10 @@ export const providerTypes = [
   'exa',
   'brave',
   'tavily',
+  // Fork: local inference servers. No connection row — the address lives on the model
+  // row, as a `custom` model's does. See `@/fork/models/local-model-rows`.
+  'llamacpp',
+  'lmstudio',
 ] as const
 export type ProviderType = (typeof providerTypes)[number]
 export type OAuthProviderType = 'openrouter' | 'tinfoil' | 'otari' | 'openai' | 'exa' | 'tavily'
