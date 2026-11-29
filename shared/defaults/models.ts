@@ -18,7 +18,19 @@ import { hashValues } from '../lib/hash'
  */
 export type SharedModel = {
   id: string
-  provider: 'openai' | 'custom' | 'openrouter' | 'thunderbolt' | 'anthropic' | 'tinfoil' | 'otari' | 'managed'
+  // Fork: 'llamacpp' and 'lmstudio' are device-local providers. No default model uses
+  // them, but a Model row flows into every helper typed on this union.
+  provider:
+    | 'openai'
+    | 'custom'
+    | 'openrouter'
+    | 'thunderbolt'
+    | 'anthropic'
+    | 'tinfoil'
+    | 'otari'
+    | 'managed'
+    | 'llamacpp'
+    | 'lmstudio'
   name: string
   model: string
   url: string | null

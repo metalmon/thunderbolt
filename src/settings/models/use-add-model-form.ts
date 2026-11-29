@@ -55,7 +55,18 @@ export type AddableProvider = Exclude<Model['provider'], 'managed'>
 export const createAddModelFormSchema = (i18n: I18n) =>
   z
     .object({
-      provider: z.enum(['thunderbolt', 'anthropic', 'openai', 'custom', 'openrouter', 'tinfoil', 'otari']),
+      // Fork: 'llamacpp' and 'lmstudio' are local inference servers, added with the model.
+      provider: z.enum([
+        'thunderbolt',
+        'anthropic',
+        'openai',
+        'custom',
+        'openrouter',
+        'tinfoil',
+        'otari',
+        'llamacpp',
+        'lmstudio',
+      ]),
       name: z.string().min(1, { message: i18n._(nameRequired) }),
       model: z.string().min(1, { message: i18n._(modelNameRequired) }),
       customModel: z.string().optional(),

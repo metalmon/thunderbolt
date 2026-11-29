@@ -118,37 +118,63 @@ export const tasksTable = sqliteTable(
   ],
 )
 
-export const modelsTable = sqliteTable(
-  'models',
-  {
-    id: text('id').primaryKey(),
-    providerConnectionId: text('provider_connection_id'),
-    provider: text('provider', {
-      enum: ['openai', 'custom', 'openrouter', 'thunderbolt', 'anthropic', 'tinfoil', 'otari', 'managed'],
-    }),
-    name: text('name'),
-    model: text('model'),
-    url: text('url'),
-    isSystem: integer('is_system').default(0),
-    enabled: integer('enabled').default(1),
-    toolUsage: integer('tool_usage').default(1),
-    isConfidential: integer('is_confidential').default(0),
-    startWithReasoning: integer('start_with_reasoning').default(0),
-    reasoningEffort: text('reasoning_effort'),
-    supportsParallelToolCalls: integer('supports_parallel_tool_calls').default(1),
-    contextWindow: integer('context_window'),
-    deletedAt: text('deleted_at'),
-    defaultHash: text('default_hash'),
-    vendor: text('vendor'),
-    description: text('description'),
-    userId: text('user_id'),
-  },
-  (table) => [
-    index('idx_models_active')
-      .on(table.id)
-      .where(sql`${table.deletedAt} IS NULL`),
-  ],
-)
+/**
+ * Model columns, as a factory so the synced table and its device-local twin can never
+ * drift apart. `@/fork/models/local-model-rows` unions the two, and a UNION in SQLite is
+ * positional: one extra column on one side shifts every value in a local row by one and
+ * still returns a plausible-looking result. Fresh builders per call — Drizzle binds each
+ * column to its table, so the same objects cannot serve two tables.
+ */
+const modelColumns = () => ({
+  id: text('id').primaryKey(),
+  providerConnectionId: text('provider_connection_id'),
+  provider: text('provider', {
+    enum: [
+      'openai',
+      'custom',
+      'openrouter',
+      'thunderbolt',
+      'anthropic',
+      'tinfoil',
+      'otari',
+      // Fork: the backend-keyed lane.
+      'managed',
+      // Fork: local inference servers. Their rows live in `localModelsTable`.
+      'llamacpp',
+      'lmstudio',
+    ],
+  }),
+  name: text('name'),
+  model: text('model'),
+  url: text('url'),
+  isSystem: integer('is_system').default(0),
+  enabled: integer('enabled').default(1),
+  toolUsage: integer('tool_usage').default(1),
+  isConfidential: integer('is_confidential').default(0),
+  startWithReasoning: integer('start_with_reasoning').default(0),
+  reasoningEffort: text('reasoning_effort'),
+  supportsParallelToolCalls: integer('supports_parallel_tool_calls').default(1),
+  contextWindow: integer('context_window'),
+  deletedAt: text('deleted_at'),
+  defaultHash: text('default_hash'),
+  vendor: text('vendor'),
+  description: text('description'),
+  userId: text('user_id'),
+})
+
+export const modelsTable = sqliteTable('models', modelColumns(), (table) => [
+  index('idx_models_active')
+    .on(table.id)
+    .where(sql`${table.deletedAt} IS NULL`),
+])
+
+/**
+ * Fork: models served by a local inference server. Device-local, never synced — the row's
+ * URL is a loopback or LAN address and its context window is whatever that machine loaded,
+ * so replicating it would hand another device a model it cannot reach. Registered in
+ * `localOnlyTables` beside `mcp_servers`, which is device-local for the same reason.
+ */
+export const localModelsTable = sqliteTable('local_models', modelColumns())
 
 /** Local-only table for model API keys and OAuth connection references. Never synced via PowerSync. */
 export const modelsSecretsTable = sqliteTable('models_secrets', {

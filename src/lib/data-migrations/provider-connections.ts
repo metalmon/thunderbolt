@@ -14,6 +14,7 @@ import {
 } from '@/db/tables'
 import { bindCredentialDestinations } from '@/dal/credential-destinations'
 import { normalizeProviderConnectionUrl, saveProviderConnectionInTransaction } from '@/dal/provider-connections'
+import { isLocalModelProvider } from '@/fork/models/local-model-rows'
 import { isSameModelKeyDestination } from '@/lib/credential-destination'
 import { getProviderDefinition } from '@/providers/registry'
 import { credentialBinding, writeProviderCredentials } from '@/providers/credentials'
@@ -156,6 +157,9 @@ export const migrateProviderConnections = async (db: AnyDrizzleDatabase): Promis
         // Fork: `managed` is the backend-keyed lane — the key lives on the server
         // and never on the device, so there is no legacy credential to migrate.
         model.provider === 'managed' ||
+        // Fork: a local inference server gets no connection row at all, and its models
+        // are new enough that no legacy key can exist for them.
+        isLocalModelProvider(model.provider) ||
         (model.provider === 'tinfoil' && model.isSystem === 1)
       ) {
         continue
