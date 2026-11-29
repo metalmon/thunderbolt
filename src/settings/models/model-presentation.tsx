@@ -29,6 +29,9 @@ const providerBrandNames: Record<Exclude<Model['provider'], 'thunderbolt' | 'cus
   openai: 'OpenAI',
   openrouter: 'OpenRouter',
   anthropic: 'Anthropic',
+  // Fork: local inference servers.
+  llamacpp: 'llama.cpp',
+  lmstudio: 'LM Studio',
 }
 
 /** Every provider, in provider-picker menu order: managed models first, custom last. */

@@ -23,6 +23,8 @@ import { getLastMessage } from './chat-messages'
 import { createDefaultModelProfile, deleteModelProfileForModel } from './model-profiles'
 import { usesLocalProviders } from '@/lib/provider-mode'
 import { isModelReady } from '@/settings/models/model-policy'
+// Fork: device-local model rows live in their own local-only table; this reads both as one.
+import { allModelRows, localModelOwner, modelTableFor, modelTableForProvider } from '@/fork/models/local-model-rows'
 
 /** Models whose requests and credentials do not require a Thunderbolt server. */
 const standaloneModelCondition = sql`${modelsTable.provider} != 'thunderbolt' AND (${modelsTable.provider} != 'tinfoil' OR COALESCE(${modelsTable.isSystem}, 0) != 1)`
@@ -79,7 +81,7 @@ const modelWithSecretColumns = {
 const selectModelsWithSecrets = (db: AnyDrizzleDatabase) =>
   db
     .select(modelWithSecretColumns)
-    .from(modelsTable)
+    .from(allModelRows(db))
     .leftJoin(
       modelsSecretsTable,
       and(
@@ -133,7 +135,7 @@ export const getModelQuery = (db: AnyDrizzleDatabase, id: string) => {
 export const getModelReasoningEffortQuery = (db: AnyDrizzleDatabase, id: string) =>
   db
     .select({ reasoningEffort: modelsTable.reasoningEffort })
-    .from(modelsTable)
+    .from(allModelRows(db))
     .where(and(eq(modelsTable.id, id), isNull(modelsTable.deletedAt)))
 
 /**
@@ -252,7 +254,9 @@ export const updateModelInTransaction = async (
   }
 
   if (Object.keys(updateFields).length > 0) {
-    await tx.update(modelsTable).set(updateFields).where(eq(modelsTable.id, id))
+    // Fork: the row may live in the device-local twin; write where it actually is.
+    const table = modelTableFor(await localModelOwner(tx, id))
+    await tx.update(table).set(updateFields).where(eq(table.id, id))
   }
 
   const writesCredentials = apiKey !== undefined || oauthProvider !== undefined || providerDefault !== undefined
@@ -261,7 +265,7 @@ export const updateModelInTransaction = async (
   }
   const destination = await tx
     .select({ provider: modelsTable.provider, url: modelsTable.url })
-    .from(modelsTable)
+    .from(allModelRows(tx))
     .where(eq(modelsTable.id, id))
     .get()
   if (!destination) {
@@ -314,7 +318,7 @@ export const bindModelKeyDestinations = async (db: AnyDrizzleDatabase): Promise<
   for (const saved of keys) {
     const current = await db
       .select({ provider: modelsTable.provider, url: modelsTable.url })
-      .from(modelsTable)
+      .from(allModelRows(db))
       .where(and(eq(modelsTable.id, saved.id), isNull(modelsTable.deletedAt)))
       .get()
     if (!current?.provider) {
@@ -343,10 +347,11 @@ export const resetModelToDefault = async (
 ): Promise<void> => {
   const { defaultHash, userId, ...defaultFields } = defaultModel
   await db.transaction(async (tx) => {
+    const table = modelTableFor(await localModelOwner(tx, id))
     await tx
-      .update(modelsTable)
+      .update(table)
       .set({ ...defaultFields, defaultHash: hashModel(defaultModel) })
-      .where(eq(modelsTable.id, id))
+      .where(eq(table.id, id))
     await tx.delete(modelsSecretsTable).where(eq(modelsSecretsTable.modelId, id))
   })
 }
@@ -362,10 +367,11 @@ export const deleteModel = async (db: AnyDrizzleDatabase, id: string): Promise<v
     await deleteModelProfileForModel(tx, id)
     await deletePromptsForModel(tx, id)
     await tx.delete(modelsSecretsTable).where(eq(modelsSecretsTable.modelId, id))
+    const table = modelTableFor(await localModelOwner(tx, id))
     await tx
-      .update(modelsTable)
-      .set({ ...clearNullableColumns(modelsTable), deletedAt: nowIso() })
-      .where(and(eq(modelsTable.id, id), isNull(modelsTable.deletedAt)))
+      .update(table)
+      .set({ ...clearNullableColumns(table), deletedAt: nowIso() })
+      .where(and(eq(table.id, id), isNull(table.deletedAt)))
   })
 }
 
@@ -386,7 +392,8 @@ export const createModelInTransaction = async (tx: ModelTransaction, data: NewMo
     providerDefault,
     ...modelData
   } = data
-  await tx.insert(modelsTable).values(modelData)
+  // Fork: a local inference server's model is device-local — its endpoint means nothing elsewhere.
+  await tx.insert(modelTableForProvider(modelData.provider)).values(modelData)
   if (apiKey != null || oauthProvider || providerDefault === 1) {
     // The credentials are bound to the provider and URL the model is created with.
     await tx.insert(modelsSecretsTable).values({
