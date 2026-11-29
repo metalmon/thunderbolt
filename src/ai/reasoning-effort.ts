@@ -22,6 +22,7 @@ import {
   type ReasoningCapabilities,
   type ReasoningEffort,
 } from '@shared/reasoning-effort'
+import { localReasoningCapabilities } from '@/fork/models/reasoning'
 import {
   createReasoningCatalogLoader,
   parseTinfoilReasoningCatalog,
@@ -55,6 +56,11 @@ export const createReasoningCapabilitiesLoader = () => {
 
   /** Resolve capabilities from the serving provider, never from the existence of a profile preference. */
   return async (model: Model): Promise<ReasoningCapabilities> => {
+    // Fork: a local inference server answers for itself, from its own endpoint.
+    const local = await localReasoningCapabilities(model)
+    if (local) {
+      return local
+    }
     if (model.provider === 'tinfoil') {
       return (await loadTinfoilCatalog()).get(model.model) ?? noReasoningEffort
     }
