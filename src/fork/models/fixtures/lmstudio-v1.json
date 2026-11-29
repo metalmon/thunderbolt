@@ -1,0 +1,88 @@
+{
+  "models": [
+    {
+      "key": "qwen/qwen3.5-9b",
+      "display_name": "Qwen3.5 9B",
+      "publisher": "qwen",
+      "type": "llm",
+      "architecture": "qwen3",
+      "params_string": "9B",
+      "size_bytes": 5678901234,
+      "max_context_length": 262144,
+      "quantization": { "name": "Q4_K_M", "bits_per_weight": 4.5 },
+      "capabilities": {
+        "trained_for_tool_use": true,
+        "vision": false,
+        "reasoning": { "allowed_options": ["off", "on"], "default": "on" }
+      },
+      "loaded_instances": [],
+      "variants": ["Q4_K_M"],
+      "selected_variant": "Q4_K_M"
+    },
+    {
+      "key": "qwen/qwen3.5-9b",
+      "display_name": "Qwen3.5 9B",
+      "publisher": "qwen",
+      "type": "llm",
+      "architecture": "qwen3",
+      "params_string": "9B",
+      "size_bytes": 5678901234,
+      "max_context_length": 262144,
+      "quantization": { "name": "Q4_K_M", "bits_per_weight": 4.5 },
+      "capabilities": {
+        "trained_for_tool_use": true,
+        "vision": false,
+        "reasoning": { "allowed_options": ["off", "on"], "default": "on" }
+      },
+      "loaded_instances": [],
+      "variants": ["Q4_K_M"],
+      "selected_variant": "Q4_K_M"
+    },
+    {
+      "key": "zai-org/glm-4.7-flash",
+      "display_name": "GLM 4.7 Flash",
+      "publisher": "zai-org",
+      "type": "llm",
+      "max_context_length": 262144,
+      "capabilities": {
+        "trained_for_tool_use": true,
+        "reasoning": { "allowed_options": ["low", "medium", "high"], "default": "medium" }
+      },
+      "loaded_instances": [{ "identifier": "glm-4.7-flash", "config": { "context_length": 131072 } }]
+    },
+    {
+      "key": "unsloth/qwen3.5-4b",
+      "display_name": "Qwen3.5 4B (unsloth)",
+      "publisher": "unsloth",
+      "type": "llm",
+      "max_context_length": 262144,
+      "capabilities": { "trained_for_tool_use": false },
+      "loaded_instances": []
+    },
+    {
+      "key": "text-embedding-nomic-embed-text-v1.5",
+      "display_name": "Nomic Embed Text v1.5",
+      "publisher": "nomic-ai",
+      "type": "embedding",
+      "max_context_length": 2048,
+      "loaded_instances": []
+    },
+    {
+      "key": "KimChen/some-decider",
+      "display_name": "Some decider",
+      "publisher": "KimChen",
+      "type": "decision",
+      "decision_type": "router",
+      "max_context_length": 4096,
+      "loaded_instances": []
+    },
+    {
+      "key": "ggml-org/future-thing",
+      "display_name": "Future thing",
+      "publisher": "ggml-org",
+      "type": "something-lm-studio-adds-later",
+      "max_context_length": 8192,
+      "loaded_instances": []
+    }
+  ]
+}
