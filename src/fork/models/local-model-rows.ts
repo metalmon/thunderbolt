@@ -58,3 +58,18 @@ export const isLocalModelProvider = (provider: string | null | undefined): provi
 /** Where a newly created model belongs, by its provider. */
 export const modelTableForProvider = (provider: string | null | undefined) =>
   isLocalModelProvider(provider) ? localModelsTable : modelsTable
+
+/**
+ * What Pi itself passes for a keyless endpoint.
+ *
+ * `getClientApiKey` in `@earendil-works/pi-ai`'s openai-completions client throws only
+ * when there is neither a key nor an `authorization` header; with a header present it
+ * passes the literal `"unused"`. So the value exists purely to build a header, and
+ * handing it the same placeholder is the sanctioned path rather than a trick. The header
+ * that reaches the server is harmless: `llama-server` without `--api-key` ignores it, and
+ * the address is loopback or private.
+ *
+ * Scoped to the local providers on purpose. A `custom` model on a loopback address keeps
+ * today's behaviour and stays on the legacy pipeline, so nothing existing changes.
+ */
+export const piKeylessPlaceholder = 'unused'

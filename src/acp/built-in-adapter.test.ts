@@ -2429,3 +2429,51 @@ describe('built-in adapter lifetime ownership', () => {
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
   })
 })
+
+/**
+ * Fork: a keyless local endpoint is first-class. Pi's openai-completions client throws
+ * only when there is neither a key nor an authorization header, and itself passes the
+ * literal "unused" when a header is present — so it gets that same placeholder, and the
+ * run reaches the Pi harness instead of silently dropping to the legacy pipeline.
+ */
+describe('resolvePiModel — keyless local providers', () => {
+  const contextFor = (model: Model): AgentAdapterContext =>
+    ({ selectedModel: model, getProxyFetch: () => noopFetch }) as never
+  const agentCore = {} as Parameters<typeof resolvePiModel>[0]
+  const localModel = (provider: string, url: string, apiKey?: string) =>
+    ({ id: 'm', name: 'M', provider, model: 'probe', url, apiKey, toolUsage: 1 }) as Model
+
+  it.each([['llamacpp'], ['lmstudio']])('binds a keyless %s model to the Pi harness', async (provider) => {
+    const resolved = await resolvePiModel(agentCore, contextFor(localModel(provider, 'http://localhost:8080/v1')), null)
+
+    expect(resolved?.descriptor).toMatchObject({ kind: 'openai-compat', providerId: provider, apiKey: 'unused' })
+  })
+
+  it('uses a real key where the operator configured one', async () => {
+    const model = localModel('llamacpp', 'http://localhost:8080/v1', 'token-from-the-stand')
+    const resolved = await resolvePiModel(agentCore, contextFor(model), null)
+
+    expect(resolved?.descriptor).toMatchObject({ apiKey: 'token-from-the-stand' })
+  })
+
+  it('sends a Windows-path model id onward unchanged', async () => {
+    const id = String.raw`C:\models\x\y.gguf`
+    const model = { ...localModel('llamacpp', 'http://localhost:8080/v1'), model: id } as Model
+    const resolved = await resolvePiModel(agentCore, contextFor(model), null)
+
+    expect(resolved?.descriptor).toMatchObject({ modelId: id })
+  })
+
+  it('leaves a keyless custom loopback model on the legacy pipeline', async () => {
+    // scoped on purpose: nothing existing changes behaviour under anyone
+    const resolved = await resolvePiModel(agentCore, contextFor(localModel('custom', 'http://localhost:1234/v1')), null)
+
+    expect(resolved).toBeNull()
+  })
+
+  it('still declines a local model with no endpoint at all', async () => {
+    const model = { id: 'm', name: 'M', provider: 'llamacpp', model: 'probe', toolUsage: 1 } as Model
+
+    expect(await resolvePiModel(agentCore, contextFor(model), null)).toBeNull()
+  })
+})

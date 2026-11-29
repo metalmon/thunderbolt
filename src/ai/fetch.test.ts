@@ -1827,3 +1827,45 @@ describe('logical-turn citation registry', () => {
     }
   })
 })
+
+/**
+ * Fork: the local inference providers resolve exactly as `custom` does — the address is
+ * on the model row, loopback stays device-direct, and a missing key is not a refusal.
+ */
+describe('resolveOpenAiCompatConnection (local inference providers)', () => {
+  const localModel = (provider: string, url: string | null, apiKey: string | null = null): Model =>
+    ({ provider, url, apiKey }) as unknown as Model
+
+  it.each([['llamacpp'], ['lmstudio']])('resolves a keyless %s endpoint', (provider) => {
+    const conn = resolveOpenAiCompatConnection(localModel(provider, 'http://localhost:8080'), () => stubProxyFetch)
+
+    expect(conn?.baseURL).toBe('http://localhost:8080/v1')
+    expect(conn?.apiKey).toBe('')
+    expect(conn?.fetch).toBe(baseFetch)
+  })
+
+  it.each([['llamacpp'], ['lmstudio']])('returns null for a %s row with no endpoint', (provider) => {
+    expect(resolveOpenAiCompatConnection(localModel(provider, null), () => stubProxyFetch)).toBeNull()
+  })
+
+  it('carries an operator-configured key through', () => {
+    const conn = resolveOpenAiCompatConnection(
+      localModel('llamacpp', 'http://localhost:8080/v1', 'token-from-the-stand'),
+      () => stubProxyFetch,
+    )
+
+    expect(conn?.apiKey).toBe('token-from-the-stand')
+  })
+
+  it('sends a model on the network through the proxy, as a custom row does', async () => {
+    const conn = resolveOpenAiCompatConnection(localModel('lmstudio', 'http://192.168.1.42:1234'), () => stubProxyFetch)
+
+    expect(conn?.fetch).not.toBe(baseFetch)
+  })
+})
+
+it('has no dead ollama export', async () => {
+  // Ollama answers "unknown" to every question worth asking, so there is no adapter for
+  // it and no reason to keep a provider nothing imported
+  expect(Object.keys(await import('./fetch'))).not.toContain('ollama')
+})

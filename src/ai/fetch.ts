@@ -155,13 +155,6 @@ export const withAppVersionHeader = (base: typeof fetch): typeof fetch => {
   return wrapped
 }
 
-export const ollama = createOpenAI({
-  baseURL: 'http://localhost:11434/v1',
-  // compatibility: 'compatible',
-  apiKey: 'ollama',
-  fetch,
-})
-
 type AiFetchStreamingResponseOptions = {
   reasoningEffort?: ReasoningEffort
   init: RequestInit
@@ -455,6 +448,10 @@ export const resolveOpenAiCompatConnection = (
             fetch: otariFetch,
           }
         : null
+    // Fork: a local inference server resolves exactly as `custom` does — the address
+    // is on the model row, and loopback stays device-direct.
+    case 'llamacpp':
+    case 'lmstudio':
     case 'custom': {
       if (!modelConfig.url) {
         return null
@@ -585,6 +582,10 @@ export const createModel = async (inputModel: Model, getProxyFetch: () => FetchF
       return openai(modelConfig.model)
     }
     case 'otari':
+    // Fork: local inference servers speak the OpenAI-compatible protocol here. The
+    // native llama.cpp API is deliberately left for later (spec decision 4).
+    case 'llamacpp':
+    case 'lmstudio':
     case 'custom': {
       const conn = resolveOpenAiCompatConnection(modelConfig, getProxyFetch)
       if (!conn) {
