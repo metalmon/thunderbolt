@@ -4,7 +4,7 @@
 
 import { i18n } from '@lingui/core'
 import { describe, expect, it } from 'bun:test'
-import { getProviderDisplay, getProviderLabel, providerPickerOrder } from './model-presentation'
+import { ModelProviderIcon, getProviderDisplay, getProviderLabel, providerPickerOrder } from './model-presentation'
 
 describe('provider labels', () => {
   it('names managed models after the deployment, custom with copy, and the rest by brand', () => {
@@ -44,5 +44,25 @@ describe('provider labels', () => {
     expect(
       getProviderDisplay(i18n, { provider: 'tinfoil', isSystem: 1, connectionName: 'Hidden transport' }, 'App'),
     ).toBe('App')
+  })
+})
+
+/**
+ * Fork: every provider a model row can carry needs a mark. The switch has no default, so
+ * a provider added without a case renders nothing at all and the list shows a blank.
+ */
+describe('provider marks', () => {
+  it.each([
+    ['llamacpp'],
+    ['lmstudio'],
+    ['custom'],
+    ['openai'],
+    ['anthropic'],
+    ['openrouter'],
+    ['tinfoil'],
+    ['otari'],
+    ['thunderbolt'],
+  ] as const)('draws something for %s', (provider) => {
+    expect(ModelProviderIcon({ model: { provider, isSystem: 0 } })).not.toBeNull()
   })
 })

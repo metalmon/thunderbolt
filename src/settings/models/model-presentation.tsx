@@ -6,9 +6,11 @@ import type { I18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
 import { SiAnthropic } from '@icons-pack/react-simple-icons'
-import { Cpu, FlaskConical, Server } from 'lucide-react'
+import { Server } from 'lucide-react'
 
 import openAiLogoSrc from '@/assets/openai.svg'
+import llamaCppMark from '@/assets/llamacpp.svg'
+import lmStudioMark from '@/assets/lmstudio.svg'
 import { AppLogo } from '@/components/app-logo'
 import { ProviderBrandLogo } from '@/components/provider-brand-logo'
 import { IconTile } from '@/components/settings/icon-tile'
@@ -64,6 +66,21 @@ export const getProviderLabel = (i18n: I18n, provider: Model['provider'], appNam
 const isThunderboltManagedModel = (model: Pick<Model, 'provider' | 'isSystem'>): boolean =>
   model.provider === 'thunderbolt' || (model.provider === 'tinfoil' && model.isSystem === 1)
 
+/**
+ * Fork: marks for the local inference engines, drawn as a mask so the glyph takes the
+ * current text colour in both themes — the same technique `ProviderBrandLogo` uses for
+ * Otari. Neither engine has an entry in `@icons-pack/react-simple-icons`.
+ */
+const localEngineMarks = { llamacpp: llamaCppMark, lmstudio: lmStudioMark } as const
+
+const LocalEngineMark = ({ provider, className }: { provider: 'llamacpp' | 'lmstudio'; className?: string }) => (
+  <span
+    aria-hidden="true"
+    className={cn('inline-block size-5 shrink-0 bg-current', className)}
+    style={{ mask: `url("${localEngineMarks[provider]}") center / contain no-repeat` }}
+  />
+)
+
 /** Provider mark shared by compact model selectors and settings icon tiles. */
 export const ModelProviderIcon = ({
   model,
@@ -86,12 +103,11 @@ export const ModelProviderIcon = ({
       return <ProviderBrandLogo provider={model.provider} className={cn('size-5', className)} />
     case 'custom':
       return <Server className={cn('size-5 text-muted-foreground', className)} aria-hidden="true" />
-    // Fork: local inference servers. Distinct marks rather than the generic `custom`
-    // server, so the model list says which engine a row talks to.
+    // Fork: local inference servers, each with its own mark rather than the generic
+    // `custom` server, so a model list says which engine a row talks to.
     case 'llamacpp':
-      return <Cpu className={cn('size-5', className)} aria-hidden="true" />
     case 'lmstudio':
-      return <FlaskConical className={cn('size-5', className)} aria-hidden="true" />
+      return <LocalEngineMark provider={model.provider} className={className} />
     case 'thunderbolt':
       // Unreachable — isThunderboltManagedModel covers it — but keeps the
       // switch exhaustive.
