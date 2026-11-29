@@ -192,7 +192,22 @@ export const modelsSecretsTable = sqliteTable('models_secrets', {
 export const providerConnectionsTable = sqliteTable('provider_connections', {
   id: text('id').primaryKey(),
   provider: text('provider', {
-    enum: ['openai', 'anthropic', 'custom', 'openrouter', 'tinfoil', 'otari', 'exa', 'brave', 'tavily'],
+    // Mirrors `providerTypes`. Fork: 'llamacpp' and 'lmstudio' are listed for that parity
+    // only — a local inference server gets no connection row (its address lives on the
+    // model row), and `new-connection-picker` never offers one.
+    enum: [
+      'openai',
+      'anthropic',
+      'custom',
+      'openrouter',
+      'tinfoil',
+      'otari',
+      'exa',
+      'brave',
+      'tavily',
+      'llamacpp',
+      'lmstudio',
+    ],
   }),
   name: text('name'),
   url: text('url'),

@@ -243,3 +243,18 @@ test('combines type checkboxes with search and restores all types when cleared',
   expect(screen.getByRole('button', { name: 'OpenAI Models' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'OpenAI-compatible model provider' })).toBeVisible()
 })
+
+/**
+ * Fork: a local inference server has no connection row at all — its address lives on the
+ * model row, as a `custom` model's does. Offering a connection form for one would create
+ * a row nothing reads.
+ */
+test.each([undefined, 'models'] as const)('omits local inference providers from the %s picker', (capability) => {
+  render(
+    <I18nProvider i18n={i18n}>
+      <NewConnectionPicker capability={capability} otariEnabled onProvider={() => {}} onMcp={() => {}} />
+    </I18nProvider>,
+  )
+  expect(screen.queryByRole('button', { name: 'llama.cpp Models' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'LM Studio Models' })).toBeNull()
+})

@@ -29,6 +29,9 @@ describe('provider labels', () => {
       'openai',
       'openrouter',
       'anthropic',
+      // Fork: local inference servers, grouped with `custom` — the bring-your-own-endpoint end
+      'llamacpp',
+      'lmstudio',
       'custom',
     ])
   })
