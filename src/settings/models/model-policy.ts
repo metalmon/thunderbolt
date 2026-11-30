@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import type { Model } from '@/types'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import { getLocalSetting } from '@/stores/local-settings-store'
 import { usesLocalProviders } from '@/lib/provider-mode'
 
@@ -42,13 +43,15 @@ export const providerRequiresConnectionTest = (provider: Model['provider']): boo
 
 /** Providers that connect through a user-selected OpenAI-compatible endpoint. */
 export const providerRequiresUrl = (provider: Model['provider']): boolean =>
-  provider === 'custom' || provider === 'otari'
+  provider === 'custom' || provider === 'otari' || isLocalModelProvider(provider)
 
 /** Whether chatting through the provider needs a user-supplied API key.
  *  Thunderbolt is server-authenticated; custom (OpenAI-compatible) endpoints
  *  treat the key as optional. */
 export const providerRequiresApiKey = (provider: Model['provider']): boolean =>
-  provider !== 'thunderbolt' && provider !== 'custom'
+  // Fork: a local inference server treats the key as optional, exactly as `custom` does —
+  // without this a keyless local model is painted as needing configuration.
+  provider !== 'thunderbolt' && provider !== 'custom' && !isLocalModelProvider(provider)
 
 /**
  * Models that require an API key but don't have one yet need configuration.

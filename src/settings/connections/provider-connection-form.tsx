@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { Trans, useLingui } from '@lingui/react/macro'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import { BackButton } from '@/components/ui/back-button'
 import { Button } from '@/components/ui/button'
 import { FormFooter } from '@/components/ui/form-footer'
@@ -132,14 +133,18 @@ export const ProviderConnectionForm = ({
       {state.authMethod === 'api_key' && (
         <div className="flex flex-col gap-2">
           <Label htmlFor="connection-api-key">
-            {provider === 'custom' ? <Trans>API key (optional)</Trans> : <Trans>API key</Trans>}
+            {provider === 'custom' || isLocalModelProvider(provider) ? (
+              <Trans>API key (optional)</Trans>
+            ) : (
+              <Trans>API key</Trans>
+            )}
           </Label>
           <Input
             id="connection-api-key"
             type="password"
             value={state.apiKey}
             onChange={(event) => state.dispatch({ field: 'apiKey', value: event.target.value })}
-            required={provider !== 'custom' && (!state.editing || state.urlChanged)}
+            required={provider !== 'custom' && !isLocalModelProvider(provider) && (!state.editing || state.urlChanged)}
             disabled={state.busy || state.oauthLocked}
             autoComplete="off"
             aria-describedby="connection-api-key-help"

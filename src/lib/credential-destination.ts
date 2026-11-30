@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { normalizeOpenAiBaseUrl } from './openai-base-url'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 
 /**
  * Canonical form of a URL a credential is sent to, so two spellings of one
@@ -39,7 +40,9 @@ type ModelDestinationFields = { provider: string | null; url: string | null }
  * base URL (see `resolveOpenAiCompatConnection`).
  */
 export const modelKeyDestination = ({ provider, url }: ModelDestinationFields): string | null => {
-  if (provider !== 'custom') {
+  // Fork: a local inference server names its destination by URL, as `custom` does — the
+  // provider alone would let a key saved for one endpoint reach another.
+  if (provider !== 'custom' && !isLocalModelProvider(provider)) {
     return provider
   }
   return url ? credentialDestination(normalizeOpenAiBaseUrl(url)) : null
