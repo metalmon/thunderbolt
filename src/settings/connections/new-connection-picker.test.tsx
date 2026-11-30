@@ -172,14 +172,24 @@ test('combines type checkboxes with search and restores all types when cleared',
 })
 
 /**
- * Fork: a local inference server has no connection row at all — its address lives on the
- * model row, as a `custom` model's does. Offering a connection form for one would create
- * a row nothing reads.
+ * Fork: a local inference server is an ordinary connection — that is where a user looks
+ * for "I have a server at this address", and it is how models are added everywhere else
+ * in this app. It needs no key, so the connection form asks only for the address.
  */
-test.each([undefined, 'models'] as const)('omits local inference providers from the %s picker', (capability) => {
+test.each([undefined, 'models'] as const)('offers local inference providers in the %s picker', (capability) => {
   render(
     <I18nProvider i18n={i18n}>
       <NewConnectionPicker capability={capability} otariEnabled onProvider={() => {}} onMcp={() => {}} />
+    </I18nProvider>,
+  )
+  expect(screen.getByRole('button', { name: 'llama.cpp Models' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'LM Studio Models' })).toBeInTheDocument()
+})
+
+test('does not offer them in the search picker, which they cannot serve', () => {
+  render(
+    <I18nProvider i18n={i18n}>
+      <NewConnectionPicker capability="search" otariEnabled onProvider={() => {}} onMcp={() => {}} />
     </I18nProvider>,
   )
   expect(screen.queryByRole('button', { name: 'llama.cpp Models' })).toBeNull()

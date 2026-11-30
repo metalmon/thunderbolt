@@ -2,10 +2,17 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { getDb } from '@/db/database'
+import { getProviderConnections, saveProviderConnection } from '@/dal/provider-connections'
+import { resetTestDatabase, setupTestDatabase, teardownTestDatabase } from '@/dal/test-utils'
 import { getProviderAccountUrl } from './account-url'
 import { getProviderDefinition, providerDefinitions } from './registry'
 import { providerTypes, type ProviderType } from './types'
+
+beforeAll(setupTestDatabase)
+afterAll(teardownTestDatabase)
+beforeEach(resetTestDatabase)
 
 describe('local inference providers', () => {
   it.each([
@@ -48,5 +55,32 @@ describe('the registry', () => {
 
   it('throws on an unknown provider rather than answering undefined', () => {
     expect(() => getProviderDefinition('nope' as ProviderType)).toThrow('Unknown provider: nope')
+  })
+})
+
+describe('a keyless local connection', () => {
+  it('counts as connected without credentials, as a custom one does', async () => {
+    const db = getDb()
+    const id = await saveProviderConnection(db, {
+      provider: 'lmstudio',
+      name: 'Stand',
+      authMethod: 'api_key',
+      url: 'http://localhost:1234/v1',
+      credentials: { apiKey: '' },
+    })
+
+    const [connection] = (await getProviderConnections(db)).filter((row) => row.id === id)
+    expect(connection).toMatchObject({ provider: 'lmstudio', connected: true, url: 'http://localhost:1234/v1' })
+  })
+
+  it('still refuses a keyless connection for a provider that needs one', async () => {
+    expect(
+      saveProviderConnection(getDb(), {
+        provider: 'openai',
+        name: 'No key',
+        authMethod: 'api_key',
+        credentials: { apiKey: '' },
+      }),
+    ).rejects.toThrow('Provider credentials are required')
   })
 })

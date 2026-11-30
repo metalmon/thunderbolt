@@ -13,7 +13,7 @@ export const providerTypes = [
   'brave',
   'tavily',
   // Fork: local inference servers. No connection row — the address lives on the model
-  // row, as a `custom` model's does. See `@/fork/models/local-model-rows`.
+  // row, as a `custom` model's does. See `@/fork/models/local-providers`.
   'llamacpp',
   'lmstudio',
 ] as const

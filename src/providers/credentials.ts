@@ -29,7 +29,7 @@ export const providerCredentialConnected =
   AND NOT ${providerCredentialNeedsConsent}
   AND CASE WHEN json_valid(${secrets.credentials}) THEN
     COALESCE(json_extract(${secrets.credentials}, '$.reauth_required'), 0) = 0
-    AND (${connections.provider} = 'custom' OR COALESCE(json_extract(${secrets.credentials}, '$.apiKey'), json_extract(${secrets.credentials}, '$.access_token'), '') != '')
+    AND (${connections.provider} IN ('custom', 'llamacpp', 'lmstudio') OR COALESCE(json_extract(${secrets.credentials}, '$.apiKey'), json_extract(${secrets.credentials}, '$.access_token'), '') != '')
     AND (${connections.provider} != 'tinfoil' OR ${connections.authMethod} != 'oauth'
       OR COALESCE(json_extract(${secrets.credentials}, '$.refresh_token'), '') != ''
       OR COALESCE(json_extract(${secrets.credentials}, '$.expires_at'), 0) > (unixepoch('now') * 1000 + 60000))

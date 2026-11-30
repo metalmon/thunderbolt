@@ -43,7 +43,7 @@
  */
 
 import { bindModelProvider, type ModelProviderBinding } from '@/providers/model-connection'
-import { isLocalModelProvider, piKeylessPlaceholder } from '@/fork/models/local-model-rows'
+import { isLocalModelProvider, piKeylessPlaceholder } from '@/fork/models/local-providers'
 import { readProfileThinkingLevel } from '@/ai/profile-thinking-level'
 import {
   aiFetchStreamingResponse,
