@@ -116,7 +116,7 @@ describe('parseDeploymentModels', () => {
 })
 
 describe('a catalog row may name a local engine', () => {
-  it.each([['llamacpp'], ['lmstudio']])('accepts a %s row, because a perimeter may serve one', (provider) => {
+  it.each([['llamacpp'], ['lmstudio']] as const)('accepts a %s row, because a perimeter may serve one', (provider) => {
     // the client's models table and SharedModel already accept these, so a row of either
     // kind reaches a device and works; the backend was the only place still refusing one
     const set = parseDeploymentModels({
@@ -125,7 +125,9 @@ describe('a catalog row may name a local engine', () => {
       bundledVersion: 1,
     })
 
-    expect(set?.data[0]?.provider).toBe(provider)
+    // compared as a value: the point is that the row survived parsing with that provider,
+    // and `SharedModel['provider']` is narrower on this branch than on the assembled tree
+    expect(String(set?.data[0]?.provider)).toBe(provider)
   })
 })
 
