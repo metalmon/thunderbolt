@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { Trans, useLingui } from '@lingui/react/macro'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import { Link } from 'react-router'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -121,7 +122,7 @@ export const AddProviderModels = (state: ReturnType<typeof useAddProviderModels>
               )}
             </>
           )}
-          {state.connection?.provider === 'custom' && (
+          {(state.connection?.provider === 'custom' || isLocalModelProvider(state.connection?.provider)) && (
             <>
               <Button
                 type="button"

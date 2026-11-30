@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { tinfoilSession } from '@/lib/tinfoil-session'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import { bindModelProvider } from '@/providers/model-connection'
 import { useLingui } from '@lingui/react/macro'
 import { createModel } from '@/ai/fetch'
@@ -86,9 +87,14 @@ const normalize = (config: ModelConnectionConfig): NormalizedConfig => ({
   oauthProvider: config.oauthProvider ?? null,
 })
 
-/** Whether a config targets a Custom endpoint on this device or the local network. */
+/** Whether a config targets an endpoint on this device or the local network. */
 export const isLocalEndpoint = (config: Pick<NormalizedConfig, 'provider' | 'url'>): boolean => {
-  if (config.provider !== 'custom' || !config.url || !URL.canParse(config.url)) {
+  // Fork: llama.cpp and LM Studio are nothing but local endpoints, so they get the same
+  // patience a loopback `custom` model gets — a cold model load is not a timeout.
+  if ((config.provider !== 'custom' && !isLocalModelProvider(config.provider)) || !config.url) {
+    return false
+  }
+  if (!URL.canParse(config.url)) {
     return false
   }
   return isLocalNetworkHost(new URL(config.url).hostname)
