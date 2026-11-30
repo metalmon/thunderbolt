@@ -4,7 +4,6 @@
 
 /* Fork-owned (metalmon / Volt). Do not upstream. */
 
-import { resolveOpenAiCompatConnection } from '@/ai/fetch'
 import { http } from '@/lib/http'
 import { fetch as appFetch } from '@/lib/fetch'
 import type { FetchFn } from '@/lib/proxy-fetch'
@@ -26,14 +25,19 @@ export const localEndpointGet = (
   getProxyFetch: () => FetchFn = () => appFetch,
   apiKey?: string | null,
 ): JsonGet => {
-  const connection = resolveOpenAiCompatConnection({ provider, apiKey: apiKey ?? null, url }, getProxyFetch)
-  const fetch = connection?.fetch
-  return (target: string) =>
-    http
+  return async (target: string) => {
+    // Imported here rather than at the top: `@/ai/fetch` reaches the reasoning selector,
+    // which reaches this module, and at module scope that cycle leaves half the graph
+    // without its exports — bun reports it as "Export named ... not found" in files that
+    // have nothing to do with either end.
+    const { resolveOpenAiCompatConnection } = await import('@/ai/fetch')
+    const connection = resolveOpenAiCompatConnection({ provider, apiKey: apiKey ?? null, url }, getProxyFetch)
+    return http
       .get(target, {
-        fetch,
+        fetch: connection?.fetch,
         headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
         signal: AbortSignal.timeout(10_000),
       })
       .json()
+  }
 }
