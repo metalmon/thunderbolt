@@ -9,8 +9,7 @@ import { bundledEmailLogoUrl } from '@/branding/email-logo'
 import { isPasskeyEnabled, type Settings } from '@/config/settings'
 import { safeErrorHandler } from '@/middleware/error-handling'
 import { toPublicBranding } from '@shared/branding'
-import { defaultModelId, defaultModelImageSupport, defaultModels, defaultModelsVersion } from '@shared/defaults/models'
-import { parseDeploymentModels } from '@/fork/models/deployment-models'
+import { createDeploymentModelsPayload } from '@/fork/models/deployment-window-discovery'
 import { Elysia } from 'elysia'
 
 // Sandboxed and never sniffed: an SVG logo opened directly from the API origin
@@ -56,32 +55,24 @@ const emailLogoCache = 'public, max-age=3600'
  */
 export const createConfigRoutes = (settings: Settings, brandingAssets: BrandingAssets) => {
   /*
-   * Fork: the deployment model set is parsed ONCE, at route construction.
+   * Fork: the deployment model set is parsed ONCE, at route construction, and its
+   * context windows are read per request behind a five-minute cache.
    *
-   * `/config` is unauthenticated, so parsing per request would let any caller
-   * drive the log volume — the same reason the Mini App registry is parsed when
-   * its route is built rather than inside the handler.
+   * `/config` is unauthenticated, so parsing per request would let any caller drive the
+   * log volume — the same reason the Mini App registry is parsed when its route is built
+   * rather than inside the handler — and probing per request would let one turn a single
+   * request into an outbound flood. Both decisions, and the merge, live in
+   * `createDeploymentModelsPayload`.
    */
-  const deployment = parseDeploymentModels({
+  const models = createDeploymentModelsPayload({
     raw: settings.defaultModels,
     version: settings.defaultModelsVersion,
-    bundledVersion: defaultModelsVersion,
   })
-  /* The default model id comes from the published set: the bundled constant
-   * names a row that set does not contain. */
-  const models = deployment
-    ? {
-        version: deployment.version,
-        defaultModelId: deployment.data[0]?.id ?? defaultModelId,
-        data: deployment.data,
-        imageSupport: defaultModelImageSupport,
-      }
-    : { version: defaultModelsVersion, defaultModelId, data: defaultModels, imageSupport: defaultModelImageSupport }
 
   return (
     new Elysia({ prefix: configRoutesPrefix })
       .onError(safeErrorHandler)
-      .get('/', () => ({
+      .get('/', async () => ({
         // Compatibility shim, not a live flag. E2EE is unconditionally on, but
         // pre-cutover bundles gate `encodeForUpload` on `config.e2eeEnabled`, and
         // `updateConfig` replaces the whole config object — so omitting this key
@@ -133,7 +124,7 @@ export const createConfigRoutes = (settings: Settings, brandingAssets: BrandingA
           allowAnonymous: settings.authAllowAnonymous,
         },
         minAppVersion: settings.minAppVersion || undefined,
-        defaults: { models },
+        defaults: { models: await models() },
       }))
       // The light logo for emails: the operator's when email clients can show it,
       // else a redirect to the bundled mark.
