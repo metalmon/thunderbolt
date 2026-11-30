@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { maxAgentSteps } from '@/hosted-agent/limits'
+import { resolveAppName } from '@shared/branding'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import {
@@ -1038,12 +1039,12 @@ describe('Config Settings', () => {
   })
 
   describe('getPasskeyRpName', () => {
-    it('prefers PASSKEY_RP_NAME, then the branding app name, then Thunderbolt', () => {
+    it('prefers PASSKEY_RP_NAME, then the branding app name, then the unbranded default', () => {
       expect(getPasskeyRpName({ passkeyRpName: 'Acme Passkeys', branding: { appName: 'Acme AI' } })).toBe(
         'Acme Passkeys',
       )
       expect(getPasskeyRpName({ passkeyRpName: '', branding: { appName: 'Acme AI' } })).toBe('Acme AI')
-      expect(getPasskeyRpName({ passkeyRpName: '', branding: undefined })).toBe('Thunderbolt')
+      expect(getPasskeyRpName({ passkeyRpName: '', branding: undefined })).toBe(resolveAppName(undefined))
     })
   })
 
