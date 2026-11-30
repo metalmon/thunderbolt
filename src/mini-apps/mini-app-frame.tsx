@@ -40,7 +40,22 @@ type MiniAppFrameProps = {
  * tools around the host-side approval prompt, to a caller Thunderbolt has no
  * relationship with. So it stays denied, along with
  * everything else.
+ *
+ * **On `credentialless`:** the web build is cross-origin isolated, so a frame
+ * whose document does not itself send `Cross-Origin-Embedder-Policy` is refused
+ * outright — `ERR_BLOCKED_BY_RESPONSE`, an empty surface, and a handshake that
+ * simply never starts. Demanding COEP from every mini app would put the burden
+ * on their authors for our isolation, and it is not even in their gift: a COEP
+ * document cannot frame anything that lacks COEP, so any app embedding a third
+ * party of its own (an office editor, a map, a player) cannot comply. A
+ * credentialless frame satisfies the requirement from our side instead, and it
+ * does so by dropping the ambient cookies this very component already says it
+ * does not want: the app gets a fresh, empty credential store, and is still
+ * identified by its registry entry.
  */
+/** Not in `@types/react` yet; spelled once rather than augmenting React's types. */
+const credentialless = { credentialless: '' } as Record<string, string>
+
 export const MiniAppFrame = ({ app, frameRef, status, onFrameLoad, onRetry }: MiniAppFrameProps) => (
   <div className="relative flex-1 w-full overflow-hidden">
     <iframe
@@ -54,6 +69,7 @@ export const MiniAppFrame = ({ app, frameRef, status, onFrameLoad, onRetry }: Mi
       // registry entry, not by whatever cookies the browser happens to hold.
       referrerPolicy="no-referrer"
       allow=""
+      {...credentialless}
     />
     {status !== 'ready' && (
       <EmbeddedSurfaceStatus
