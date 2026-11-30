@@ -13,6 +13,7 @@ import { useDatabase } from '@/contexts'
 import { getAllModels, getAvailableModels } from '@/dal'
 import { getProviderConnections } from '@/dal/provider-connections'
 import { addProviderModels, fetchProviderModels } from '@/providers/models'
+import { refreshLocalModelWindows } from '@/fork/models/local-catalog'
 import { getProviderDefinition } from '@/providers/registry'
 import { createIdentityController } from '@/lib/identity-lifetime'
 import { useProxyFetchGetter } from '@/lib/proxy-fetch-context'
@@ -122,6 +123,14 @@ export const useAddProviderModels = ({ isOpen, onClose }: { isOpen: boolean; onC
       controller: ReturnType<typeof createIdentityController>
     }) => {
       await addProviderModels(db, id, models, { expectedUpdatedAt: updatedAt, signal: controller.signal })
+      // Fork: a model saved through a connection carries no context window, and until one
+      // is written the composer says context usage is unavailable and nothing
+      // auto-summarises. Asking the server now means the model works on the turn it was
+      // added rather than after a restart. Advisory — a server that will not answer
+      // leaves the row as it is.
+      await refreshLocalModelWindows(db).catch((error) => {
+        console.warn('Could not read the context window from the new models', error)
+      })
       const availableModels = await getAvailableModels(db)
       controller.signal.throwIfAborted()
       useChatStore.getState().setModels(availableModels)

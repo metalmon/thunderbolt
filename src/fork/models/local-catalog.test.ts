@@ -53,6 +53,27 @@ describe('createLocalModelCatalog', () => {
     expect(discovery.models.find(({ id }) => id === 'KimChen/some-decider')?.kind).toBe('router')
   })
 
+  it('falls back to the id when the server names several models the same', async () => {
+    // measured on the stand: `qwen/qwen3.5-4b`, `qwen3.5-4b-mtp` and `qwen3.5-4b` are all
+    // called "Qwen3.5 4B", and only the first can think. Shown by name alone a user
+    // cannot tell which row they added, and reads one model's reasoning control as
+    // everyone's
+    const sameName = {
+      models: [
+        { key: 'qwen/qwen3.5-4b', display_name: 'Qwen3.5 4B', type: 'llm' },
+        { key: 'qwen3.5-4b-mtp', display_name: 'Qwen3.5 4B', type: 'llm' },
+        { key: 'zai-org/glm', display_name: 'GLM', type: 'llm' },
+      ],
+    }
+    const catalog = createLocalModelCatalog(withGet(serving(sameName)))
+
+    expect((await catalog('lmstudio', base)).map(({ id, name }) => [id, name])).toEqual([
+      ['qwen/qwen3.5-4b', 'qwen/qwen3.5-4b'],
+      ['qwen3.5-4b-mtp', 'qwen3.5-4b-mtp'],
+      ['zai-org/glm', 'GLM'],
+    ])
+  })
+
   it('names each model as the server names it', async () => {
     const catalog = createLocalModelCatalog(withGet(serving(measured)))
     const listed = await catalog('lmstudio', base)

@@ -33,13 +33,22 @@ export const createLocalModelCatalog =
     options?: DiscoverOptions,
   ): Promise<AvailableModel[]> => {
     const discovery = await discover(provider, baseUrl, options)
-    return discovery.models
-      .filter(({ kind }) => kind !== 'embedding' && kind !== 'router')
+    const offered = discovery.models.filter(({ kind }) => kind !== 'embedding' && kind !== 'router')
+    // Measured: one LM Studio server offers `qwen/qwen3.5-4b`, `qwen3.5-4b-mtp` and
+    // `qwen3.5-4b`, all three named "Qwen3.5 4B" — and only the first can think. Shown by
+    // name alone they are indistinguishable, so a user cannot tell which row they added
+    // and reasonably reads the reasoning control on one as a control on all of them.
+    const ambiguous = new Set(
+      offered
+        .map(({ displayName }) => displayName)
+        .filter((name, index, all) => name !== undefined && all.indexOf(name) !== index),
+    )
+    return offered
       .map(({ id, displayName }) => {
         const tools = discovery.tools(id)
         return {
           id,
-          name: displayName,
+          name: displayName === undefined || ambiguous.has(displayName) ? id : displayName,
           // undefined, not false: "the server did not say" is not "cannot use tools"
           supports_tools: tools === 'unknown' ? undefined : tools,
         }
