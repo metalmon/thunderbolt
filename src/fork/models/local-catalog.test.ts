@@ -24,13 +24,20 @@ const unreachable: JsonGet = async () => {
   throw new Error('ECONNREFUSED')
 }
 
+/** One discovery instance — so its cache is shared — reading through this test's getter. */
+const withGet = (get: JsonGet) => {
+  const discover = createLocalDiscovery()
+  return (provider: string, url: string | null | undefined, options: Record<string, unknown> = {}) =>
+    discover(provider, url, { ...options, get })
+}
+
 describe('createLocalModelCatalog', () => {
   it('leaves out embeddings and routers, keeps an unfamiliar type, de-duplicated and sorted', async () => {
     // measured live: four `decision` routers sit in the stand's list beside the chat
     // models, and nothing here can hold a conversation with one. An unfamiliar type is
     // kept, though — the v1 taxonomy has renamed types before, and filtering *to* chat
     // would empty the list after such a rename, in silence
-    const catalog = createLocalModelCatalog(createLocalDiscovery(serving(measured)))
+    const catalog = createLocalModelCatalog(withGet(serving(measured)))
 
     expect((await catalog('lmstudio', base)).map(({ id }) => id)).toEqual([
       'ggml-org/future-thing',
@@ -41,20 +48,20 @@ describe('createLocalModelCatalog', () => {
   })
 
   it('keeps a router out of the picker but still reports it', async () => {
-    const discovery = await createLocalDiscovery(serving(measured))('lmstudio', base)
+    const discovery = await withGet(serving(measured))('lmstudio', base)
 
     expect(discovery.models.find(({ id }) => id === 'KimChen/some-decider')?.kind).toBe('router')
   })
 
   it('names each model as the server names it', async () => {
-    const catalog = createLocalModelCatalog(createLocalDiscovery(serving(measured)))
+    const catalog = createLocalModelCatalog(withGet(serving(measured)))
     const listed = await catalog('lmstudio', base)
 
     expect(listed.find(({ id }) => id === 'qwen/qwen3.5-9b')?.name).toBe('Qwen3.5 9B')
   })
 
   it('carries tool support only where the server states it', async () => {
-    const catalog = createLocalModelCatalog(createLocalDiscovery(serving(measured)))
+    const catalog = createLocalModelCatalog(withGet(serving(measured)))
     const listed = await catalog('lmstudio', base)
     const toolsFor = (id: string) => listed.find((model) => model.id === id)?.supports_tools
 
@@ -63,10 +70,12 @@ describe('createLocalModelCatalog', () => {
     expect(toolsFor('ggml-org/future-thing')).toBeUndefined()
   })
 
-  it('offers nothing when the server cannot be reached', async () => {
-    const catalog = createLocalModelCatalog(createLocalDiscovery(unreachable))
+  it('passes an unreachable server up, so the panel can name the reason', async () => {
+    // answering "no models found" for a server that is merely unreachable tells the user
+    // the feature is broken when the thing to fix is the address
+    const catalog = createLocalModelCatalog(withGet(unreachable))
 
-    expect(await catalog('lmstudio', base)).toEqual([])
+    expect(catalog('lmstudio', base)).rejects.toThrow('ECONNREFUSED')
   })
 })
 
@@ -102,16 +111,16 @@ describe('createLocalWindowRefresh', () => {
     // a model saved this way carries no window at all — this pass is the only source
     expect((await getModel(getDb(), id))?.contextWindow).toBeNull()
 
-    await createLocalWindowRefresh(createLocalDiscovery(serving(measured)))(getDb())
+    await createLocalWindowRefresh(withGet(serving(measured)))(getDb())
 
     expect((await getModel(getDb(), id))?.contextWindow).toBe(131072)
   })
 
   it('keeps the last discovered window when the endpoint is unreachable', async () => {
     const id = await connectWithModel('zai-org/glm-4.7-flash')
-    await createLocalWindowRefresh(createLocalDiscovery(serving(measured)))(getDb())
+    await createLocalWindowRefresh(withGet(serving(measured)))(getDb())
 
-    await createLocalWindowRefresh(createLocalDiscovery(unreachable))(getDb())
+    await createLocalWindowRefresh(withGet(unreachable))(getDb())
 
     expect((await getModel(getDb(), id))?.contextWindow).toBe(131072)
   })
@@ -120,11 +129,9 @@ describe('createLocalWindowRefresh', () => {
     // a zero window takes compaction's early return every time: auto-summarisation
     // off, silently, for the whole conversation
     const id = await connectWithModel('qwen/qwen3.5-9b')
-    await createLocalWindowRefresh(createLocalDiscovery(serving(measured)))(getDb())
+    await createLocalWindowRefresh(withGet(serving(measured)))(getDb())
 
-    await createLocalWindowRefresh(
-      createLocalDiscovery(serving({ models: [{ key: 'qwen/qwen3.5-9b', type: 'llm' }] })),
-    )(getDb())
+    await createLocalWindowRefresh(withGet(serving({ models: [{ key: 'qwen/qwen3.5-9b', type: 'llm' }] })))(getDb())
 
     expect((await getModel(getDb(), id))?.contextWindow).toBe(262144)
   })
@@ -146,7 +153,7 @@ describe('createLocalWindowRefresh', () => {
     const calls: string[] = []
 
     await createLocalWindowRefresh(
-      createLocalDiscovery(async (url) => {
+      withGet(async (url) => {
         calls.push(url)
         return measured
       }),
@@ -159,7 +166,7 @@ describe('createLocalWindowRefresh', () => {
     const calls: string[] = []
 
     await createLocalWindowRefresh(
-      createLocalDiscovery(async (url) => {
+      withGet(async (url) => {
         calls.push(url)
         return measured
       }),

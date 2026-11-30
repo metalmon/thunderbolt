@@ -46,10 +46,17 @@ export const localReasoningCapabilities = async (model: {
   provider: string | null
   model: string | null
   url: string | null
+  apiKey?: string | null
 }): Promise<ReasoningCapabilities | undefined> => {
   if (!isLocalModelProvider(model.provider)) {
     return undefined
   }
-  const discovery = await discoverLocalEndpoint(model.provider, model.url)
-  return toReasoningCapabilities(discovery.reasoning(model.model ?? ''))
+  // Advisory: a server that will not answer leaves the selector with no control rather
+  // than failing the send.
+  try {
+    const discovery = await discoverLocalEndpoint(model.provider, model.url, { apiKey: model.apiKey })
+    return toReasoningCapabilities(discovery.reasoning(model.model ?? ''))
+  } catch {
+    return noReasoningEffort
+  }
 }
