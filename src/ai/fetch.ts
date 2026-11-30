@@ -3,6 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { bindModelProvider } from '@/providers/model-connection'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
+import { localServerFetch } from '@/fork/models/local-server-fetch'
 import { loadReasoningCapabilities } from './reasoning-effort'
 import { reasoningProviderOptions } from './reasoning-provider-options'
 import type { ReasoningEffort } from '@shared/reasoning-effort'
@@ -394,7 +396,14 @@ export const resolveOpenAiCompatConnection = (
       // hosted proxy (and its SSRF checks) on web or with the toggle on.
       const baseURL = normalizeOpenAiBaseUrl(modelConfig.url)
       const hostname = URL.canParse(baseURL) ? new URL(baseURL).hostname : ''
-      const providerFetch: FetchFn = isLoopbackHost(hostname) ? baseFetch : createLiveProxyFetch(getProxyFetch)
+      // Fork: a local inference server is always read natively on the desktop — LM Studio
+      // sends no CORS headers by default, so a webview fetch never leaves. See
+      // `localServerFetch`.
+      const providerFetch: FetchFn = isLocalModelProvider(modelConfig.provider)
+        ? localServerFetch(isLoopbackHost(hostname) ? baseFetch : createLiveProxyFetch(getProxyFetch))
+        : isLoopbackHost(hostname)
+          ? baseFetch
+          : createLiveProxyFetch(getProxyFetch)
       return { baseURL, apiKey: modelConfig.apiKey ?? '', fetch: providerFetch }
     }
     case 'openrouter':
