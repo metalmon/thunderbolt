@@ -109,11 +109,9 @@ describe('discoverLmStudio', () => {
     expect(discovery.reasoning('nothing/here')).toEqual({ kind: 'unknown' })
   })
 
-  it('yields no models and does not throw when the endpoint is unreachable', async () => {
-    const discovery = await discoverLmStudio(base, rejecting)
-
-    expect(discovery.models).toEqual([])
-    expect(discovery.contextWindow('qwen/qwen3.5-9b')).toBe('unknown')
+  it('reports an unreachable endpoint rather than calling it a server with no models', async () => {
+    // the two look identical to a user, and only one of them is their address to fix
+    expect(discoverLmStudio(base, rejecting)).rejects.toThrow('ECONNREFUSED')
   })
 
   it('yields no models when the body is an error with status 200', async () => {
