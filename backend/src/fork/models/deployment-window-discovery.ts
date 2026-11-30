@@ -28,7 +28,15 @@
  *   reason the catalog itself is parsed at route construction rather than per request.
  */
 
-import type { SharedModel } from '@shared/defaults/models'
+import {
+  defaultModelId,
+  defaultModelImageSupport,
+  defaultModels,
+  defaultModelsVersion,
+  type SharedModel,
+} from '@shared/defaults/models'
+
+import { parseDeploymentModels, reportUnknownWindows } from './deployment-models'
 
 /** Fetches an endpoint and parses the body as JSON. Rejects on a transport failure. */
 export type WindowProbe = (url: string) => Promise<unknown>
@@ -126,5 +134,69 @@ export const createWindowDiscovery = (probe: WindowProbe = fetchJson) => {
       }),
     )
     return discovered
+  }
+}
+
+export type DeploymentModelsPayload = {
+  version: number
+  defaultModelId: string
+  data: readonly SharedModel[]
+  imageSupport: typeof defaultModelImageSupport
+}
+
+/**
+ * The `defaults.models` payload `/config` serves, windows and all.
+ *
+ * Built here rather than in the route so the whole decision — parse, discover, merge,
+ * report — lives on the fork's own surface and the route keeps one import and one call.
+ *
+ * Returns a function, not a value, and that is the point of the shape: the catalog is
+ * parsed ONCE at construction (`/config` is unauthenticated, so parsing per request would
+ * let any caller drive the log volume), while the windows are read per request behind the
+ * five-minute cache so a gateway restarted with a different window is picked up without
+ * restarting the backend.
+ *
+ * A discovered window only ever fills a `null`. An operator who stated one may be pinning
+ * deliberately, and silently replacing their number would undo a decision they paid
+ * throughput for.
+ */
+export const createDeploymentModelsPayload = ({
+  raw,
+  version,
+  bundledVersion = defaultModelsVersion,
+  probe,
+}: {
+  raw: string
+  version: string
+  bundledVersion?: number
+  probe?: WindowProbe
+}): (() => Promise<DeploymentModelsPayload>) => {
+  const deployment = parseDeploymentModels({ raw, version, bundledVersion })
+  const discover = createWindowDiscovery(probe)
+  const bundled: DeploymentModelsPayload = {
+    version: defaultModelsVersion,
+    defaultModelId,
+    data: defaultModels,
+    imageSupport: defaultModelImageSupport,
+  }
+  if (!deployment) {
+    return async () => bundled
+  }
+  return async () => {
+    const windows = await discover(deployment.data)
+    const data = deployment.data.map((row) =>
+      row.contextWindow === null && row.url
+        ? { ...row, contextWindow: windows.get(`${row.url}|${row.model}`) ?? null }
+        : row,
+    )
+    reportUnknownWindows(data)
+    return {
+      version: deployment.version,
+      /* The default model id comes from the published set: the bundled constant names a
+       * row that set does not contain. */
+      defaultModelId: data[0]?.id ?? defaultModelId,
+      data,
+      imageSupport: defaultModelImageSupport,
+    }
   }
 }

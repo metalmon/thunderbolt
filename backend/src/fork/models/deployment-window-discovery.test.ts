@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from 'bun:test'
 
-import type { SharedModel } from '@shared/defaults/models'
+import { defaultModelsVersion, type SharedModel } from '@shared/defaults/models'
 
-import { createWindowDiscovery } from './deployment-window-discovery'
+import { createDeploymentModelsPayload, createWindowDiscovery } from './deployment-window-discovery'
 
 const rows = (...entries: Partial<SharedModel>[]): SharedModel[] =>
   entries.map((entry) => ({ url: null, contextWindow: null, ...entry }) as SharedModel)
@@ -150,5 +150,85 @@ describe('createWindowDiscovery', () => {
     ])
 
     expect(calls).toBe(1)
+  })
+})
+
+describe('createDeploymentModelsPayload', () => {
+  const raw = (...rows: Record<string, unknown>[]) => JSON.stringify(rows)
+  const row = (extra: Record<string, unknown>) => ({ id: 'a', name: 'A', provider: 'custom', model: 'glm', ...extra })
+
+  it('fills a null window from the endpoint', async () => {
+    const payload = createDeploymentModelsPayload({
+      raw: raw(row({ url: 'https://gw/v1' })),
+      version: '',
+      bundledVersion: 1,
+      probe: async () => ({ data: [{ id: 'glm', context_length: 131072 }] }),
+    })
+
+    expect((await payload()).data[0]?.contextWindow).toBe(131072)
+  })
+
+  it('leaves a stated window alone, even when the endpoint reports a bigger one', async () => {
+    // the operator pinned it deliberately; replacing it undoes a decision they paid
+    // throughput for
+    const payload = createDeploymentModelsPayload({
+      raw: raw(row({ url: 'https://gw/v1', contextWindow: 8192 })),
+      version: '',
+      bundledVersion: 1,
+      probe: async () => ({ data: [{ id: 'glm', context_length: 262144 }] }),
+    })
+
+    expect((await payload()).data[0]?.contextWindow).toBe(8192)
+  })
+
+  it('serves the catalog unchanged when the endpoint cannot be reached', async () => {
+    const payload = createDeploymentModelsPayload({
+      raw: raw(row({ url: 'https://gw/v1' })),
+      version: '',
+      bundledVersion: 1,
+      probe: async () => {
+        throw new Error('ECONNREFUSED')
+      },
+    })
+
+    const served = await payload()
+    expect(served.data[0]?.contextWindow).toBeNull()
+    expect(served.data).toHaveLength(1)
+  })
+
+  it('parses the catalog once, and reads the windows every time', async () => {
+    let probes = 0
+    const payload = createDeploymentModelsPayload({
+      raw: raw(row({ url: 'https://gw/v1' })),
+      version: '',
+      bundledVersion: 1,
+      probe: async () => {
+        probes += 1
+        return { data: [{ id: 'glm', context_length: 4096 }] }
+      },
+    })
+
+    await payload()
+    await payload()
+
+    // one probe, because of the five-minute cache — not because the payload is frozen
+    expect(probes).toBe(1)
+  })
+
+  it('names the first row of the published set as the default model', async () => {
+    const payload = createDeploymentModelsPayload({
+      raw: raw(row({ id: 'first', url: null }), row({ id: 'second', url: null })),
+      version: '',
+      bundledVersion: 1,
+      probe: async () => ({ data: [] }),
+    })
+
+    expect((await payload()).defaultModelId).toBe('first')
+  })
+
+  it('falls back to the bundled catalog when the environment publishes nothing', async () => {
+    const payload = createDeploymentModelsPayload({ raw: '', version: '', bundledVersion: 1 })
+
+    expect((await payload()).version).toBe(defaultModelsVersion)
   })
 })
