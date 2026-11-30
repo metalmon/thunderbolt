@@ -90,7 +90,7 @@ describe('discoverLmStudio', () => {
 
     expect(kindOf('qwen/qwen3.5-9b')).toBe('chat')
     expect(kindOf('text-embedding-nomic-embed-text-v1.5')).toBe('embedding')
-    expect(kindOf('KimChen/some-decider')).toBe('other')
+    expect(kindOf('KimChen/some-decider')).toBe('router')
     expect(kindOf('ggml-org/future-thing')).toBe('other')
   })
 

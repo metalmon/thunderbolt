@@ -44,8 +44,7 @@ export const createLocalDiscovery = (get: JsonGet) => {
     }
     const key = `${provider}|${url}`
     const loader =
-      loaders.get(key) ??
-      createReasoningCatalogLoader(`${provider} at ${url}`, () => discoverers[provider](url, get))
+      loaders.get(key) ?? createReasoningCatalogLoader(`${provider} at ${url}`, () => discoverers[provider](url, get))
     loaders.set(key, loader)
     return loader()
   }

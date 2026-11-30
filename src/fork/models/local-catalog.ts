@@ -17,19 +17,21 @@ type Discover = (provider: string, baseUrl: string | null | undefined) => Promis
 /**
  * The add-model picker's list for a local server, named as the server names them.
  *
- * Only what the server positively calls an embedding is left out. Filtering *to* `chat`
- * would read better, but the v1 taxonomy already renamed types once between versions
- * (`embeddings` to `embedding`, one model `vlm` to `llm`), and an unfamiliar type under
- * that rule empties the whole list with no error anywhere. A router listed by mistake is
- * a cosmetic annoyance in a list the user reads once; an empty list after an upgrade is
- * a broken feature.
+ * Left out: what the server positively calls an embedding, and what it calls a router
+ * (`decision` — measured live, four of them sit in the stand's list beside the chat
+ * models). Nothing here can hold a conversation with either.
+ *
+ * A type we do not recognise is kept. Filtering *to* `chat` would read better, but the
+ * v1 taxonomy already renamed types once between versions (`embeddings` to `embedding`,
+ * one model `vlm` to `llm`), and under that rule a rename empties the whole list with no
+ * error anywhere — a broken feature, where an unfamiliar row is a cosmetic one.
  */
 export const createLocalModelCatalog =
   (discover: Discover) =>
   async (provider: string, baseUrl: string | null | undefined): Promise<AvailableModel[]> => {
     const discovery = await discover(provider, baseUrl)
     return discovery.models
-      .filter(({ kind }) => kind !== 'embedding')
+      .filter(({ kind }) => kind !== 'embedding' && kind !== 'router')
       .map(({ id, displayName }) => {
         const tools = discovery.tools(id)
         return {
@@ -73,33 +75,35 @@ export const createLocalModelExtras =
  * cannot be read is therefore left exactly as it was: a stale number is a working budget,
  * a missing one is none at all.
  */
-export const createLocalWindowRefresh = (discover: Discover) => async (db: AnyDrizzleDatabase): Promise<void> => {
-  const rows = await db
-    .select({
-      id: localModelsTable.id,
-      provider: localModelsTable.provider,
-      model: localModelsTable.model,
-      url: localModelsTable.url,
-      contextWindow: localModelsTable.contextWindow,
-    })
-    .from(localModelsTable)
-    .where(isNull(localModelsTable.deletedAt))
+export const createLocalWindowRefresh =
+  (discover: Discover) =>
+  async (db: AnyDrizzleDatabase): Promise<void> => {
+    const rows = await db
+      .select({
+        id: localModelsTable.id,
+        provider: localModelsTable.provider,
+        model: localModelsTable.model,
+        url: localModelsTable.url,
+        contextWindow: localModelsTable.contextWindow,
+      })
+      .from(localModelsTable)
+      .where(isNull(localModelsTable.deletedAt))
 
-  for (const row of rows) {
-    if (!row.provider || !row.model) {
-      continue
+    for (const row of rows) {
+      if (!row.provider || !row.model) {
+        continue
+      }
+      // Endpoints are cached inside `discover`, so several rows on one server cost one call.
+      const window = (await discover(row.provider, row.url)).contextWindow(row.model)
+      if (window === 'unknown' || window === row.contextWindow) {
+        continue
+      }
+      await db
+        .update(localModelsTable)
+        .set({ contextWindow: window })
+        .where(and(eq(localModelsTable.id, row.id), isNull(localModelsTable.deletedAt)))
     }
-    // Endpoints are cached inside `discover`, so several rows on one server cost one call.
-    const window = (await discover(row.provider, row.url)).contextWindow(row.model)
-    if (window === 'unknown' || window === row.contextWindow) {
-      continue
-    }
-    await db
-      .update(localModelsTable)
-      .set({ contextWindow: window })
-      .where(and(eq(localModelsTable.id, row.id), isNull(localModelsTable.deletedAt)))
   }
-}
 
 /** The app's own instances, sharing one discovery cache with the reasoning selector. */
 export const localModelCatalog = createLocalModelCatalog(discoverLocalEndpoint)
