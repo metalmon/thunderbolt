@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { describe, expect, it } from 'bun:test'
+import { resolveAppName } from '@shared/branding'
 import { createHmac } from 'crypto'
 import { Elysia } from 'elysia'
 import type { Settings } from '@/config/settings'
@@ -252,10 +253,10 @@ describe('SSO desktop error page', () => {
     expect(await res.text()).toContain('<meta charset="utf-8"><title>サンダー</title>')
   })
 
-  it('falls back to Thunderbolt without branding', async () => {
+  it('falls back to the unbranded default without branding', async () => {
     const res = await createApp().handle(
       new Request('http://localhost/v1/api/auth/sso/desktop-initiate?loopback_port=1'),
     )
-    expect(await res.text()).toContain('<title>Thunderbolt</title>')
+    expect(await res.text()).toContain(`<title>${resolveAppName(undefined)}</title>`)
   })
 })
