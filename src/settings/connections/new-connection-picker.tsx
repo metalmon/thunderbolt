@@ -16,7 +16,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { SettingsNoResults } from '@/components/settings/settings-empty-state'
-import { isLocalModelProvider } from '@/fork/models/local-model-rows'
 import { providerDefinitions } from '@/providers/registry'
 import type { Integration } from './types'
 import type { ProviderCapability, ProviderType } from '@/providers/types'
@@ -73,8 +72,6 @@ export const NewConnectionPicker = ({
     .filter(
       (provider) =>
         provider.id !== 'custom' &&
-        // Fork: a local inference server has no connection row; it is added with the model.
-        !isLocalModelProvider(provider.id) &&
         (provider.id !== 'otari' || otariEnabled) &&
         (!capability || provider.capabilities.includes(capability)) &&
         matchesType(provider.capabilities),

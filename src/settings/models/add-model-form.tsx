@@ -20,7 +20,6 @@ import type { ModelConnectionTest } from '@/hooks/use-model-connection-test'
 import { useAppName } from '@/lib/branding-selectors'
 import { defaultOtariOrigin, getOtariEndpoints } from '@/lib/otari-auth'
 import { ConnectionTestSection } from './connection-test-section'
-import { isLocalModelProvider } from '@/fork/models/local-model-rows'
 import { providerAutoFetchesCatalog, providerRequiresUrl, shouldDisableAddModel } from './model-policy'
 import { getProviderLabel, providerPickerOrder } from './model-presentation'
 import { SupportsToolsSwitch } from './supports-tools-switch'
@@ -86,10 +85,7 @@ export const AddModelForm = ({
 
   // Stays visible when the catalog fails: its "Custom" entry is the manual fallback.
   const showModelSelection =
-    providerAutoFetchesCatalog(provider) ||
-    Boolean(apiKey) ||
-    // Fork: a local inference server needs no key, so the address alone is the cue.
-    ((provider === 'custom' || isLocalModelProvider(provider)) && Boolean(url))
+    providerAutoFetchesCatalog(provider) || Boolean(apiKey) || (provider === 'custom' && Boolean(url))
 
   return (
     <Form {...form}>

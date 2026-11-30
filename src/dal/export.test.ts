@@ -53,8 +53,6 @@ describe('Export DAL', () => {
       'mcp_secrets',
       'mcp_servers',
       'model_profiles',
-      // Fork: device-local rows for local inference servers, exported like mcp_servers is.
-      'local_models',
       'models',
       'models_secrets',
       'provider_connections',

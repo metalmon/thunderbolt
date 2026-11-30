@@ -7,7 +7,7 @@
 import { noReasoningEffort, reasoningEfforts, type ReasoningCapabilities } from '@shared/reasoning-effort'
 import type { ReasoningAnswer } from './discovery'
 import { discoverLocalEndpoint } from './local-discovery'
-import { isLocalModelProvider } from './local-model-rows'
+import { isLocalModelProvider } from './local-providers'
 
 /**
  * What a local server reported, as a control the selector already knows how to draw.

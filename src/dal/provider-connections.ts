@@ -23,6 +23,7 @@ import {
   providerCredentialNeedsConsent,
   writeProviderCredentials,
 } from '@/providers/credentials'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import { getProviderDefinition } from '@/providers/registry'
 import { providerTypes } from '@/providers/types'
 import {
@@ -223,7 +224,14 @@ export const prepareProviderConnectionSave = async (db: AnyDrizzleDatabase, inpu
     throw new Error('Only one OAuth connection is supported per provider')
   }
   const url = normalizeProviderConnectionUrl(input.provider, input.url)
-  if (input.provider !== 'custom' && !(input.credentials.apiKey || input.credentials.access_token)) {
+  // Fork: a local inference server joins `custom` here. Neither LM Studio nor
+  // `llama-server` requires auth by default, and demanding a key would make the
+  // connection unsaveable for the ordinary case. See `piKeylessPlaceholder`.
+  if (
+    input.provider !== 'custom' &&
+    !isLocalModelProvider(input.provider) &&
+    !(input.credentials.apiKey || input.credentials.access_token)
+  ) {
     throw new Error('Provider credentials are required')
   }
   if (input.attempt) {

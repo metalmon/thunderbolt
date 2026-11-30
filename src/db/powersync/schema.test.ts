@@ -44,26 +44,3 @@ it('tracks provider migration metadata without adding it to synced or exported r
     'provider_connections',
   ])
 })
-
-/**
- * Fork: a local model row means something different on another device — its URL is a
- * loopback or LAN address and its context window is whatever that machine's server
- * loaded. It belongs beside mcp_servers, local-only, exactly as that config does.
- */
-describe('local model rows are local-only (not synced)', () => {
-  it('are absent from the synced table list', () => {
-    expect(powersyncTableNames).not.toContain('local_models')
-  })
-
-  it('are registered as local-only in the PowerSync schema', () => {
-    const localOnlyOption = (entry: unknown) => (entry as { options?: { localOnly?: boolean } }).options?.localOnly
-
-    expect(localOnlyOption(drizzleSchema.local_models)).toBe(true)
-  })
-
-  it('do not join the metadata-tracked set, which is the upload path', () => {
-    expect(AppSchema.tables.filter(({ trackMetadata }) => trackMetadata).map(({ name }) => name)).not.toContain(
-      'local_models',
-    )
-  })
-})
