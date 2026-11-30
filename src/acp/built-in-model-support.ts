@@ -4,6 +4,7 @@
 
 // Catalog data only: the composer must not import the adapter or provider runtimes.
 import { ANTHROPIC_MODELS as anthropicModels } from '@earendil-works/pi-ai/providers/anthropic.models'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import type { Model } from '@/types'
 import { managedAnthropicCatalogId } from '@/ai/managed-model-id'
 
@@ -15,6 +16,11 @@ const piProviders = new Set<Model['provider']>([
   'otari',
   'thunderbolt',
   'tinfoil',
+  // Fork: without these two `supportsPiCompaction` is false for every local model, and
+  // auto-summarisation never runs on them — which is the whole point of discovering the
+  // context window in the first place.
+  'llamacpp',
+  'lmstudio',
 ])
 
 /** Whether a model is eligible for Pi resolution. Tinfoil has no legacy fallback. */
@@ -39,6 +45,10 @@ export const supportsPiCompaction = (
   }
   if (model.provider === 'custom') {
     return Boolean(model.url && model.apiKey)
+  }
+  // Fork: a local inference server needs an address, never a key.
+  if (isLocalModelProvider(model.provider)) {
+    return Boolean(model.url)
   }
   return true
 }
