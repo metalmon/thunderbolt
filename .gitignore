@@ -134,3 +134,6 @@ e2e/e2ee/attacks/scratch/
 
 # Red-team findings ledger — local run state, never committed (Linear is the shared record).
 .red-team/
+
+# nginx container test fixture — a fixed path so Docker Desktop asks to share it once.
+deploy/config/.nginx-fixture/
