@@ -81,12 +81,10 @@ const readContextWindow = (entry: Record<string, unknown>): number | undefined =
 }
 
 export const discoverLmStudio = async (baseUrl: string, get: JsonGet): Promise<Discovery> => {
-  let body: unknown
-  try {
-    body = await get(`${serverRoot(baseUrl)}${modelsPath}`)
-  } catch {
-    return emptyDiscovery
-  }
+  // A transport failure is allowed to propagate: an unreachable server is not a server
+  // with no models, and telling the two apart is the difference between a user who can
+  // fix the address and one who thinks the feature is broken.
+  const body = await get(`${serverRoot(baseUrl)}${modelsPath}`)
   // This server answers 200 with {"error": …} for an endpoint it does not know, so the
   // body decides, not the status.
   if (isErrorBody(body)) {

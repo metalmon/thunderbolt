@@ -8,10 +8,10 @@ import type { AnyDrizzleDatabase } from '@/db/database-interface'
 import { getAllModels, updateModel } from '@/dal/models'
 import type { AvailableModel } from '@/settings/models/model-catalog'
 import type { Discovery } from './discovery'
-import { discoverLocalEndpoint } from './local-discovery'
+import { discoverLocalEndpoint, type DiscoverOptions } from './local-discovery'
 import { isLocalModelProvider } from './local-providers'
 
-type Discover = (provider: string, baseUrl: string | null | undefined) => Promise<Discovery>
+type Discover = (provider: string, baseUrl: string | null | undefined, options?: DiscoverOptions) => Promise<Discovery>
 
 /**
  * The model picker's list for a local server, named as the server names them.
@@ -27,8 +27,12 @@ type Discover = (provider: string, baseUrl: string | null | undefined) => Promis
  */
 export const createLocalModelCatalog =
   (discover: Discover) =>
-  async (provider: string, baseUrl: string | null | undefined): Promise<AvailableModel[]> => {
-    const discovery = await discover(provider, baseUrl)
+  async (
+    provider: string,
+    baseUrl: string | null | undefined,
+    options?: DiscoverOptions,
+  ): Promise<AvailableModel[]> => {
+    const discovery = await discover(provider, baseUrl, options)
     return discovery.models
       .filter(({ kind }) => kind !== 'embedding' && kind !== 'router')
       .map(({ id, displayName }) => {
@@ -65,8 +69,16 @@ export const createLocalWindowRefresh =
       if (!row.model || !row.provider) {
         continue
       }
-      // Endpoints are cached inside `discover`, so several models on one server cost one call.
-      const window = (await discover(row.provider, row.url)).contextWindow(row.model)
+      // Endpoints are cached inside `discover`, so several models on one server cost one
+      // call. An unreachable one rejects, and a stale window is better than none, so the
+      // row is left exactly as it is.
+      let window: number | 'unknown'
+      try {
+        window = (await discover(row.provider, row.url, { apiKey: row.apiKey })).contextWindow(row.model)
+      } catch (error) {
+        console.warn(`Could not read the context window from ${row.provider} at ${row.url}`, error)
+        continue
+      }
       if (window === 'unknown' || window === row.contextWindow) {
         continue
       }

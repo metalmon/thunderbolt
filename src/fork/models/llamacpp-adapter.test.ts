@@ -132,13 +132,12 @@ describe('discoverLlamaCpp', () => {
     expect(models.map(({ kind }) => kind)).toEqual(['chat'])
   })
 
-  it('yields no models and does not throw when the endpoint is unreachable', async () => {
-    const discovery = await discoverLlamaCpp(base, async () => {
-      throw new Error('ECONNREFUSED')
-    })
-
-    expect(discovery.models).toEqual([])
-    expect(discovery.contextWindow('probe-upstream')).toBe('unknown')
+  it('reports an unreachable endpoint rather than calling it a server with no models', async () => {
+    expect(
+      discoverLlamaCpp(base, async () => {
+        throw new Error('ECONNREFUSED')
+      }),
+    ).rejects.toThrow('ECONNREFUSED')
   })
 
   it('still lists models when /props fails but the list answers', async () => {
