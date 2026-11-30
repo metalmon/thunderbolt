@@ -9,9 +9,8 @@ import { SiAnthropic } from '@icons-pack/react-simple-icons'
 import { Server } from 'lucide-react'
 
 import openAiLogoSrc from '@/assets/openai.svg'
-import llamaCppMark from '@/assets/llamacpp.svg'
-import lmStudioMark from '@/assets/lmstudio.svg'
 import { AppLogo } from '@/components/app-logo'
+import { LocalEngineMark } from '@/fork/models/local-engine-mark'
 import { ProviderBrandLogo } from '@/components/provider-brand-logo'
 import { IconTile } from '@/components/settings/icon-tile'
 import { cn } from '@/lib/utils'
@@ -65,21 +64,6 @@ export const getProviderLabel = (i18n: I18n, provider: Model['provider'], appNam
 /** System-managed Tinfoil is a Thunderbolt product; Tinfoil is only its transport. */
 const isThunderboltManagedModel = (model: Pick<Model, 'provider' | 'isSystem'>): boolean =>
   model.provider === 'thunderbolt' || (model.provider === 'tinfoil' && model.isSystem === 1)
-
-/**
- * Fork: marks for the local inference engines, drawn as a mask so the glyph takes the
- * current text colour in both themes — the same technique `ProviderBrandLogo` uses for
- * Otari. Neither engine has an entry in `@icons-pack/react-simple-icons`.
- */
-const localEngineMarks = { llamacpp: llamaCppMark, lmstudio: lmStudioMark } as const
-
-const LocalEngineMark = ({ provider, className }: { provider: 'llamacpp' | 'lmstudio'; className?: string }) => (
-  <span
-    aria-hidden="true"
-    className={cn('inline-block size-5 shrink-0 bg-current', className)}
-    style={{ mask: `url("${localEngineMarks[provider]}") center / contain no-repeat` }}
-  />
-)
 
 /** Provider mark shared by compact model selectors and settings icon tiles. */
 export const ModelProviderIcon = ({
