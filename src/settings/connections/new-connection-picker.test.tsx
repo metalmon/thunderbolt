@@ -196,13 +196,15 @@ test('does not offer them in the search picker, which they cannot serve', () => 
   expect(screen.queryByRole('button', { name: 'LM Studio Models' })).toBeNull()
 })
 
-test('draws each local engine its own mark, not the anonymous server glyph', () => {
+test('draws each local engine its own vendor mark, not the anonymous server glyph', () => {
   const { container } = render(
     <I18nProvider i18n={i18n}>
       <NewConnectionPicker otariEnabled onProvider={() => {}} onMcp={() => {}} />
     </I18nProvider>,
   )
-  const marks = [...container.querySelectorAll('span[style*="llamacpp"], span[style*="lmstudio"]')]
 
-  expect(marks).toHaveLength(2)
+  // llama.cpp publishes a monochrome SVG, drawn as a mask so it follows the theme
+  expect(container.querySelectorAll('span[style*="llamacpp"]')).toHaveLength(1)
+  // LM Studio publishes no SVG at all — their own logo is a colour PNG tile
+  expect(container.querySelectorAll('img[src*="lmstudio"]')).toHaveLength(1)
 })
