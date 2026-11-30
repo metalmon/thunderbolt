@@ -4,6 +4,9 @@
 
 /* Fork-owned (metalmon / Volt). Do not upstream. */
 
+/* Deliberately a leaf: the composer reaches this for catalog predicates, so it must not
+ * pull a provider runtime in behind it. The transport lives in `local-server-fetch.ts`. */
+
 /** Providers whose models are served by a server on this machine or its network. */
 export const localModelProviders = ['llamacpp', 'lmstudio'] as const
 
