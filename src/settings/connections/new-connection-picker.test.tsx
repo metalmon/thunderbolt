@@ -195,3 +195,14 @@ test('does not offer them in the search picker, which they cannot serve', () => 
   expect(screen.queryByRole('button', { name: 'llama.cpp Models' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'LM Studio Models' })).toBeNull()
 })
+
+test('draws each local engine its own mark, not the anonymous server glyph', () => {
+  const { container } = render(
+    <I18nProvider i18n={i18n}>
+      <NewConnectionPicker otariEnabled onProvider={() => {}} onMcp={() => {}} />
+    </I18nProvider>,
+  )
+  const marks = [...container.querySelectorAll('span[style*="llamacpp"], span[style*="lmstudio"]')]
+
+  expect(marks).toHaveLength(2)
+})

@@ -8,6 +8,8 @@ import { SiAnthropic, SiBrave } from '@icons-pack/react-simple-icons'
 import { Search, Server } from 'lucide-react'
 import openAiLogo from '@/assets/openai.svg'
 import { ProviderBrandLogo } from '@/components/provider-brand-logo'
+import { LocalEngineMark } from '@/fork/models/local-engine-mark'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import { getProviderDefinition } from '@/providers/registry'
 import type { ProviderType } from '@/providers/types'
 
@@ -33,6 +35,11 @@ export const ProviderConnectionIcon = ({ provider }: { provider: ProviderType })
   }
   if (provider === 'openai') {
     return <img src={openAiLogo} className="size-5 dark:invert" alt="" />
+  }
+  // Fork: a local inference engine gets its own mark here too, or the connection list
+  // shows it as an anonymous server.
+  if (isLocalModelProvider(provider)) {
+    return <LocalEngineMark provider={provider} />
   }
   return getProviderDefinition(provider).capabilities.includes('search') ? (
     <Search className="size-5" aria-hidden="true" />
