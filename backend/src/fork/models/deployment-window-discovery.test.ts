@@ -1,7 +1,7 @@
 /* Copyright (c) Okta Plus LLC. All rights reserved.
  * Fork-owned file (see AGENTS.md / CLAUDE.md: additive fork surface). */
 
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
 
 import { defaultModelsVersion, type SharedModel } from '@shared/defaults/models'
 
@@ -86,6 +86,22 @@ describe('createWindowDiscovery', () => {
     })
 
     expect((await discover(rows({ model: 'glm', url: 'https://gw/v1' }))).size).toBe(0)
+  })
+
+  it('probes an unreachable endpoint once per cache period, not once per request', async () => {
+    // /config is unauthenticated: without caching the FAILURE too, one dead gateway turns
+    // every incoming request into a fresh outbound probe and a fresh log line
+    let probes = 0
+    const discover = createWindowDiscovery(async () => {
+      probes += 1
+      throw new Error('ECONNREFUSED')
+    })
+
+    await discover(rows({ model: 'glm', url: 'https://gw/v1' }))
+    await discover(rows({ model: 'glm', url: 'https://gw/v1' }))
+    await discover(rows({ model: 'glm', url: 'https://gw/v1' }))
+
+    expect(probes).toBe(1)
   })
 
   it('keeps the endpoints apart when one of several fails', async () => {
@@ -224,6 +240,29 @@ describe('createDeploymentModelsPayload', () => {
     })
 
     expect((await payload()).defaultModelId).toBe('first')
+  })
+
+  it('names a row with no window once, not once per request', async () => {
+    // the same amplifier in the log: a row that stays windowless is worth one line, not
+    // one line per caller of an unauthenticated route
+    const lines: string[] = []
+    const warn = spyOn(console, 'warn').mockImplementation((line: string) => void lines.push(line))
+    try {
+      const payload = createDeploymentModelsPayload({
+        raw: raw(row({ url: 'https://gw/v1' })),
+        version: '',
+        bundledVersion: 1,
+        probe: async () => ({ data: [] }),
+      })
+
+      await payload()
+      await payload()
+      await payload()
+
+      expect(lines.filter((line) => line.includes('No context window')).length).toBe(1)
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('falls back to the bundled catalog when the environment publishes nothing', async () => {

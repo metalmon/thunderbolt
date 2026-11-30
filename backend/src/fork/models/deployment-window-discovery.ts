@@ -102,10 +102,14 @@ export const createWindowDiscovery = (probe: WindowProbe = fetchJson) => {
       try {
         return readWindows(await probe(`${baseUrl}/models`))
       } catch (error) {
+        /* A FAILURE IS CACHED TOO, for the same five minutes. Dropping the entry here
+         * looked tidy and was the opposite: `/config` is unauthenticated, so an
+         * unreachable gateway would then mean one fresh outbound probe — and one fresh
+         * log line — per incoming request. That is an amplifier, and this cache exists
+         * to prevent exactly it. */
         console.warn(
           `[models] Could not read context windows from ${baseUrl}: ${error instanceof Error ? error.message : error}`,
         )
-        cache.delete(baseUrl)
         return new Map<string, number>()
       }
     })()
@@ -182,6 +186,7 @@ export const createDeploymentModelsPayload = ({
   if (!deployment) {
     return async () => bundled
   }
+  let lastReported: string | undefined
   return async () => {
     const windows = await discover(deployment.data)
     const data = deployment.data.map((row) =>
@@ -189,7 +194,16 @@ export const createDeploymentModelsPayload = ({
         ? { ...row, contextWindow: windows.get(`${row.url}|${row.model}`) ?? null }
         : row,
     )
-    reportUnknownWindows(data)
+    /* Reported when the answer CHANGES, not per request: the same reasoning as the cache
+     * above. A row that stays windowless is worth one line, not one line per caller. */
+    const unknown = data
+      .filter((row) => row.url && row.contextWindow === null)
+      .map((row) => `${row.url}|${row.model}`)
+      .join(',')
+    if (unknown !== lastReported) {
+      lastReported = unknown
+      reportUnknownWindows(data)
+    }
     return {
       version: deployment.version,
       /* The default model id comes from the published set: the bundled constant names a
