@@ -24,18 +24,25 @@ const unreachable: JsonGet = async () => {
 }
 
 describe('createLocalModelCatalog', () => {
-  it('leaves out embeddings, keeps everything else, de-duplicated and sorted', async () => {
-    // an unfamiliar type is kept on purpose: the v1 taxonomy has renamed types before,
-    // and filtering *to* chat would empty the list after such a rename, in silence
+  it('leaves out embeddings and routers, keeps an unfamiliar type, de-duplicated and sorted', async () => {
+    // measured live: four `decision` routers sit in the stand's list beside the chat
+    // models, and nothing here can hold a conversation with one. An unfamiliar type is
+    // kept, though — the v1 taxonomy has renamed types before, and filtering *to* chat
+    // would empty the list after such a rename, in silence
     const catalog = createLocalModelCatalog(createLocalDiscovery(serving(measured)))
 
     expect((await catalog('lmstudio', base)).map(({ id }) => id)).toEqual([
       'ggml-org/future-thing',
-      'KimChen/some-decider',
       'qwen/qwen3.5-9b',
       'unsloth/qwen3.5-4b',
       'zai-org/glm-4.7-flash',
     ])
+  })
+
+  it('keeps a router out of the picker but still reports it', async () => {
+    const discovery = await createLocalDiscovery(serving(measured))('lmstudio', base)
+
+    expect(discovery.models.find(({ id }) => id === 'KimChen/some-decider')?.kind).toBe('router')
   })
 
   it('names each model as the server names it', async () => {
@@ -108,9 +115,9 @@ describe('createLocalWindowRefresh', () => {
     const db = getDb()
     await db.insert(localModelsTable).values(row('l1', 'qwen/qwen3.5-9b', { contextWindow: 262144 }))
 
-    await createLocalWindowRefresh(createLocalDiscovery(serving({ models: [{ key: 'qwen/qwen3.5-9b', type: 'llm' }] })))(
-      db,
-    )
+    await createLocalWindowRefresh(
+      createLocalDiscovery(serving({ models: [{ key: 'qwen/qwen3.5-9b', type: 'llm' }] })),
+    )(db)
 
     expect((await getModel(db, 'l1'))?.contextWindow).toBe(262144)
   })
@@ -130,11 +137,9 @@ describe('createLocalWindowRefresh', () => {
   it('asks each endpoint once however many rows point at it', async () => {
     const db = getDb()
     const calls: string[] = []
-    await db.insert(localModelsTable).values([
-      row('l1', 'zai-org/glm-4.7-flash'),
-      row('l2', 'qwen/qwen3.5-9b'),
-      row('l3', 'unsloth/qwen3.5-4b'),
-    ])
+    await db
+      .insert(localModelsTable)
+      .values([row('l1', 'zai-org/glm-4.7-flash'), row('l2', 'qwen/qwen3.5-9b'), row('l3', 'unsloth/qwen3.5-4b')])
 
     await createLocalWindowRefresh(
       createLocalDiscovery(async (url) => {
