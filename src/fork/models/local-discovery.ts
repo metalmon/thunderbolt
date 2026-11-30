@@ -7,7 +7,7 @@
 import { http } from '@/lib/http'
 import { createReasoningCatalogLoader } from '@shared/reasoning-effort-catalog'
 import { emptyDiscovery, type Discovery, type JsonGet } from './discovery'
-import { isLocalModelProvider } from './local-model-rows'
+import { isLocalModelProvider } from './local-providers'
 import { discoverLlamaCpp } from './llamacpp-adapter'
 import { discoverLmStudio } from './lmstudio-adapter'
 

@@ -6,7 +6,6 @@ import { getDb } from '@/db/database'
 import {
   chatMessagesTable,
   chatThreadsTable,
-  localModelsTable,
   modelProfilesTable,
   modelsSecretsTable,
   modelsTable,
@@ -1535,74 +1534,5 @@ describe('Models DAL', () => {
         .get()
       expect(profileAfter?.deletedAt).not.toBeNull()
     })
-  })
-})
-
-/**
- * Fork: device-local model rows. They live in their own local-only table but have to be
- * indistinguishable from a synced row to every reader — that is what the union subquery
- * in `@/fork/models/local-model-rows` buys, and what these tests pin.
- */
-describe('device-local model rows', () => {
-  beforeEach(async () => {
-    await resetTestDatabase()
-  })
-
-  const localModel = {
-    id: 'local-1',
-    provider: 'lmstudio' as const,
-    name: 'Local probe',
-    model: 'qwen/qwen3.5-4b',
-    url: 'http://localhost:1234/v1',
-    enabled: 1,
-  }
-
-  it('reads models from both the synced and the device-local table', async () => {
-    const db = getDb()
-    await db.insert(modelsTable).values({ id: 'synced-1', provider: 'openai', name: 'Synced', model: 'gpt-x' })
-    await db.insert(localModelsTable).values(localModel)
-
-    const ids = (await getAllModels(db)).map(({ id }) => id)
-
-    expect(ids).toContain('synced-1')
-    expect(ids).toContain('local-1')
-  })
-
-  it('finds a device-local model by id, with its endpoint', async () => {
-    const db = getDb()
-    await db.insert(localModelsTable).values(localModel)
-
-    expect(await getModel(db, 'local-1')).toMatchObject({
-      id: 'local-1',
-      provider: 'lmstudio',
-      url: 'http://localhost:1234/v1',
-    })
-  })
-
-  it('offers a device-local model among the available ones', async () => {
-    const db = getDb()
-    await db.insert(localModelsTable).values(localModel)
-
-    expect((await getAvailableModels(db)).map(({ id }) => id)).toContain('local-1')
-  })
-
-  it('updates a device-local model in its own table', async () => {
-    const db = getDb()
-    await db.insert(localModelsTable).values(localModel)
-
-    await updateModel(db, 'local-1', { contextWindow: 262144 })
-
-    expect((await getModel(db, 'local-1'))?.contextWindow).toBe(262144)
-    expect(await db.select().from(modelsTable).where(eq(modelsTable.id, 'local-1'))).toHaveLength(0)
-  })
-
-  it('leaves a synced model in its own table when both tables exist', async () => {
-    const db = getDb()
-    await db.insert(modelsTable).values({ id: 'synced-1', provider: 'openai', name: 'Synced', model: 'gpt-x' })
-
-    await updateModel(db, 'synced-1', { contextWindow: 128000 })
-
-    expect((await getModel(db, 'synced-1'))?.contextWindow).toBe(128000)
-    expect(await db.select().from(localModelsTable).where(eq(localModelsTable.id, 'synced-1'))).toHaveLength(0)
   })
 })

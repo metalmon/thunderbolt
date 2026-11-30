@@ -56,11 +56,6 @@ export const localOnlyTables = {
     tableDefinition: tables.agentsSecretsTable,
     options: { localOnly: true },
   } satisfies DrizzleTableWithPowerSyncOptions,
-  // Fork: models served by a local inference server. See localModelsTable.
-  local_models: {
-    tableDefinition: tables.localModelsTable,
-    options: { localOnly: true },
-  } satisfies DrizzleTableWithPowerSyncOptions,
 }
 
 /**

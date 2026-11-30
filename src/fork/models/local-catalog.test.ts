@@ -6,9 +6,10 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { getDb } from '@/db/database'
-import { localModelsTable, modelsTable } from '@/db/tables'
-import { resetTestDatabase, setupTestDatabase, teardownTestDatabase } from '@/dal/test-utils'
 import { getModel } from '@/dal/models'
+import { saveProviderConnection } from '@/dal/provider-connections'
+import { resetTestDatabase, setupTestDatabase, teardownTestDatabase } from '@/dal/test-utils'
+import { addProviderModels } from '@/providers/models'
 import measured from './fixtures/lmstudio-v1.json'
 import type { JsonGet } from './discovery'
 import { createLocalDiscovery } from './local-discovery'
@@ -82,64 +83,67 @@ describe('createLocalWindowRefresh', () => {
     await resetTestDatabase()
   })
 
-  const row = (id: string, model: string, extra: Record<string, unknown> = {}) => ({
-    id,
-    provider: 'lmstudio' as const,
-    name: id,
-    model,
-    url: base,
-    ...extra,
-  })
-
-  it('writes the discovered window onto the local row', async () => {
+  /** A keyless local connection with one model added through it, as the UI does it. */
+  const connectWithModel = async (modelId: string) => {
     const db = getDb()
-    await db.insert(localModelsTable).values(row('l1', 'zai-org/glm-4.7-flash'))
+    const connectionId = await saveProviderConnection(db, {
+      provider: 'lmstudio',
+      name: 'Stand',
+      authMethod: 'api_key',
+      url: base,
+      credentials: { apiKey: '' },
+    })
+    const [id] = await addProviderModels(db, connectionId, [{ id: modelId }])
+    return id
+  }
 
-    await createLocalWindowRefresh(createLocalDiscovery(serving(measured)))(db)
+  it('writes the discovered window onto a model added through a connection', async () => {
+    const id = await connectWithModel('zai-org/glm-4.7-flash')
+    // a model saved this way carries no window at all — this pass is the only source
+    expect((await getModel(getDb(), id))?.contextWindow).toBeNull()
 
-    expect((await getModel(db, 'l1'))?.contextWindow).toBe(131072)
+    await createLocalWindowRefresh(createLocalDiscovery(serving(measured)))(getDb())
+
+    expect((await getModel(getDb(), id))?.contextWindow).toBe(131072)
   })
 
   it('keeps the last discovered window when the endpoint is unreachable', async () => {
-    const db = getDb()
-    await db.insert(localModelsTable).values(row('l1', 'zai-org/glm-4.7-flash', { contextWindow: 131072 }))
+    const id = await connectWithModel('zai-org/glm-4.7-flash')
+    await createLocalWindowRefresh(createLocalDiscovery(serving(measured)))(getDb())
 
-    await createLocalWindowRefresh(createLocalDiscovery(unreachable))(db)
+    await createLocalWindowRefresh(createLocalDiscovery(unreachable))(getDb())
 
-    expect((await getModel(db, 'l1'))?.contextWindow).toBe(131072)
+    expect((await getModel(getDb(), id))?.contextWindow).toBe(131072)
   })
 
   it('never writes a zero over a known window', async () => {
     // a zero window takes compaction's early return every time: auto-summarisation
     // off, silently, for the whole conversation
-    const db = getDb()
-    await db.insert(localModelsTable).values(row('l1', 'qwen/qwen3.5-9b', { contextWindow: 262144 }))
+    const id = await connectWithModel('qwen/qwen3.5-9b')
+    await createLocalWindowRefresh(createLocalDiscovery(serving(measured)))(getDb())
 
-    await createLocalWindowRefresh(
-      createLocalDiscovery(serving({ models: [{ key: 'qwen/qwen3.5-9b', type: 'llm' }] })),
-    )(db)
+    await createLocalWindowRefresh(createLocalDiscovery(serving({ models: [{ key: 'qwen/qwen3.5-9b', type: 'llm' }] })))(
+      getDb(),
+    )
 
-    expect((await getModel(db, 'l1'))?.contextWindow).toBe(262144)
+    expect((await getModel(getDb(), id))?.contextWindow).toBe(262144)
   })
 
-  it('leaves a soft-deleted row alone', async () => {
+  it('asks the endpoint once however many models point at it', async () => {
     const db = getDb()
-    await db
-      .insert(localModelsTable)
-      .values(row('l1', 'zai-org/glm-4.7-flash', { deletedAt: '2026-11-30T00:00:00.000Z' }))
-
-    await createLocalWindowRefresh(createLocalDiscovery(serving(measured)))(db)
-
-    const [stored] = await db.select().from(localModelsTable)
-    expect(stored.contextWindow).toBeNull()
-  })
-
-  it('asks each endpoint once however many rows point at it', async () => {
-    const db = getDb()
+    const connectionId = await saveProviderConnection(db, {
+      provider: 'lmstudio',
+      name: 'Stand',
+      authMethod: 'api_key',
+      url: base,
+      credentials: { apiKey: '' },
+    })
+    await addProviderModels(db, connectionId, [
+      { id: 'zai-org/glm-4.7-flash' },
+      { id: 'qwen/qwen3.5-9b' },
+      { id: 'unsloth/qwen3.5-4b' },
+    ])
     const calls: string[] = []
-    await db
-      .insert(localModelsTable)
-      .values([row('l1', 'zai-org/glm-4.7-flash'), row('l2', 'qwen/qwen3.5-9b'), row('l3', 'unsloth/qwen3.5-4b')])
 
     await createLocalWindowRefresh(
       createLocalDiscovery(async (url) => {
@@ -151,17 +155,15 @@ describe('createLocalWindowRefresh', () => {
     expect(calls).toHaveLength(1)
   })
 
-  it('touches nothing when no local rows exist', async () => {
-    const db = getDb()
+  it('touches nothing when no local model exists', async () => {
     const calls: string[] = []
-    await db.insert(modelsTable).values({ id: 's1', provider: 'openai', name: 'S', model: 'gpt-x' })
 
     await createLocalWindowRefresh(
       createLocalDiscovery(async (url) => {
         calls.push(url)
         return measured
       }),
-    )(db)
+    )(getDb())
 
     expect(calls).toEqual([])
   })

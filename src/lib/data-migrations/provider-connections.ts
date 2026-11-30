@@ -14,7 +14,7 @@ import {
 } from '@/db/tables'
 import { bindCredentialDestinations } from '@/dal/credential-destinations'
 import { normalizeProviderConnectionUrl, saveProviderConnectionInTransaction } from '@/dal/provider-connections'
-import { isLocalModelProvider } from '@/fork/models/local-model-rows'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import { isSameModelKeyDestination } from '@/lib/credential-destination'
 import { getProviderDefinition } from '@/providers/registry'
 import { credentialBinding, writeProviderCredentials } from '@/providers/credentials'
