@@ -10,7 +10,7 @@ import { http } from '@/lib/http'
 import type { FetchFn } from '@/lib/proxy-fetch'
 import type { Model } from '@/types'
 import { defaultModels } from '@shared/defaults/models'
-import { isLocalModelProvider } from '@/fork/models/local-model-rows'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import { localModelCatalog } from '@/fork/models/local-catalog'
 import { catalogRequiresApiKey, providerRequiresUrl } from './model-policy'
 
