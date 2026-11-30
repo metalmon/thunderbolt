@@ -29,3 +29,25 @@ it('explains how operators can update a guest that cannot identify its document'
     screen.getByText('This mini app uses an outdated SDK. Ask its maintainer to update the SDK and redeploy it.'),
   ).toBeVisible()
 })
+
+it('frames the guest credentiallessly, so cross-origin isolation does not refuse it', () => {
+  const { container } = render(
+    <MiniAppFrame
+      app={{
+        id: 'docs',
+        name: 'Docs',
+        description: '',
+        url: 'https://docs.example',
+        origin: 'https://docs.example',
+        icon: AppWindow,
+      }}
+      frameRef={{ current: null }}
+      status="ready"
+      onFrameLoad={() => {}}
+      onRetry={() => {}}
+    />,
+  )
+  // Without it the frame is blocked before it loads, and the only symptom is an
+  // app that never completes the handshake.
+  expect(container.querySelector('iframe')).toHaveAttribute('credentialless')
+})
