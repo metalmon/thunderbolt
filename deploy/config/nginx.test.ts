@@ -4,13 +4,24 @@
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { fetch } from 'bun'
-import { chmodSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { exaRelayEndpoints } from '../../shared/exa-relay'
 import { docker, startNginx } from './nginx-container'
 
-const fixtureDir = mkdtempSync(join(tmpdir(), 'thunderbolt-nginx-'))
+/**
+ * Fork: a fixed path inside the repository, not a fresh temp directory per run.
+ *
+ * Docker Desktop on Windows asks the user to confirm each new host path it is told to
+ * bind-mount, and `mkdtempSync` hands it a path it has never seen on every single run.
+ * `docker run` then blocks on that dialog with nothing on stdout or stderr until the
+ * hook times out, which reads as a defect in the nginx configuration under test. The
+ * repository is already a shared path — the template and snippet mounts below have
+ * always used `import.meta.dir` — so reusing it costs one confirmation, ever.
+ *
+ * Emptied and refilled per run, so the fixture is no less fresh than before.
+ */
+const fixtureDir = join(import.meta.dir, '.nginx-fixture')
 const containerName = `thunderbolt-nginx-test-${process.pid}`
 let origin: string
 
@@ -34,9 +45,10 @@ beforeAll(async () => {
   if (!hasDocker) {
     return
   }
-  // nginx runs as a different UID on Linux; mkdtemp defaults to owner-only access.
+  rmSync(fixtureDir, { recursive: true, force: true })
+  mkdirSync(join(fixtureDir, 'assets'), { recursive: true })
+  // nginx runs as a different UID on Linux, and a fresh directory is owner-only.
   chmodSync(fixtureDir, 0o755)
-  mkdirSync(join(fixtureDir, 'assets'))
   writeFileSync(join(fixtureDir, 'index.html'), '<!doctype html><title>Current build</title>')
   writeFileSync(join(fixtureDir, 'assets', 'entry-current.js'), 'console.log("current")')
   writeFileSync(join(fixtureDir, 'assets', 'entry-current.js.map'), '{}')
