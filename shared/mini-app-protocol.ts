@@ -252,6 +252,19 @@ export const miniAppGuestCapabilitiesSchema = z
      */
     selection: z.boolean().optional(),
     /**
+     * Pointing at one element of this app and asking about it is meaningful.
+     *
+     * Absent means yes. The SDK answers `ui/element-at` from the guest's own
+     * document for every app without a line of code, so an app that says
+     * nothing must not lose the control — the flag exists to turn it OFF, not
+     * to earn it.
+     *
+     * Declared false by an app that is itself a frame around somebody else's
+     * document: there the only element it can ever point at is that frame, and
+     * the control outlines a rectangle and tells the chat nothing.
+     */
+    elementPicking: z.boolean().optional(),
+    /**
      * The app wants to know who the user is. Declared rather than assumed so an
      * app that needs no identity never causes a token to be minted — the cheapest
      * secret is the one that was never issued.

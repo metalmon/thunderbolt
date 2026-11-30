@@ -10,10 +10,10 @@ import { ActiveContentView } from '@/content-view/active-content-view'
 import { ContentViewHeader } from '@/content-view/header'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { AnimatePresence, m } from 'framer-motion'
-import { MessageSquare } from 'lucide-react'
+import { MessageSquare, MousePointerClick } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router'
-import { EmbeddedErrorStrip, SelectionPopover } from '@/components/embedded'
+import { ElementPickOverlay, EmbeddedErrorStrip, SelectionPopover, useElementPicking } from '@/components/embedded'
 
 import { MiniAppFrame } from './mini-app-frame'
 
@@ -103,7 +103,9 @@ const MiniAppView = ({ app }: { app: MiniAppDefinition }) => {
   const {
     frameRef,
     status,
+    elementPicking,
     selection,
+    queryElementAt,
     clearSelection,
     runtimeError,
     handleFrameLoad,
@@ -123,8 +125,14 @@ const MiniAppView = ({ app }: { app: MiniAppDefinition }) => {
     clearSelection()
   }, [selection, attachToComposer, clearSelection])
 
-  /** Nothing floats over the app while it is still connecting. */
-  const showFloatingControls = status === 'ready'
+  const { mode, startPicking, dismiss, pointAt, pickAt } = useElementPicking({
+    query: queryElementAt,
+    onAsk: attachToComposer,
+  })
+
+  /** Nothing floats over the app while it is still connecting, or while the
+   *  element picker owns the surface. */
+  const showFloatingControls = status === 'ready' && mode.kind === 'idle'
 
   const chatPane = openChatId && (
     <ChatHydrateHandler
@@ -188,6 +196,9 @@ const MiniAppView = ({ app }: { app: MiniAppDefinition }) => {
             {runtimeError && (
               <EmbeddedErrorStrip message={runtimeError} className="absolute inset-x-0 top-0 z-20 border-b-0" />
             )}
+            {mode.kind === 'picking' && (
+              <ElementPickOverlay element={mode.element} onPoint={pointAt} onPick={pickAt} onCancel={dismiss} />
+            )}
             {showFloatingControls && selection?.rect && (
               <SelectionPopover rect={selection.rect} onAsk={handleAskAboutSelection} />
             )}
@@ -207,23 +218,38 @@ const MiniAppView = ({ app }: { app: MiniAppDefinition }) => {
                 the app being ready — missing exactly when a failed or slow app
                 made getting back out most urgent. */}
             {showFloatingControls && (
-              /* One control, and only the chat.
-                 Element picking is gone from this surface. The library answers
-                 `ui/element-at` from the guest's OWN document, so over an app
-                 that is itself a frame around someone else's editor it can only
-                 ever point at that frame — a control that highlights a rectangle
-                 and tells the chat nothing. It stays on the artifact surface,
-                 where the document being pointed at is the one the host drew.
+              /* Icons alone, no labels: these float OVER a customer app, and two
+                 worded pills cover whatever the app put in that corner — its own
+                 paging, its totals, its last row. The label survives as the
+                 accessible name and the tooltip.
 
-                 Icon alone, no label: it floats OVER a customer app, and a
-                 worded pill covers whatever that app put in the corner. The
-                 label survives as the accessible name and the tooltip.
+                 Rounded squares in the secondary surface rather than loud
+                 circles: they are the HOST's chrome sitting on somebody else's
+                 page, and the same shape is used over an artifact, so the two
+                 embedded surfaces do not each invent their own.
 
                  Lifted a bar's height off the bottom edge rather than sitting on
                  it: that edge is where a web app puts its own status row — zoom,
                  page count — and a control parked on top of it reads as that row
                  being broken. */
-              <div className="absolute bottom-10 right-4 z-10">
+              <div className="absolute bottom-10 right-4 z-10 flex items-center gap-2">
+                {/* Only where pointing at an element means something. The SDK
+                    answers the hit-test from the guest's own document, so over
+                    an app that is itself a frame around someone else's editor
+                    the only element it can return is that frame. Absent means
+                    yes, so an app that says nothing keeps the control. */}
+                {elementPicking && (
+                  <Button
+                    onClick={startPicking}
+                    variant="secondary"
+                    size="icon-lg"
+                    className="rounded-xl border shadow-lg"
+                    aria-label={t`Select`}
+                    title={t`Select`}
+                  >
+                    <MousePointerClick className="size-[var(--icon-size-default)]" />
+                  </Button>
+                )}
                 {/* Not while an aside is up either: the chat would open
                     underneath it, out of sight. Closing the aside is the way
                     to what is beneath. */}
