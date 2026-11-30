@@ -1,0 +1,361 @@
+{
+  "models": [
+    {
+      "type": "llm",
+      "publisher": "prism-ml",
+      "key": "prism-ml/bonsai-27b",
+      "display_name": "Bonsai 27B",
+      "architecture": "qwen35",
+      "quantization": {
+        "name": "Q1_0",
+        "bits_per_weight": 1
+      },
+      "size_bytes": 4734614604,
+      "params_string": "27B",
+      "loaded_instances": [],
+      "max_context_length": 262144,
+      "format": "gguf",
+      "capabilities": {
+        "vision": true,
+        "trained_for_tool_use": true,
+        "reasoning": {
+          "allowed_options": ["off", "on"],
+          "default": "on"
+        }
+      },
+      "description": null,
+      "variants": ["prism-ml/bonsai-27b@q1_0"],
+      "selected_variant": "prism-ml/bonsai-27b@q1_0"
+    },
+    {
+      "type": "llm",
+      "publisher": "qwen",
+      "key": "qwen/qwen3.5-9b",
+      "display_name": "Qwen3.5 9B",
+      "architecture": "qwen35",
+      "quantization": {
+        "name": "Q4_K_M",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 6548927711,
+      "params_string": "9B",
+      "loaded_instances": [],
+      "max_context_length": 262144,
+      "format": "gguf",
+      "capabilities": {
+        "vision": true,
+        "trained_for_tool_use": true,
+        "reasoning": {
+          "allowed_options": ["off", "on"],
+          "default": "on"
+        }
+      },
+      "description": null,
+      "variants": ["qwen/qwen3.5-9b@q4_k_m"],
+      "selected_variant": "qwen/qwen3.5-9b@q4_k_m"
+    },
+    {
+      "type": "llm",
+      "publisher": "qwen",
+      "key": "qwen/qwen3.5-4b",
+      "display_name": "Qwen3.5 4B",
+      "architecture": "qwen35",
+      "quantization": {
+        "name": "Q4_K_M",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 3383261439,
+      "params_string": "4B",
+      "loaded_instances": [
+        {
+          "id": "qwen/qwen3.5-4b",
+          "config": {
+            "context_length": 65536,
+            "eval_batch_size": 2048,
+            "physical_batch_size": 512,
+            "parallel": 3,
+            "flash_attention": true,
+            "context_checkpoints": 32,
+            "reasoning_budget_message": "",
+            "speculative_draft_mtp": false,
+            "speculative_draft_simple": false,
+            "speculative_draft_model": "",
+            "speculative_draft_max_tokens": 3,
+            "speculative_draft_min_tokens": 0,
+            "speculative_draft_min_continue_probability": 0,
+            "offload_kv_cache_to_gpu": true
+          },
+          "remaining_ttl_seconds": 14400
+        }
+      ],
+      "max_context_length": 262144,
+      "format": "gguf",
+      "capabilities": {
+        "vision": true,
+        "trained_for_tool_use": true,
+        "reasoning": {
+          "allowed_options": ["off", "on"],
+          "default": "on"
+        }
+      },
+      "description": null,
+      "variants": ["qwen/qwen3.5-4b@q4_k_m"],
+      "selected_variant": "qwen/qwen3.5-4b@q4_k_m"
+    },
+    {
+      "type": "llm",
+      "publisher": "zai-org",
+      "key": "zai-org/glm-4.7-flash",
+      "display_name": "Glm 4.7 Flash",
+      "architecture": "deepseek2",
+      "quantization": {
+        "name": "Q4_K_M",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 18132739079,
+      "params_string": "30B",
+      "loaded_instances": [],
+      "max_context_length": 202752,
+      "format": "gguf",
+      "capabilities": {
+        "vision": false,
+        "trained_for_tool_use": true,
+        "reasoning": {
+          "allowed_options": ["off", "on"],
+          "default": "on"
+        }
+      },
+      "description": null,
+      "variants": ["zai-org/glm-4.7-flash@q4_k_m"],
+      "selected_variant": "zai-org/glm-4.7-flash@q4_k_m"
+    },
+    {
+      "type": "embedding",
+      "publisher": "nomic-ai",
+      "key": "text-embedding-nomic-embed-text-v1.5",
+      "display_name": "Nomic Embed Text v1.5",
+      "quantization": {
+        "name": "Q4_K_M",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 84106624,
+      "params_string": null,
+      "loaded_instances": [],
+      "max_context_length": 2048,
+      "format": "gguf"
+    },
+    {
+      "type": "embedding",
+      "publisher": "KimChen",
+      "key": "text-embedding-bge-m3",
+      "display_name": "Bge M3",
+      "quantization": {
+        "name": "Q8_0",
+        "bits_per_weight": 8
+      },
+      "size_bytes": 634553760,
+      "params_string": "567M",
+      "loaded_instances": [],
+      "max_context_length": 8192,
+      "format": "gguf"
+    },
+    {
+      "type": "decision",
+      "publisher": "ggml-org",
+      "key": "kev-9b",
+      "display_name": "Kev 9B",
+      "architecture": "qwen35",
+      "quantization": {
+        "name": "Q4_K_M",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 6358923744,
+      "params_string": "9.0B",
+      "max_context_length": 262144,
+      "format": "gguf",
+      "decision_type": "kev",
+      "has_vision_adapter": false,
+      "loaded_instances": []
+    },
+    {
+      "type": "decision",
+      "publisher": "ggml-org",
+      "key": "lev",
+      "display_name": "Lev",
+      "architecture": "qwen35",
+      "quantization": {
+        "name": "Q8_0",
+        "bits_per_weight": 8
+      },
+      "size_bytes": 4482405312,
+      "params_string": "4.2B",
+      "max_context_length": 262144,
+      "format": "gguf",
+      "decision_type": "lev",
+      "has_vision_adapter": false,
+      "loaded_instances": []
+    },
+    {
+      "type": "decision",
+      "publisher": "ggml-org",
+      "key": "laya",
+      "display_name": "Laya",
+      "architecture": "modern-bert",
+      "quantization": {
+        "name": "Q8_0",
+        "bits_per_weight": 8
+      },
+      "size_bytes": 449397600,
+      "params_string": "421M",
+      "max_context_length": 8192,
+      "format": "gguf",
+      "decision_type": "laya",
+      "has_vision_adapter": false,
+      "loaded_instances": []
+    },
+    {
+      "type": "decision",
+      "publisher": "ggml-org",
+      "key": "kev-4b",
+      "display_name": "Kev 4B",
+      "architecture": "qwen35",
+      "quantization": {
+        "name": "Q8_0",
+        "bits_per_weight": 8
+      },
+      "size_bytes": 4483801504,
+      "params_string": "4.2B",
+      "max_context_length": 262144,
+      "format": "gguf",
+      "decision_type": "kev",
+      "has_vision_adapter": false,
+      "loaded_instances": []
+    },
+    {
+      "type": "llm",
+      "publisher": "qwen",
+      "key": "qwen/qwen3.5-9b",
+      "display_name": "Qwen3.5 9B",
+      "architecture": "qwen35",
+      "quantization": {
+        "name": "Q4_K_M",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 6548927711,
+      "params_string": "9B",
+      "loaded_instances": [],
+      "max_context_length": 262144,
+      "format": "gguf",
+      "capabilities": {
+        "vision": true,
+        "trained_for_tool_use": true,
+        "reasoning": {
+          "allowed_options": ["off", "on"],
+          "default": "on"
+        }
+      },
+      "description": null,
+      "variants": ["qwen/qwen3.5-9b@q4_k_m"],
+      "selected_variant": "qwen/qwen3.5-9b@q4_k_m"
+    },
+    {
+      "type": "llm",
+      "publisher": "unsloth",
+      "key": "qwen3.5-4b-mtp",
+      "display_name": "Qwen3.5 4B",
+      "architecture": "qwen35",
+      "quantization": {
+        "name": "Q4_K_S",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 4017375104,
+      "params_string": "4B",
+      "loaded_instances": [],
+      "max_context_length": 262144,
+      "format": "gguf",
+      "capabilities": {
+        "vision": true,
+        "trained_for_tool_use": true
+      },
+      "description": null
+    },
+    {
+      "type": "llm",
+      "publisher": "jinaai",
+      "key": "jina-embeddings-v4-text-retrieval",
+      "display_name": "Jina Embeddings v4 Text Retrieval",
+      "architecture": "qwen2vl",
+      "quantization": {
+        "name": "Q4_K_M",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 3277359776,
+      "params_string": "3.1B",
+      "loaded_instances": [],
+      "max_context_length": 128000,
+      "format": "gguf",
+      "capabilities": {
+        "vision": true,
+        "trained_for_tool_use": false
+      },
+      "description": null
+    },
+    {
+      "type": "llm",
+      "publisher": "unsloth",
+      "key": "qwen3.5-4b",
+      "display_name": "Qwen3.5 4B",
+      "architecture": "qwen35",
+      "quantization": {
+        "name": "Q4_K_S",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 3924505440,
+      "params_string": "4B",
+      "loaded_instances": [
+        {
+          "id": "qwen3.5-4b",
+          "config": {
+            "context_length": 196608,
+            "eval_batch_size": 2048,
+            "physical_batch_size": 512,
+            "parallel": 3,
+            "flash_attention": true,
+            "context_checkpoints": 32,
+            "reasoning_budget_message": "",
+            "speculative_draft_mtp": false,
+            "speculative_draft_simple": false,
+            "speculative_draft_model": "",
+            "speculative_draft_max_tokens": 3,
+            "speculative_draft_min_tokens": 0,
+            "speculative_draft_min_continue_probability": 0,
+            "offload_kv_cache_to_gpu": true
+          },
+          "remaining_ttl_seconds": 3414
+        }
+      ],
+      "max_context_length": 262144,
+      "format": "gguf",
+      "capabilities": {
+        "vision": true,
+        "trained_for_tool_use": true
+      },
+      "description": null
+    },
+    {
+      "type": "embedding",
+      "publisher": "nomic-ai",
+      "key": "text-embedding-nomic-embed-text-v1.5",
+      "display_name": "Nomic Embed Text v1.5",
+      "quantization": {
+        "name": "Q4_K_M",
+        "bits_per_weight": 4
+      },
+      "size_bytes": 84106624,
+      "params_string": null,
+      "loaded_instances": [],
+      "max_context_length": 2048,
+      "format": "gguf"
+    }
+  ]
+}

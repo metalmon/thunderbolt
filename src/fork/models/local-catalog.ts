@@ -48,7 +48,10 @@ export const createLocalModelCatalog =
         const tools = discovery.tools(id)
         return {
           id,
-          name: displayName === undefined || ambiguous.has(displayName) ? id : displayName,
+          // The id alone would be thrown away: `getModelDisplayName` keeps a catalog name
+          // only while it differs from the id, and otherwise humanizes the id — turning
+          // both `qwen/qwen3.5-4b` and `qwen3.5-4b` into "Qwen 3.5 4 B" again.
+          name: displayName === undefined ? id : ambiguous.has(displayName) ? `${displayName} (${id})` : displayName,
           // undefined, not false: "the server did not say" is not "cannot use tools"
           supports_tools: tools === 'unknown' ? undefined : tools,
         }
