@@ -155,6 +155,16 @@ export type ConnectOptions = {
    */
   resolveElementAt?: (point: { x: number; y: number }) => HighlightedElement | null
   /**
+   * Whether pointing at one element of your app and asking about it means
+   * anything. Defaults to true — the hit-test above works on any markup.
+   *
+   * Set false when your page is a frame around somebody else's document: the
+   * hit-test can only ever return that frame, so the host's Select control
+   * would outline a rectangle and hand the chat nothing. The host then does not
+   * offer it.
+   */
+  elementPicking?: boolean
+  /**
    * Tools the assistant can call in your app.
    *
    * A convenience over `document.modelContext.registerTool()`, which is the
@@ -393,6 +403,7 @@ export const connect = (options: ConnectOptions, timeoutMs = 5_000): Promise<Con
     onHostContextChange,
     watchSelection = true,
     resolveElementAt = (point: { x: number; y: number }) => elementAtPoint(point),
+    elementPicking = true,
     getContext,
     tools = [],
     auth = false,
@@ -840,6 +851,7 @@ export const connect = (options: ConnectOptions, timeoutMs = 5_000): Promise<Con
           context: getContext !== undefined,
           selection: watchSelection,
           tools: declaredTools,
+          elementPicking,
           auth,
         },
       },
@@ -899,7 +911,8 @@ export const connect = (options: ConnectOptions, timeoutMs = 5_000): Promise<Con
           return currentToken
         }
         const next = (await request('ui/request-auth-token', {})) as
-          { token?: string; expiresAt?: string; error?: unknown } | undefined
+          | { token?: string; expiresAt?: string; error?: unknown }
+          | undefined
         currentToken = next?.token && next?.expiresAt ? { token: next.token, expiresAt: next.expiresAt } : null
         return currentToken
       }

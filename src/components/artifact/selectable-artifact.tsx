@@ -110,12 +110,17 @@ export const SelectableArtifact = ({
            controls lost theirs. This button floats OVER agent-authored content and a
            worded pill covers whatever the artifact put in that corner. The label
            survives as the accessible name and the tooltip, so nothing is lost but the
-           footprint. */
+           footprint.
+
+           A rounded square, same as the mini-app's floating controls: both are the
+           host's own chrome sitting on content it did not write, and two embedded
+           surfaces inventing two shapes for one role reads as two different
+           products. */
         <Button
           onClick={startPicking}
           variant="secondary"
           size="icon-lg"
-          className="absolute bottom-3 right-3 z-10 rounded-full shadow-lg"
+          className="absolute bottom-3 right-3 z-10 rounded-xl border shadow-lg"
           aria-label={t`Select`}
           title={t`Select`}
         >
