@@ -257,10 +257,43 @@ describe('Config Routes', () => {
       const { body } = await fetchConfig(createTestSettings())
 
       expect(body.defaults.models.defaultModelId).toBe(defaultModelId)
-      expect(body.defaults.models.data.some(({ id }: { id: string }) => id === defaultModelId)).toBe(true)
       const serialized = JSON.stringify(body.defaults.models)
       expect(serialized).not.toContain('"internalName"')
       expect(serialized).not.toContain('"price"')
+    })
+
+    /*
+     * Fork: upstream asserted here that the published id names one of the published rows,
+     * which held while the bundled catalog had rows. Ours is EMPTY — a deployment names
+     * its own model (see `defaultModels` and `parseDeploymentModels`) — so with nothing
+     * configured the claim is vacuous and the assertion simply failed, on every backend
+     * run nobody made.
+     *
+     * The claim is still worth keeping, so it moved to where it means something: a set
+     * that IS published must name one of its own rows, because a default id pointing at
+     * a row the client never receives leaves the picker with no selection at all.
+     */
+    it('names one of its own rows as the default when a deployment publishes a set', async () => {
+      const { body } = await fetchConfig(
+        createTestSettings({
+          defaultModels: JSON.stringify([
+            { id: 'deployment-one', name: 'One', provider: 'custom', model: 'one', url: 'http://gw:1234/v1' },
+            { id: 'deployment-two', name: 'Two', provider: 'custom', model: 'two', url: 'http://gw:1234/v1' },
+          ]),
+        }),
+      )
+
+      const published = body.defaults.models
+      expect(published.data).toHaveLength(2)
+      expect(published.data.some(({ id }: { id: string }) => id === published.defaultModelId)).toBe(true)
+    })
+
+    it('publishes the empty bundled catalog when a deployment names nothing', async () => {
+      // not an oversight: inside a closed perimeter a cloud row can only ever fail, so
+      // the fork ships no rows and the deployment supplies its own
+      const { body } = await fetchConfig(createTestSettings())
+
+      expect(body.defaults.models.data).toEqual([])
     })
   })
 })
