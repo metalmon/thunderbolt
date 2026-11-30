@@ -36,7 +36,20 @@ const flag = (fallback: 0 | 1) => z.coerce.number().int().min(0).max(1).default(
 const modelSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  provider: z.enum(['managed', 'openai', 'custom', 'openrouter', 'thunderbolt', 'anthropic', 'tinfoil']),
+  /* `llamacpp` and `lmstudio` are here because a perimeter may serve one: the client's
+   * models table and `SharedModel` already accept them, so a row of either kind reaches a
+   * device and works, and this schema was the only place still refusing one. */
+  provider: z.enum([
+    'managed',
+    'openai',
+    'custom',
+    'openrouter',
+    'thunderbolt',
+    'anthropic',
+    'tinfoil',
+    'llamacpp',
+    'lmstudio',
+  ]),
   model: z.string().min(1),
   url: z.string().nullable().default(null),
   isSystem: flag(1),
@@ -144,4 +157,31 @@ export const parseDeploymentModels = ({
 
   console.info(`[models] Publishing deployment set: version ${declared}, ${data.length} row(s)`)
   return { version: declared, data }
+}
+
+/**
+ * Name every row that still has no context window after discovery.
+ *
+ * A set whose windows quietly fail to arrive looks, from the client, like "the model
+ * forgot how long it can think": there is no compaction budget, auto-summarisation never
+ * runs, and a long conversation simply starts failing. The cause then gets hunted
+ * anywhere except in the environment. So this file keeps its promise — nothing about the
+ * deployment set is silent — for the window too, not only for the set.
+ *
+ * A row with no `url` is not a misconfiguration: the managed lane and the hosted
+ * providers have no endpoint to ask, and saying anything about them would train the
+ * operator to ignore the log.
+ */
+export const reportUnknownWindows = (
+  rows: readonly SharedModel[],
+  log: (line: string) => void = console.warn,
+): void => {
+  for (const row of rows) {
+    if (!row.url || row.contextWindow !== null) {
+      continue
+    }
+    log(
+      `[models] No context window for "${row.model}" at ${row.url} — the endpoint did not report one and none is configured. Clients will have no compaction budget for this model.`,
+    )
+  }
 }
