@@ -112,7 +112,8 @@ export const fetchModelsForProvider = async (
   // Fork: a local inference server is asked through its own discovery, which reads both
   // shapes of its model list and the window and reasoning options with them.
   if (isLocalModelProvider(provider)) {
-    return localModelCatalog(provider, url)
+    // Through chat's own transport, not a bare fetch — see `local-transport.ts`.
+    return localModelCatalog(provider, url, { apiKey, getProxyFetch })
   }
   if (provider === 'thunderbolt') {
     return thunderboltModelCatalog

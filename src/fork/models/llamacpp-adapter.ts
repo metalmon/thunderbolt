@@ -91,13 +91,20 @@ const readIds = (body: unknown): string[] => {
     : []
 }
 
-const get = async (fetchJson: JsonGet, url: string): Promise<unknown> => {
+/** `/props` is advisory: a build that will not answer it still serves its models. */
+const optional = async (fetchJson: JsonGet, url: string): Promise<unknown> => {
   try {
     const body = await fetchJson(url)
     return isErrorBody(body) ? undefined : body
   } catch {
     return undefined
   }
+}
+
+/** The model list is not advisory: an unreachable server must not read as an empty one. */
+const required = async (fetchJson: JsonGet, url: string): Promise<unknown> => {
+  const body = await fetchJson(url)
+  return isErrorBody(body) ? undefined : body
 }
 
 /**
@@ -108,8 +115,8 @@ const get = async (fetchJson: JsonGet, url: string): Promise<unknown> => {
 export const discoverLlamaCpp = async (baseUrl: string, fetchJson: JsonGet): Promise<Discovery> => {
   const root = serverRoot(baseUrl)
   const [props, listed] = await Promise.all([
-    get(fetchJson, `${root}${propsPath}`),
-    get(fetchJson, `${root}${modelsPath}`),
+    optional(fetchJson, `${root}${propsPath}`),
+    required(fetchJson, `${root}${modelsPath}`),
   ])
 
   const ids = readIds(listed)
