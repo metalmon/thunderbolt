@@ -29,9 +29,15 @@ import {
  */
 const modelsPath = '/api/v1/models'
 
-/** v1's taxonomy. Anything unfamiliar is `other` rather than a guess. */
+/**
+ * v1's taxonomy. Anything unfamiliar is `other` rather than a guess.
+ *
+ * `decision` is LM Studio's router — measured on the stand, four of them sit in the list
+ * beside the chat models (`kev-9b`, `kev-4b`, `lev`, `laya`, each with a `decision_type`).
+ * Nothing here can hold a conversation with one.
+ */
 const kindFromType = (type: unknown): DiscoveredModelKind =>
-  type === 'llm' ? 'chat' : type === 'embedding' ? 'embedding' : 'other'
+  type === 'llm' ? 'chat' : type === 'embedding' ? 'embedding' : type === 'decision' ? 'router' : 'other'
 
 /**
  * A missing `capabilities.reasoning` is **unknown**, never absent.

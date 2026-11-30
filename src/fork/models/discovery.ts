@@ -26,8 +26,13 @@ export type ReasoningAnswer =
 export const reasoningUnknown: ReasoningAnswer = { kind: 'unknown' }
 export const reasoningAbsent: ReasoningAnswer = { kind: 'absent' }
 
-/** What the model is for, as the server classifies it. `other` is anything else. */
-export type DiscoveredModelKind = 'chat' | 'embedding' | 'other'
+/**
+ * What the model is for, as the server classifies it.
+ *
+ * `other` means the server used a word we do not know — kept distinct from the two it
+ * does use, so an unfamiliar type can be offered rather than silently dropped.
+ */
+export type DiscoveredModelKind = 'chat' | 'embedding' | 'router' | 'other'
 
 export type DiscoveredModel = {
   /** Sent verbatim. Without `--alias` a llama.cpp id is a Windows path; never prettify it. */
