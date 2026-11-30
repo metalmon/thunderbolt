@@ -18,6 +18,7 @@ import { canConnectChatGPT } from '@/providers/chatgpt-auth'
 import { useChatStore } from '@/chats/chat-store'
 import { loadOtariSearchStatus } from '@/integrations/otari-search/capabilities'
 import { useSearchProviderStore } from '@/stores/search-provider-store'
+import { isLocalModelProvider } from '@/fork/models/local-providers'
 import { getProviderDefinition } from '@/providers/registry'
 import type { ProviderAuthMethod, ProviderConnection, ProviderType, OAuthProviderType } from '@/providers/types'
 import type { useProviderAuthorization } from '@/providers/use-provider-authorization'
@@ -131,7 +132,15 @@ export const useProviderConnectionForm = ({
   const valid =
     Boolean(state.name.trim()) &&
     (!definition.requiresUrl || Boolean(state.url.trim())) &&
-    (!credentialsChanged || state.authMethod === 'oauth' || provider === 'custom' || Boolean(state.apiKey.trim())) &&
+    // Fork: a local inference server joins `custom` — neither LM Studio nor `llama-server`
+    // requires auth by default, and demanding a key here leaves Continue disabled with no
+    // way to proceed. The third and last keyless gate; the other two are
+    // `providerCredentialConnected` and the save path in `@/dal/provider-connections`.
+    (!credentialsChanged ||
+      state.authMethod === 'oauth' ||
+      provider === 'custom' ||
+      isLocalModelProvider(provider) ||
+      Boolean(state.apiKey.trim())) &&
     (!editing || state.name.trim() !== connection?.name || credentialsChanged)
   const submit = () => {
     if (!valid || busy || pending.current) {
