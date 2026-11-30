@@ -122,9 +122,9 @@ describe('createLocalWindowRefresh', () => {
     const id = await connectWithModel('qwen/qwen3.5-9b')
     await createLocalWindowRefresh(createLocalDiscovery(serving(measured)))(getDb())
 
-    await createLocalWindowRefresh(createLocalDiscovery(serving({ models: [{ key: 'qwen/qwen3.5-9b', type: 'llm' }] })))(
-      getDb(),
-    )
+    await createLocalWindowRefresh(
+      createLocalDiscovery(serving({ models: [{ key: 'qwen/qwen3.5-9b', type: 'llm' }] })),
+    )(getDb())
 
     expect((await getModel(getDb(), id))?.contextWindow).toBe(262144)
   })
