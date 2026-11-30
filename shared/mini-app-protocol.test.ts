@@ -6,6 +6,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   contextGetResultSchema,
   elementAtResultSchema,
+  miniAppGuestCapabilitiesSchema,
   isSupportedProtocolVersion,
   maxToolDescriptionChars,
   maxToolNameChars,
@@ -503,5 +504,25 @@ describe('bounds clamp rather than reject', () => {
     })
 
     expect(reply?.error?.message).toHaveLength(2_000)
+  })
+})
+
+describe('element picking is declared off, never earned', () => {
+  /*
+   * Fork: the SDK answers the hit-test from the guest's own document for every
+   * app, with no code on the app's side. So an app that says nothing must keep
+   * the control it has today — the flag exists to turn it OFF, for an app whose
+   * page is a frame around somebody else's document, where the only element it
+   * could ever return is that frame.
+   */
+  it('absent means the host still offers it', () => {
+    const declared = miniAppGuestCapabilitiesSchema.parse({})
+    expect(declared.elementPicking).toBeUndefined()
+    expect(declared.elementPicking !== false).toBe(true)
+  })
+
+  it('false is the one value that takes the control away', () => {
+    expect(miniAppGuestCapabilitiesSchema.parse({ elementPicking: false }).elementPicking).toBe(false)
+    expect(miniAppGuestCapabilitiesSchema.parse({ elementPicking: true }).elementPicking).toBe(true)
   })
 })
