@@ -1031,6 +1031,15 @@ export const useMiniAppBridge = ({ app, onChatOpen }: UseMiniAppBridgeOptions) =
   return {
     frameRef,
     status,
+    /*
+     * Whether the host should offer its Select control for this app.
+     *
+     * Read off the ref rather than kept in the reducer: it is written during
+     * the handshake, before the transition to `ready` that re-renders — and a
+     * repeat handshake bumps the epoch, which re-renders too. Absent means yes,
+     * so an app that says nothing keeps the control it has today.
+     */
+    elementPicking: guestCapabilitiesRef.current?.elementPicking !== false,
     selection,
     clearSelection,
     queryElementAt,
