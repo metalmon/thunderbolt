@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto'
+import { readSessionCookie } from '@/fork/auth/session-cookie-name'
 import type { Settings } from '@/config/settings'
 import { resolveAppName } from '@shared/branding'
 import { safeErrorHandler } from '@/middleware/error-handling'
@@ -201,10 +202,9 @@ export const createSsoDesktopCallbackRoutes = (settings: Settings, fetchFn: type
             return redirectToApp({ error: query.error })
           }
 
-          // HTTPS sessions take precedence over any stale cookie from an earlier HTTP deployment.
-          const encodedToken =
-            parseCookieValue(cookieHeader, `__Secure-${sessionCookieName}`) ??
-            parseCookieValue(cookieHeader, sessionCookieName)
+          // HTTPS sessions take precedence over any stale cookie from an earlier HTTP
+          // deployment — which name that is lives in `readSessionCookie`.
+          const encodedToken = readSessionCookie(cookieHeader, parseCookieValue)
           if (!encodedToken) {
             return new Response(errorPage('Session not found. Please try signing in again from the app.'), {
               status: 401,
