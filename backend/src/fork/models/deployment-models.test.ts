@@ -3,7 +3,9 @@
 
 import { describe, expect, it, spyOn } from 'bun:test'
 
-import { parseDeploymentModels } from './deployment-models'
+import type { SharedModel } from '@shared/defaults/models'
+
+import { parseDeploymentModels, reportUnknownWindows } from './deployment-models'
 
 const row = {
   id: 'c88aff83-95d1-4d3c-9a05-c78b93c67306',
@@ -110,5 +112,60 @@ describe('parseDeploymentModels', () => {
     expect(parsed?.toolUsage).toBe(1)
     expect(parsed?.deletedAt).toBeNull()
     expect(parsed?.userId).toBeNull()
+  })
+})
+
+describe('a catalog row may name a local engine', () => {
+  it.each([['llamacpp'], ['lmstudio']])('accepts a %s row, because a perimeter may serve one', (provider) => {
+    // the client's models table and SharedModel already accept these, so a row of either
+    // kind reaches a device and works; the backend was the only place still refusing one
+    const set = parseDeploymentModels({
+      raw: JSON.stringify([{ id: 'x', name: 'X', provider, model: 'probe', url: 'http://gw:1234/v1' }]),
+      version: '',
+      bundledVersion: 1,
+    })
+
+    expect(set?.data[0]?.provider).toBe(provider)
+  })
+})
+
+describe('reportUnknownWindows', () => {
+  const row = (entry: Partial<SharedModel>): SharedModel =>
+    ({ url: null, contextWindow: null, ...entry }) as SharedModel
+
+  it('names a row whose window is still unknown after discovery', () => {
+    const logged: string[] = []
+
+    reportUnknownWindows([row({ id: 'a', model: 'glm', url: 'https://gw/v1' })], (line) => logged.push(line))
+
+    const said = logged.join(String.fromCharCode(10))
+    expect(said).toContain('glm')
+    expect(said).toContain('https://gw/v1')
+  })
+
+  it('says nothing about a row that has a window, or none to ask', () => {
+    // a hosted or managed row has no endpoint; that is not a misconfiguration
+    const logged: string[] = []
+
+    reportUnknownWindows(
+      [
+        row({ id: 'a', model: 'glm', url: 'https://gw/v1', contextWindow: 4096 }),
+        row({ id: 'b', model: 'managed-one' }),
+      ],
+      (line) => logged.push(line),
+    )
+
+    expect(logged).toEqual([])
+  })
+
+  it('names every such row, not just the first', () => {
+    const logged: string[] = []
+
+    reportUnknownWindows(
+      [row({ id: 'a', model: 'one', url: 'https://gw/v1' }), row({ id: 'b', model: 'two', url: 'https://gw2/v1' })],
+      (line) => logged.push(line),
+    )
+
+    expect(logged).toHaveLength(2)
   })
 })
