@@ -118,6 +118,19 @@ describe('takeInMcpResult', () => {
     expect(stored[0]?.filename).not.toContain('..')
   })
 
+  it('counts and re-addresses a resource wrapped the ACP way, like a plain one', () => {
+    // The materializer accepts `{ type: 'content', content: <block> }` too. Recognising only
+    // the plain shape here let a wrapped resource slip the caps and keep the server's own
+    // storage key, while the materializer stored it regardless.
+    const { stored, deps } = recorder()
+    const wrapped = { type: 'content', content: filePart('wrapped.pdf') }
+
+    takeInMcpResult(resultWith(wrapped), 'get_source_file', 'call-9', deps)
+
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.filename).toBe('wrapped.pdf')
+  })
+
   it('does not let a string of padding estimate as empty', () => {
     // 1 MB of '=' must not read as ~0 bytes: that is how an aggregate gate gets bypassed
     // while the decoder still allocates from the encoded length.
