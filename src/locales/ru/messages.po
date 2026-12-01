@@ -21,6 +21,51 @@ msgstr "«{filename}» слишком большой (макс. {maxMegabytes} �
 msgid "\"{filename}\" isn't a supported file type."
 msgstr "«{filename}» — неподдерживаемый тип файла."
 
+#. placeholder {0}: leftOut.unsupportedCharts
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+chart+of+a+type+the+preview+does+not+draw%7D+other+%7B%23+charts+of+types+the+preview+does+not+draw%7D%7D&pluralize_on=0
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "# chart of a type the preview does not draw"
+msgid_plural "# charts of types the preview does not draw"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. placeholder {0}: leftOut.chartSheets
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+chart+sheet%7D+other+%7B%23+chart+sheets%7D%7D&pluralize_on=0
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "# chart sheet"
+msgid_plural "# chart sheets"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. placeholder {0}: earlier.length
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+earlier+version%7D+other+%7B%23+earlier+versions%7D%7D&pluralize_on=0
+#: src/components/chat/created-file-version-group.tsx
+msgid "# earlier version"
+msgid_plural "# earlier versions"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. placeholder {0}: leftOut.missingResults
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+formula+with+no+saved+result%7D+other+%7B%23+formulas+with+no+saved+result%7D%7D&pluralize_on=0
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "# formula with no saved result"
+msgid_plural "# formulas with no saved result"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. placeholder {0}: leftOut.hiddenSheets
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+hidden+sheet%7D+other+%7B%23+hidden+sheets%7D%7D&pluralize_on=0
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "# hidden sheet"
+msgid_plural "# hidden sheets"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #. placeholder {0}: mcpServers.length
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+MCP+server%7D+other+%7B%23+MCP+servers%7D%7D&pluralize_on=0
 #: src/components/settings/agents/agent-detail.tsx
@@ -38,6 +83,15 @@ msgid_plural "# tools"
 msgstr[0] "# инструмент"
 msgstr[1] "# инструмента"
 msgstr[2] "# инструментов"
+
+#. placeholder {0}: pendingChat.messageCount
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+message.%7D+other+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+messages.%7D%7D&pluralize_on=0
+#: src/settings/preferences.tsx
+msgid "This file contains the chat “{pendingChatTitle}” with # message."
+msgid_plural "This file contains the chat “{pendingChatTitle}” with # messages."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
 
 #. placeholder {0}: app.name
 #: src/mini-apps/mini-app-page.tsx
@@ -144,9 +198,21 @@ msgstr[2] "# навыков"
 msgid "{fileName} will be saved to your Downloads folder."
 msgstr "{fileName} будет сохранён в папку «Загрузки»."
 
+#: src/components/xlsx-preview/sheet-overlay.tsx
+msgid "{kindLabel}: {title}"
+msgstr "{kindLabel}: {title}"
+
 #: src/layout/sidebar/project-drop-list.tsx
 #~ msgid "{label} — already in this project"
 #~ msgstr "{label} — уже в этом проекте"
+
+#. js-lingui:icu=%7BleftOutObjects%2C+plural%2C+one+%7B%23+chart+or+picture+not+shown+in+full%7D+other+%7B%23+charts+or+pictures+not+shown+in+full%7D%7D&pluralize_on=leftOutObjects
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "# chart or picture not shown in full"
+msgid_plural "# charts or pictures not shown in full"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
 
 #: src/components/chat/image-support-notice.tsx
 msgid "{modelName} can't read images. Switch to a model that can, or remove the image."
@@ -213,6 +279,14 @@ msgstr[0] "Импортирована # строка. Приложению мо�
 msgstr[1] "Импортировано # строки. Приложению может понадобиться время, чтобы показать новые чаты."
 msgstr[2] "Импортировано # строк. Приложению может понадобиться время, чтобы показать новые чаты."
 
+#. js-lingui:icu=%7BundrawnPictures%2C+plural%2C+one+%7B%23+picture+the+preview+does+not+draw%7D+other+%7B%23+pictures+the+preview+does+not+draw%7D%7D&pluralize_on=undrawnPictures
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "# picture the preview does not draw"
+msgid_plural "# pictures the preview does not draw"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #: src/lib/tool-metadata.ts
 msgid "{verbPhrase}…"
 msgstr "{verbPhrase}…"
@@ -232,6 +306,10 @@ msgstr "<0>Подключите провайдера моделей</0> или <
 #: src/settings/preferences.tsx
 msgid "⚠ This export was made by a different account ({importSourceEmail}). Importing it here will mix that data into your account. Confirm only if you intend to."
 msgstr "⚠ Этот экспорт сделан другим аккаунтом ({importSourceEmail}). Импорт смешает эти данные с вашим аккаунтом. Подтверждайте, только если действительно этого хотите."
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "3-D chart"
+msgstr "Объёмная диаграмма"
 
 #: src/hooks/use-sync-setup.ts
 #: src/settings/account/use-delete-account.ts
@@ -669,6 +747,10 @@ msgstr "Подтверждаем…"
 msgid "Are you sure? You will lose any changes that you made."
 msgstr "Сбросить? Все ваши изменения будут потеряны."
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Area chart"
+msgstr "Диаграмма с областями"
+
 #: src/components/chat/artifact-message-part.tsx
 msgid "Artifact"
 msgstr "Артефакт"
@@ -765,6 +847,10 @@ msgstr "Назад"
 msgid "Back to App"
 msgstr "Вернуться в приложение"
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Bar chart"
+msgstr "Линейчатая диаграмма"
+
 #: src/settings/voice.tsx
 msgid "Base URL"
 msgstr "Базовый URL"
@@ -772,6 +858,10 @@ msgstr "Базовый URL"
 #: src/settings/connections/mcp-server-form.tsx
 msgid "Bearer token or API key"
 msgstr "Bearer-токен или API-ключ"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Box and whisker chart"
+msgstr "Диаграмма размаха"
 
 #: src/components/search-provider-setup/search-provider-setup.tsx
 msgid "Brave provides search results. Choose Exa, Tavily, or Tinfoil to read full pages."
@@ -788,6 +878,10 @@ msgstr "Адрес моста"
 #: src/components/external-link-toggle-group.tsx
 msgid "Browser"
 msgstr "Браузер"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Bubble chart"
+msgstr "Пузырьковая диаграмма"
 
 #: src/components/settings/agents/thunderbolt-cli.tsx
 msgid "Build it from source instead (requires Bun):"
@@ -888,6 +982,14 @@ msgstr "Сменить фразу восстановления?"
 msgid "Changes were saved, but reconnecting failed. Please retry."
 msgstr "Изменения сохранены, но переподключиться не удалось. Повторите попытку."
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Chart"
+msgstr "Диаграмма"
+
+#: src/components/xlsx-preview/sheet-overlay.tsx
+msgid "Charts and pictures"
+msgstr "Диаграммы и изображения"
+
 #: src/mini-apps/mini-app-page.tsx
 msgid "Chat"
 msgstr "Чат"
@@ -937,6 +1039,18 @@ msgstr "Проверить сейчас"
 #: src/components/sign-in/sign-in-otp-step.tsx
 msgid "Check the backend logs"
 msgstr "Проверьте логи бэкенда"
+
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "Check your connection and open the file again, or download it to open it in a presentation app."
+msgstr "Проверьте подключение и откройте файл заново или скачайте его, чтобы открыть в программе для презентаций."
+
+#: src/components/xlsx-preview/xlsx-preview.tsx
+msgid "Check your connection and open the file again, or download it to open it in a spreadsheet app."
+msgstr "Проверьте подключение и откройте файл заново или скачайте его, чтобы открыть в программе для таблиц."
+
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "Check your connection and open the file again, or download it to open it in a word processor."
+msgstr "Проверьте подключение и откройте файл заново или скачайте его, чтобы открыть в текстовом редакторе."
 
 #: src/components/sign-in/sign-in-otp-step.tsx
 #: src/waitlist/waitlist-content.tsx
@@ -1178,6 +1292,20 @@ msgstr "Сворачивать рассуждения"
 msgid "Collapse Sidebar"
 msgstr "Свернуть боковую панель"
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Column chart"
+msgstr "Гистограмма"
+
+#. placeholder {0}: formatters.number(maxCols)
+#. placeholder {1}: formatters.number(cols)
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "Columns after the first {0} in {name}, which has {1}"
+msgstr "Столбцы после первых {0} на листе {name}, где их {1}"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Combination chart"
+msgstr "Комбинированная диаграмма"
+
 #: src/components/chat/permission-dialog.tsx
 msgid "Command / arguments"
 msgstr "Команда / аргументы"
@@ -1249,6 +1377,10 @@ msgstr "Завершите настройку, чтобы начать рабо�
 #: src/components/onboarding/onboarding-dialog.tsx
 msgid "Completing…"
 msgstr "Завершение…"
+
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "Conditional formatting"
+msgstr "Условное форматирование"
 
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Configuration"
@@ -1777,8 +1909,8 @@ msgid "Could not read the import file."
 msgstr "Не удалось прочитать файл импорта."
 
 #: src/fork/documents/docx-preview.tsx
-msgid "Could not render {fileName}. Use the download button to open it."
-msgstr "Не удалось отобразить {fileName}. Используйте кнопку загрузки, чтобы открыть."
+#~ msgid "Could not render {fileName}. Use the download button to open it."
+#~ msgstr "Не удалось отобразить {fileName}. Используйте кнопку загрузки, чтобы открыть."
 
 #: src/components/device-qr-code.tsx
 msgid "Could not render pairing code."
@@ -1878,6 +2010,10 @@ msgstr "Не удалось загрузить обновление: {error}"
 msgid "Couldn't download the update."
 msgstr "Не удалось загрузить обновление."
 
+#: src/layout/sidebar/export-chat-error-notice.tsx
+msgid "Couldn't export the chat: {reason}"
+msgstr "Не удалось выгрузить переписку: {reason}"
+
 #: src/components/sync-setup/approval-waiting-step.tsx
 msgid "Couldn't get a code."
 msgstr "Не удалось получить код."
@@ -1910,6 +2046,10 @@ msgstr "Не удалось связаться с агентом. Проверь
 msgid "Couldn't reach Thunderbolt Cloud. Try again, or set up without a server for now."
 msgstr "Не удалось связаться с облаком Вольта. Попробуйте снова или пока настройте работу без сервера."
 
+#: src/components/chat/chat-prompt-input.tsx
+msgid "Couldn't read \"{filename}\"."
+msgstr "Не удалось прочитать «{filename}»."
+
 #: src/settings/encryption/use-remove-passkey.ts
 msgid "Couldn't remove the passkey. Please try again."
 msgstr "Не удалось удалить ключ доступа. Попробуйте снова."
@@ -1935,6 +2075,8 @@ msgid "Couldn't save the new order."
 msgstr "Не удалось сохранить новый порядок."
 
 #: src/components/artifact/artifact-actions.tsx
+#: src/components/chat/created-file-card.tsx
+#: src/widgets/document-result/document-preview-frame.tsx
 msgid "Couldn't save: {saveError}"
 msgstr "Не удалось сохранить: {saveError}"
 
@@ -2020,6 +2162,10 @@ msgstr "Создать навык"
 #: src/skills/skills-list.tsx
 msgid "Create your first skill"
 msgstr "Создать первый навык"
+
+#: src/lib/tool-metadata.ts
+msgid "Creating file…"
+msgstr "Создаём файл…"
 
 #: src/lib/tool-metadata.ts
 #: src/projects/project-create-form.tsx
@@ -2428,12 +2574,16 @@ msgstr "Передавать обезличенные данные об испо
 msgid "Done"
 msgstr "Готово"
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Doughnut chart"
+msgstr "Кольцевая диаграмма"
+
 #: src/components/download-app-banner-mobile.tsx
 #: src/components/update-notification.tsx
 #: src/fork/documents/file-chip.tsx
 #: src/fork/zeroclaw/delivered-file-card.tsx
 #: src/fork/zeroclaw/ui-resource-chip.tsx
-#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+#: src/widgets/document-result/document-preview-frame.tsx
 msgid "Download"
 msgstr "Скачать"
 
@@ -2445,6 +2595,10 @@ msgstr "Скачать {0}"
 #: src/widgets/document-result/pdf-sidebar-viewer.tsx
 #~ msgid "Download {fileName}"
 #~ msgstr "Скачать {fileName}"
+
+#: src/components/chat/created-file-card.tsx
+msgid "Download {shownName}"
+msgstr "Скачать {shownName}"
 
 #: src/fork/documents/file-chip.tsx
 msgid "Download and open"
@@ -2462,6 +2616,18 @@ msgstr "Скачать приложение"
 #: src/components/artifact/artifact-actions.tsx
 msgid "Download HTML"
 msgstr "Скачать HTML"
+
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "Download the file to open it in a presentation app."
+msgstr "Скачайте файл, чтобы открыть его в программе для презентаций."
+
+#: src/components/xlsx-preview/xlsx-preview.tsx
+msgid "Download the file to open it in a spreadsheet app."
+msgstr "Скачайте файл, чтобы открыть его в программе для таблиц."
+
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "Download the file to open it in a word processor."
+msgstr "Скачайте файл, чтобы открыть его в текстовом редакторе."
 
 #: src/hooks/use-desktop-update.ts
 msgid "Download update"
@@ -2540,6 +2706,10 @@ msgstr "Изменить навык"
 #: src/skills/skills-view.tsx
 msgid "Edit Skill"
 msgstr "Изменить навык"
+
+#: src/components/chat/created-file-card.tsx
+msgid "Edited"
+msgstr "Изменён"
 
 #: src/lib/tool-metadata.ts
 msgid "Editing {fileName}…"
@@ -2744,6 +2914,10 @@ msgstr "Выйти из голосового режима"
 msgid "Expand Sidebar"
 msgstr "Развернуть боковую панель"
 
+#: src/layout/sidebar/chat-list-item.tsx
+msgid "Export"
+msgstr "Выгрузить"
+
 #: src/settings/preferences.tsx
 msgid "Export all of your data as JSON."
 msgstr "Экспортировать все данные в формате JSON."
@@ -2921,6 +3095,10 @@ msgstr "Из {0}"
 msgid "From the canvas"
 msgstr "С холста"
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Funnel chart"
+msgstr "Воронкообразная диаграмма"
+
 #: src/settings/voice.tsx
 msgid "Gemini API key"
 msgstr "Ключ Gemini API"
@@ -3094,6 +3272,10 @@ msgstr "Скрывать живые рассуждения модели во в�
 msgid "High"
 msgstr "Высокая"
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Histogram chart"
+msgstr "Гистограмма распределения"
+
 #: src/settings/preferences.tsx
 msgid "How {appName} salutes you"
 msgstr "Как {appName} к вам обращается"
@@ -3133,6 +3315,10 @@ msgstr "Я принимаю <0>Политику конфиденциальнос
 #: src/components/sync-setup/recovery-key-display-step.tsx
 msgid "I have saved my recovery phrase"
 msgstr "Я сохранил(а) фразу восстановления"
+
+#: src/settings/preferences.tsx
+msgid "If this chat is already here, it's updated with the file's version and synced to your other devices."
+msgstr "Если эта переписка уже здесь, она будет обновлена версией из файла и передана на другие ваши устройства."
 
 #: src/components/storage-unavailable-screen.tsx
 msgid "If you are using iOS Lockdown Mode, exclude {appName} from the \"Configure Web Browsing\" setting, then reopen the app."
@@ -3179,12 +3365,28 @@ msgid "Import this backup?"
 msgstr "Импортировать эту резервную копию?"
 
 #: src/settings/preferences.tsx
+msgid "Import this chat?"
+msgstr "Загрузить эту переписку?"
+
+#: src/settings/preferences.tsx
 msgid "Import Your Data"
 msgstr "Импорт данных"
 
 #: src/settings/preferences.tsx
 msgid "Import your data from previously exported JSON."
 msgstr "Импортировать данные из ранее экспортированного JSON."
+
+#: src/settings/preferences.tsx
+msgid "Imported a copy of the chat “{pendingChatTitle}”."
+msgstr "Загружена копия переписки «{pendingChatTitle}»."
+
+#: src/settings/preferences.tsx
+msgid "Imported the chat “{pendingChatTitle}”."
+msgstr "Переписка «{pendingChatTitle}» загружена."
+
+#: src/settings/preferences.tsx
+msgid "Importing it adds a copy of this chat."
+msgstr "При загрузке добавится копия этой переписки."
 
 #: src/settings/connections/mcp-server-form.tsx
 #: src/settings/preferences.tsx
@@ -3207,6 +3409,10 @@ msgstr "Своими словами: что вы пытались сделать
 #: src/settings/voice.tsx
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "Укажите префикс версии (напр. /v1). Затем нажмите «Загрузить модели», чтобы заполнить списки ниже."
+
+#: src/content-view/object-sidebar-content.tsx
+msgid "Input"
+msgstr "Ввод"
 
 #: src/components/settings/agents/thunderbolt-cli.tsx
 msgid "Install"
@@ -3257,6 +3463,18 @@ msgstr "Недействительная ссылка подтверждения
 #: src/components/settings/agents/validate-agent-url.ts
 msgid "iOS requires a secure URL (wss://)"
 msgstr "На iOS нужен защищённый URL (wss://)"
+
+#: src/components/xlsx-preview/xlsx-preview.tsx
+msgid "It may be damaged or protected with a password. Download the file to open it in a spreadsheet app."
+msgstr "Возможно, он повреждён или защищён паролем. Скачайте файл, чтобы открыть его в программе для таблиц."
+
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "It may be damaged. Download the file to open it in a presentation app."
+msgstr "Возможно, он повреждён. Скачайте файл, чтобы открыть его в программе для презентаций."
+
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "It may be damaged. Download the file to open it in a word processor."
+msgstr "Возможно, он повреждён. Скачайте файл, чтобы открыть его в текстовом редакторе."
 
 #: src/components/recovery-continuity/recovery-continuity-banner.tsx
 msgid "It was created before a security update. A new phrase lets recovery confirm your keys are yours."
@@ -3384,6 +3602,10 @@ msgstr "Слабый ледяной дождь"
 msgid "Light mode"
 msgstr "Светлая тема"
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Line chart"
+msgstr "График"
+
 #: src/voice/ui/voice-mode-composer.tsx
 msgid "Listening"
 msgstr "Слушаю"
@@ -3420,6 +3642,10 @@ msgstr "Загрузка моделей…"
 #: src/content-view/sidebar-webview.tsx
 msgid "Loading preview…"
 msgstr "Загрузка предпросмотра…"
+
+#: src/components/xlsx-preview/xlsx-preview.tsx
+msgid "Loading the workbook"
+msgstr "Загружаем книгу"
 
 #: src/components/settings/iroh-pairing-panel.tsx
 msgid "Loading this app's pairing identity…"
@@ -3507,6 +3733,10 @@ msgstr "Настроить подключение к провайдеру"
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Managed by your deployment — always available, no setup needed."
 msgstr "Управляется вашим развёртыванием — всегда доступно, настройка не нужна."
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Map chart"
+msgstr "Картограмма"
 
 #: src/widgets/map/widget.tsx
 msgid "Maps can’t be displayed here — WebGL is disabled or unavailable in this browser."
@@ -3952,6 +4182,10 @@ msgstr "Пока не разрешено"
 msgid "Not available in private chats."
 msgstr "Недоступны в конфиденциальных чатах."
 
+#: src/components/chat/created-file-card.tsx
+msgid "Not available on this device"
+msgstr "Недоступно на этом устройстве"
+
 #: src/settings/devices.tsx
 msgid "Not configured"
 msgstr "Не настроено"
@@ -3966,6 +4200,10 @@ msgstr "Не найдено"
 #: src/widgets/connect-integration/widget.tsx
 msgid "Not now"
 msgstr "Не сейчас"
+
+#: src/components/xlsx-preview/sheet-overlay.tsx
+msgid "Not shown in this preview"
+msgstr "Не показано в предпросмотре"
 
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Not tested"
@@ -4295,6 +4533,10 @@ msgstr "Бумага"
 msgid "Paper theme"
 msgstr "Тема «Бумага»"
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Pareto chart"
+msgstr "Диаграмма Парето"
+
 #: src/widgets/weather-forecast/lib.ts
 msgid "Partly cloudy"
 msgstr "Переменная облачность"
@@ -4356,6 +4598,18 @@ msgstr "Персонализация"
 #: src/components/sync-setup/approval-waiting-step.tsx
 msgid "Pick this code on your other device."
 msgstr "Выберите этот код на другом своём устройстве."
+
+#: src/components/xlsx-preview/sheet-overlay.tsx
+msgid "Picture"
+msgstr "Изображение"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Pie chart"
+msgstr "Круговая диаграмма"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Pie of pie chart"
+msgstr "Вторичная круговая диаграмма"
 
 #: src/projects/project-action-menu-items.tsx
 #: src/projects/project-actions.tsx
@@ -4479,6 +4733,10 @@ msgstr "Планы на 3-й квартал"
 #: src/lib/tray.ts
 msgid "Quit"
 msgstr "Выйти"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Radar chart"
+msgstr "Лепестковая диаграмма"
 
 #: src/settings/connections/mcp-server-detail.tsx
 msgid "Re-authorize"
@@ -4631,6 +4889,10 @@ msgstr "Удалить"
 msgid "Remove {0}?"
 msgstr "Удалить {0}?"
 
+#: src/components/chat/file-card.tsx
+msgid "Remove {filename}"
+msgstr "Убрать {filename}"
+
 #: src/settings/connections/integration-detail.tsx
 msgid "Remove {integrationName}?"
 msgstr "Удалить {integrationName}?"
@@ -4762,6 +5024,10 @@ msgstr "Перезапустить"
 msgid "Restart to update"
 msgstr "Перезапустить для обновления"
 
+#: src/content-view/object-sidebar-content.tsx
+msgid "Result"
+msgstr "Результат"
+
 #: src/components/context-usage/compaction-summary-content.tsx
 msgid "Retained messages and tool results"
 msgstr "Сохранённые сообщения и результаты инструментов"
@@ -4829,6 +5095,12 @@ msgstr "Отозвано"
 msgid "Revoking…"
 msgstr "Отзываем…"
 
+#. placeholder {0}: formatters.number(maxRows)
+#. placeholder {1}: formatters.number(rows)
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "Rows after the first {0} in {name}, which has {1}"
+msgstr "Строки после первых {0} на листе {name}, где их {1}"
+
 #: src/settings/preferences.tsx
 msgid "Rows that share an ID with existing data will be overwritten with the file's version and synced to your other devices. This can't be undone."
 msgstr "Строки с тем же ID, что и существующие данные, будут перезаписаны версией из файла и синхронизированы на другие устройства. Это нельзя отменить."
@@ -4888,6 +5160,18 @@ msgstr "Сохраните новую фразу восстановления"
 msgid "Save your recovery phrase"
 msgstr "Сохраните фразу восстановления"
 
+#: src/components/saved-file-notice/saved-file-notice.tsx
+msgid "Saved {name} to Downloads."
+msgstr "Файл {name} сохранён в папку «Загрузки»."
+
+#: src/components/saved-file-notice/saved-file-notice.tsx
+msgid "Saved {name} to the Files app."
+msgstr "Файл {name} сохранён в приложение «Файлы»."
+
+#: src/lib/download.ts
+msgid "Saving files needs Android 10 or later."
+msgstr "Для сохранения файлов нужен Android 10 или новее."
+
 #: src/projects/project-form.tsx
 #: src/settings/connections/mcp-server-form.tsx
 #: src/settings/models/edit-model-form.tsx
@@ -4902,6 +5186,10 @@ msgstr "Скажите что-нибудь…"
 #: src/components/set-node-id-dialog.tsx
 msgid "Scan from image"
 msgstr "Сканировать из изображения"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Scatter chart"
+msgstr "Точечная диаграмма"
 
 #: src/components/chat/scroll-to-bottom-button.tsx
 msgid "Scroll to bottom"
@@ -5132,6 +5420,11 @@ msgstr "Отправлено как изображения"
 msgid "Sent as text"
 msgstr "Отправлено как текст"
 
+#. placeholder {0}: i + 1
+#: src/components/xlsx-preview/chart-svg.tsx
+msgid "Series {0}"
+msgstr "Ряд {0}"
+
 #: src/fork/local-mode/server-section.tsx
 #~ msgid "Server"
 #~ msgstr "Сервер"
@@ -5211,6 +5504,10 @@ msgstr "Настройки"
 msgid "Settings, action needed"
 msgstr "Настройки, требуется действие"
 
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "Shapes and text boxes"
+msgstr "Фигуры и надписи"
+
 #: src/components/share-debug-transcript/share-debug-transcript-button.tsx
 msgid "Share debug transcript"
 msgstr "Поделиться отладочной расшифровкой"
@@ -5218,6 +5515,10 @@ msgstr "Поделиться отладочной расшифровкой"
 #: src/projects/project-form.tsx
 msgid "Shared instructions for project chats"
 msgstr "Общие инструкции для чатов проекта"
+
+#: src/components/xlsx-preview/sheet-tabs.tsx
+msgid "Sheets"
+msgstr "Листы"
 
 #: src/lib/tray.ts
 msgid "Show"
@@ -5487,6 +5788,11 @@ msgstr "Снежные зёрна"
 msgid "Something went wrong"
 msgstr "Что-то пошло не так"
 
+#: src/lib/download.ts
+msgid "Something went wrong while saving the file."
+msgstr "При сохранении файла что-то пошло не так."
+
+#: src/components/chat/chat-skills-bar.tsx
 #: src/components/chat/error-message.tsx
 #: src/components/magic-link-verify.tsx
 #: src/components/sign-in/sign-in-email-step.tsx
@@ -5502,6 +5808,10 @@ msgstr "Что-то пошло не так. Повтор ({retryCount}/{maxRetri
 msgid "Source repository"
 msgstr "Хранилище исходного кода"
 
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "Sparklines"
+msgstr "Мини-диаграммы в ячейках"
+
 #: src/voice/ui/voice-mode-composer.tsx
 msgid "Speaking"
 msgstr "Говорю"
@@ -5509,6 +5819,14 @@ msgstr "Говорю"
 #: src/settings/voice.tsx
 msgid "Speech-to-text and text-to-speech run in Thunderbolt’s confidential enclave."
 msgstr "Распознавание и синтез речи выполняются в конфиденциальном анклаве Вольт."
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Stacked area chart"
+msgstr "Диаграмма с областями с накоплением"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Stacked line chart"
+msgstr "График с накоплением"
 
 #: src/components/onboarding/onboarding-dialog.tsx
 #~ msgid "Start Using {appName}"
@@ -5538,6 +5856,10 @@ msgstr "Запуск…"
 #: src/settings/connections/mcp-server-detail.tsx
 msgid "Status"
 msgstr "Статус"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Stock chart"
+msgstr "Биржевая диаграмма"
 
 #: src/components/ui/prompt-input.tsx
 msgid "Stop generating"
@@ -5576,9 +5898,17 @@ msgstr "Рекомендуемые"
 msgid "Summary"
 msgstr "Выжимка"
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Sunburst chart"
+msgstr "Многоуровневая кольцевая диаграмма"
+
 #: src/settings/models/supports-tools-switch.tsx
 msgid "Supports tools"
 msgstr "Поддерживает инструменты"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Surface chart"
+msgstr "Поверхностная диаграмма"
 
 #: src/components/ui/header.tsx
 msgid "Switch Agent"
@@ -5710,6 +6040,11 @@ msgstr "Проверка модели…"
 msgid "Testing…"
 msgstr "Проверка…"
 
+#. placeholder {0}: formatters.number(cellChars)
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "Text past the first {0} characters of a cell"
+msgstr "Текст после первых {0} знаков в ячейке"
+
 #: src/fork/typography/chat-font-toggle.tsx
 msgid "Text size for chat messages."
 msgstr "Размер текста в сообщениях."
@@ -5763,6 +6098,10 @@ msgstr "Провайдер ИИ отвечал слишком долго. Поп
 #: src/webview-recovery/index.ts
 msgid "The app's web content stopped unexpectedly more than once. Automatic reloads have been paused."
 msgstr "Веб-содержимое приложения неожиданно останавливалось больше одного раза. Автоматические перезагрузки приостановлены."
+
+#: src/layout/sidebar/use-export-chat.ts
+msgid "The chat could not be read on this device."
+msgstr "Эту переписку не удалось прочитать на этом устройстве."
 
 #: src/components/share-debug-transcript/share-debug-transcript-dialog.tsx
 msgid "The chat will be retained by the {recipient} team."
@@ -5836,6 +6175,10 @@ msgstr "Загрузка не удалась. Проверьте связь с �
 msgid "The downloaded file did not match its checksum, so nothing was installed. Try again."
 msgstr "Контрольная сумма загруженного файла не совпала, поэтому ничего не установлено. Повторите попытку."
 
+#: src/lib/download.ts
+msgid "The file could not be marked as downloaded from the internet, so it was not saved. The Downloads folder may be on a drive that cannot keep that mark."
+msgstr "Файл не удалось пометить как скачанный из интернета, поэтому он не сохранён. Папка «Загрузки» может находиться на диске, который такую пометку не хранит."
+
 #: src/lib/cli-install.ts
 msgid "The file downloaded but could not be installed. Check that the install directory is writable."
 msgstr "Файл загружен, но установить его не удалось. Проверьте, доступна ли папка установки для записи."
@@ -5843,6 +6186,10 @@ msgstr "Файл загружен, но установить его не уда�
 #: src/components/approve-device/fingerprint-confirmation.tsx
 msgid "The fingerprint doesn't match. Check the fingerprint shown on the new device and try again."
 msgstr "Отпечаток не совпадает. Проверьте отпечаток на экране нового устройства и попробуйте снова."
+
+#: src/lib/download.ts
+msgid "The folder to save into does not exist."
+msgstr "Папки для сохранения не существует."
 
 #: src/components/chat/error-message.tsx
 msgid "The instructions from your skills or project are too long for this agent. Shorten a long skill or the project's instructions, then try again."
@@ -5856,6 +6203,10 @@ msgstr "Не удалось загрузить карту."
 msgid "The model connection test timed out. Please try again."
 msgstr "Проверка подключения к модели не уложилась в отведённое время. Попробуйте снова."
 
+#: src/components/chat/error-message.tsx
+msgid "The model ran out of room before it could answer. Try again, or ask for something smaller."
+msgstr "Модели не хватило места, чтобы ответить. Повторите запрос или попросите что-нибудь покороче."
+
 #: src/components/onboarding/provider-setup-error.ts
 msgid "The model verification request failed. Please try again."
 msgstr "Запрос на проверку модели не прошёл. Попробуйте снова."
@@ -5867,6 +6218,16 @@ msgstr "Новое устройство не показывает код"
 #: src/settings/encryption/use-passkey-continuity-migration.ts
 msgid "The passkey check was cancelled. Try again when you're ready."
 msgstr "Проверка ключа доступа отменена. Попробуйте снова, когда будете готовы."
+
+#: src/components/xlsx-preview/xlsx-preview.tsx
+#: src/content-view/viewer-load-failure.tsx
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "The preview couldn't load"
+msgstr "Предпросмотр не загрузился"
+
+#: src/components/xlsx-preview/xlsx-preview.tsx
+msgid "The preview opens workbooks up to {limit} MB. Download the file to open it in a spreadsheet app."
+msgstr "Предпросмотр открывает книги размером до {limit} МБ. Скачайте файл, чтобы открыть его в программе для таблиц."
 
 #: src/components/local-data-switch-screen.tsx
 msgid "The previous account's data on this device could not be secured. Reload to try again."
@@ -5928,6 +6289,10 @@ msgstr "Обновление не прошло проверку подписи �
 msgid "Theme"
 msgstr "Тема"
 
+#: src/lib/download.ts
+msgid "There is not enough free space on this device."
+msgstr "На устройстве не хватает свободного места."
+
 #. placeholder {0}: state.modelsWithoutTools.join(', ')
 #: src/settings/models/add-provider-models.tsx
 msgid "These models do not support tools and cannot use features like web search: {0}."
@@ -5975,6 +6340,10 @@ msgstr "Эта сессия чата, включая отправленные в
 #: src/components/chat/chat-prompt-input.tsx
 msgid "This chat uses {agentName}, which is not available on this platform."
 msgstr "Этот чат использует {agentName}, недоступный на этой платформе."
+
+#: src/settings/preferences.tsx
+msgid "This chat was exported by a different account ({importSourceEmail})."
+msgstr "Эту переписку выгрузила другая учётная запись ({importSourceEmail})."
 
 #: src/components/sync-setup/approval-waiting-step.tsx
 msgid "This code expired."
@@ -6056,6 +6425,14 @@ msgstr "Это устройство было отключено от учётн�
 #: src/settings/connections/integration-detail.tsx
 msgid "This disconnects your account on this device. Its tools will no longer be available."
 msgstr "Это отключит вашу учётную запись на этом устройстве. Её инструменты станут недоступны."
+
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "This document can't be previewed"
+msgstr "Этот документ нельзя показать в предпросмотре"
+
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "This document is too large to preview"
+msgstr "Документ слишком велик для предпросмотра"
 
 #: src/settings/preferences.tsx
 msgid "This file doesn't look like a {appName} export."
@@ -6157,6 +6534,18 @@ msgstr "Этот ключ доступа открыл ключи, не прин�
 msgid "This permanently removes the revoked bridge registration. The bridge can register again afterward."
 msgstr "Это навсегда удалит регистрацию отозванного моста. Мост сможет зарегистрироваться снова."
 
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "This presentation can't be previewed"
+msgstr "Эту презентацию нельзя показать в предпросмотре"
+
+#: src/widgets/document-result/pdf-sidebar-viewer.tsx
+msgid "This presentation is too large to preview"
+msgstr "Презентация слишком велика для предпросмотра"
+
+#: src/components/xlsx-preview/left-out-banner.tsx
+msgid "This preview leaves out"
+msgstr "Предпросмотр не показывает"
+
 #: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
 msgid "This private chat won't run on {agentName}."
@@ -6215,6 +6604,10 @@ msgstr "Для Google и Microsoft этот сервер требует вход
 #: src/settings/connections/mcp-server-form.tsx
 msgid "This server uses OAuth. Add it and authorize to connect."
 msgstr "Этот сервер использует OAuth. Добавьте его и авторизуйтесь для подключения."
+
+#: src/components/xlsx-preview/xlsx-preview.tsx
+msgid "This sheet is too large to preview"
+msgstr "Лист слишком велик для предпросмотра"
 
 #: src/lib/sso-error-messages.ts
 msgid "This sign-in did not start from {appName}. Open {appName} and sign in from there."
@@ -6293,6 +6686,18 @@ msgstr "Это отправит текущий чат команде {recipient}
 msgid "This will share your encryption key with the device, allowing it to decrypt and sync your data."
 msgstr "Ключ шифрования будет передан устройству — оно сможет расшифровывать и синхронизировать ваши данные."
 
+#: src/components/xlsx-preview/xlsx-preview.tsx
+msgid "This workbook can't be previewed"
+msgstr "Эту книгу нельзя показать в предпросмотре"
+
+#: src/components/xlsx-preview/xlsx-preview.tsx
+msgid "This workbook has no visible sheets"
+msgstr "В книге нет видимых листов"
+
+#: src/components/xlsx-preview/xlsx-preview.tsx
+msgid "This workbook is too large to preview"
+msgstr "Книга слишком велика для предпросмотра"
+
 #: src/components/chat/reasoning-group-title.tsx
 msgid "Thought for {duration}"
 msgstr "Думал {duration}"
@@ -6317,6 +6722,10 @@ msgstr "Вольт CLI"
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Thunderbolt couldn't verify this device's encryption keys, so it can't update your recovery phrase or passkey. To verify it, sign out with \"Delete data from device\", sign in again, and approve it from a device that was trusted before."
 msgstr "Вольт не смог проверить ключи шифрования этого устройства, поэтому не может обновить вашу фразу восстановления или ключ доступа. Чтобы проверить его, выйдите с пунктом «Удалить данные с устройства», войдите снова и разрешите его с устройства, которое было доверенным раньше."
+
+#: src/lib/download.ts
+msgid "Thunderbolt is not allowed to save there."
+msgstr "Приложению не разрешено сохранять в это место."
 
 #: src/components/sign-in/sign-in-email-step.tsx
 msgid "Thunderbolt is open-source"
@@ -6436,6 +6845,10 @@ msgstr "Слишком много попыток. Запросите новый 
 msgid "Too many codes didn't match on this device today, so approve with the fingerprint instead."
 msgstr "Сегодня на этом устройстве слишком много кодов не совпало, поэтому разрешайте по отпечатку."
 
+#: src/lib/download.ts
+msgid "Too many files with this name are already in the folder. Rename or move some of them, then try again."
+msgstr "В папке уже слишком много файлов с таким именем. Переименуйте или перенесите часть из них и повторите."
+
 #: src/components/chat/error-message.tsx
 msgid "Too many requests. Please try again in a moment."
 msgstr "Слишком много запросов. Подождите немного и попробуйте снова."
@@ -6464,6 +6877,10 @@ msgstr "Транспорт: {transportLabel}"
 msgid "Travel & places"
 msgstr "Путешествия и места"
 
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Treemap chart"
+msgstr "Иерархическая диаграмма"
+
 #: src/settings/devices.tsx
 msgid "Trusted devices"
 msgstr "Доверенные устройства"
@@ -6476,10 +6893,15 @@ msgstr "Доверенные устройства"
 #: src/components/sso-error.tsx
 #: src/components/sso-redirect.tsx
 #: src/components/sync-setup/sync-setup-modal.tsx
+#: src/content-view/viewer-load-failure.tsx
 #: src/fork/local-mode/server-unavailable-screen.tsx
 #: src/webview-recovery/index.ts
 msgid "Try again"
 msgstr "Попробовать снова"
+
+#: src/content-view/viewer-load-failure.tsx
+msgid "Try again, or download the file."
+msgstr "Повторите попытку или скачайте файл."
 
 #: src/webview-recovery/index.ts
 msgid "Try again, or install available system updates and reopen Thunderbolt if the problem continues."
@@ -6770,6 +7192,11 @@ msgstr "Интерфейс"
 msgid "Using {usedTokensLabel} of {maxTokensLabel} Context Window"
 msgstr "Использовано {usedTokensLabel} из {maxTokensLabel} контекстного окна"
 
+#: src/components/sign-in/sign-in-otp-step.tsx
+#: src/components/step-up-code-dialog.tsx
+msgid "Verification code"
+msgstr "Код подтверждения"
+
 #: src/components/chat/attestation/attestation-panel.tsx
 msgid "Verification covers model inference. Connected tools and external services have their own privacy boundaries."
 msgstr "Проверка охватывает вывод модели. У подключённых инструментов и внешних служб свои границы приватности."
@@ -6906,6 +7333,10 @@ msgstr "Список ожидания"
 #: src/waitlist/waitlist-content.tsx
 msgid "Want early access?"
 msgstr "Хотите ранний доступ?"
+
+#: src/components/xlsx-preview/chart-labels.ts
+msgid "Waterfall chart"
+msgstr "Каскадная диаграмма"
 
 #: src/components/share-debug-transcript/use-share-debug-transcript-state.ts
 msgid "We could not send the transcript. Please check your connection and try again."
