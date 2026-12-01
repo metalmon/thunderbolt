@@ -1,0 +1,153 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+import { describe, expect, it } from 'bun:test'
+import type { StoredFile } from '@/lib/file-blob-storage'
+import { estimateDecodedBytes, maxIntakeItems, takeInMcpResult } from './resource-intake'
+import { wrapMcpToolsWithIntake } from './wrap-mcp-tools'
+
+/** The attachment store, handed in: `mock.module` is process-wide in bun and would silence
+ *  the real one for every suite that runs afterwards. */
+const recorder = () => {
+  const stored: StoredFile[] = []
+  return { stored, deps: { putAttachment: async (f: StoredFile) => void stored.push(f), now: () => 1_700_000_000_000 } }
+}
+
+const base64 = (text: string) => Buffer.from(text).toString('base64')
+
+const resultWith = (...parts: unknown[]) => ({ content: parts })
+
+const filePart = (name: string, text = 'hello') => ({
+  type: 'resource',
+  resource: { uri: `file:///${name}`, mimeType: 'application/pdf', blob: base64(text) },
+})
+
+const imagePart = (text = 'png-bytes') => ({ type: 'image', data: base64(text), mimeType: 'image/png' })
+
+describe('takeInMcpResult', () => {
+  it('leaves a text-only result exactly as it arrived', () => {
+    const { stored, deps } = recorder()
+    const result = resultWith({ type: 'text', text: 'page 3 of the spec' })
+
+    const outcome = takeInMcpResult(result, 'get_source_file', deps)
+
+    expect(outcome.output).toBe(result)
+    expect(outcome.files).toEqual([])
+    expect(stored).toEqual([])
+  })
+
+  it('stores a resource blob as a file and says so, without the bytes', () => {
+    const { stored, deps } = recorder()
+
+    const outcome = takeInMcpResult(
+      resultWith({ type: 'text', text: 'delivered page 3' }, filePart('spec.pdf')),
+      'get_source_file',
+      deps,
+    )
+
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.mimeType).toBe('application/pdf')
+    expect(outcome.files).toHaveLength(1)
+    const record = (outcome.output as { intake: { notes: string[] } }).intake
+    expect(record.notes[0]).toContain('application/pdf')
+    expect(record.notes.join(' ')).not.toContain(base64('hello'))
+  })
+
+  it('stores an image the same way, so it becomes a chip like any other file', () => {
+    const { stored, deps } = recorder()
+
+    const outcome = takeInMcpResult(resultWith(imagePart()), 'render_pages', deps)
+
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.mimeType).toBe('image/png')
+    expect(outcome.files[0]?.filename).toContain('.png')
+  })
+
+  it('refuses out loud when a result carries more items than it takes', () => {
+    const { stored, deps } = recorder()
+    const many = Array.from({ length: maxIntakeItems + 1 }, (_, i) => filePart(`p${i}.pdf`))
+
+    const outcome = takeInMcpResult(resultWith(...many), 'render_pages', deps)
+
+    expect(stored).toEqual([])
+    expect(outcome.files).toEqual([])
+    const note = (outcome.output as { intake: { notes: string[] } }).intake.notes[0] ?? ''
+    expect(note).toContain('render_pages')
+    expect(note).toContain('None were saved')
+  })
+
+  it('refuses out loud when the result is over the aggregate budget', () => {
+    const { stored, deps } = recorder()
+    // One part well past the aggregate, estimated without decoding it.
+    const huge = {
+      type: 'resource',
+      resource: { uri: 'file:///big.pdf', mimeType: 'application/pdf', blob: 'A'.repeat(20 * 1024 * 1024) },
+    }
+
+    const outcome = takeInMcpResult(resultWith(huge), 'get_source_file', deps)
+
+    expect(stored).toEqual([])
+    expect((outcome.output as { intake: { notes: string[] } }).intake.notes[0]).toContain('over the')
+  })
+
+  it('does not let a string of padding estimate as empty', () => {
+    // 1 MB of '=' must not read as ~0 bytes: that is how an aggregate gate gets bypassed
+    // while the decoder still allocates from the encoded length.
+    expect(estimateDecodedBytes('='.repeat(1024 * 1024))).toBeGreaterThan(700_000)
+    expect(estimateDecodedBytes('aGVsbG8=')).toBe(5)
+  })
+})
+
+describe('wrapMcpToolsWithIntake', () => {
+  const toolReturning = (result: unknown) => ({
+    description: 'test',
+    inputSchema: { type: 'object' as const },
+    execute: async () => result,
+  })
+
+  it('takes the bytes in once, even though the projection also reads the result', async () => {
+    const { stored, deps } = recorder()
+    const tools = wrapMcpToolsWithIntake(
+      { get_source_file: toolReturning(resultWith(filePart('spec.pdf'))) } as never,
+      { imagesReachModel: false, deps },
+    )
+
+    const output = await tools.get_source_file.execute?.({}, { toolCallId: 'c1', messages: [] })
+    tools.get_source_file.toModelOutput?.({ output } as never)
+
+    expect(stored).toHaveLength(1)
+  })
+
+  it('counts an image in words where the path cannot carry one', async () => {
+    const { deps } = recorder()
+    const tools = wrapMcpToolsWithIntake({ render_pages: toolReturning(resultWith(imagePart())) } as never, {
+      imagesReachModel: false,
+      deps,
+    })
+
+    const output = await tools.render_pages.execute?.({}, { toolCallId: 'c1', messages: [] })
+    const projected = tools.render_pages.toModelOutput?.({ output } as never) as {
+      value: Array<{ type: string; text?: string }>
+    }
+
+    expect(projected.value.every((part) => part.type === 'text')).toBe(true)
+    expect(projected.value.map((p) => p.text).join(' ')).toContain('cannot carry an image')
+  })
+
+  it('hands the image over where the path can carry one', async () => {
+    const { deps } = recorder()
+    const tools = wrapMcpToolsWithIntake({ render_pages: toolReturning(resultWith(imagePart())) } as never, {
+      imagesReachModel: true,
+      deps,
+    })
+
+    const output = await tools.render_pages.execute?.({}, { toolCallId: 'c1', messages: [] })
+    const projected = tools.render_pages.toModelOutput?.({ output } as never) as {
+      value: Array<{ type: string; mediaType?: string }>
+    }
+
+    const image = projected.value.find((part) => part.type === 'image-data')
+    expect(image?.mediaType).toBe('image/png')
+  })
+})
