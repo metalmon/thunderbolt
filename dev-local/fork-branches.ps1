@@ -50,10 +50,12 @@
 #   - fork/hide-integrations near the end — TEMPORARY, removable: hides Google/
 #     Microsoft integrations + disables the connect-integration skill until the
 #     backend has OAuth creds. Delete this line (and the branch) once configured.
-#   - fork/docx-viewer near the end — swaps the upstream mammoth-in-sandboxed-
-#     iframe docx preview for a paginated docx-preview renderer (fork-owned files
-#     under src/fork/documents/, one-line swap in the upstream pdf-sidebar-viewer).
-#     Additive + one small upstream hunk; apply after the content branches.
+#   - fork/docx-viewer RETIRED at 0.1.175 — upstream 0.1.174 shipped its own
+#     paginated docx preview and now depends on docx-preview itself, and it rewrote
+#     every upstream file that branch edited. The one thing it carried that upstream
+#     still does not do is choosing WHERE a file is saved: that lives on as
+#     `saveFileAs` (fork/additive) plus one seam in the artifact actions
+#     (fork/hooks). The branch ref stays for archaeology; never re-add it.
 #   - fork/dev last so local dev/build overrides win.
 
 $ForkBranches = @(
@@ -70,7 +72,6 @@ $ForkBranches = @(
     "fork/chat-scroll",
     "fork/miniapp-chrome",
     "fork/hide-integrations",
-    "fork/docx-viewer",
     "fork/perm-title-interim",
     # llama.cpp and LM Studio as first-class providers: device-local model rows,
     # the window and reasoning options asked of the server, keyless endpoints.
@@ -84,34 +85,6 @@ $ForkBranches = @(
     # in src/ai/fetch.ts, src/lib/tools.ts and src/integrations/thunderbolt-pro,
     # all of which earlier branches also edit, so it lands on a tree that already
     # carries theirs rather than making them land on its.
-    "fork/local-web-fetch",
-    # Own branch because `cli/` is upstream's fastest-moving tree (40 commits in
-    # its last 90 days) and touches nothing the other branches do, so its
-    # conflicts stay out of theirs. Applied late, but before fork/dev, whose
-    # release matrix builds what this branch names.
-    "fork/cli",
-    "fork/dev"
-)
-
-# Branches whose unique commits sit directly on main (cherry-pick range main..$b).
-# Every active branch is now a main-range branch — the old stacked exception
-# (fork/i18n-locales on fork/i18n) retired with the i18next branches.
-$ForkMainRangeBranches = @(
-    "fork/additive",
-    "fork/rebrand",
-    "fork/lingui-ru",
-    "fork/hooks",
-    "fork/linux-window-resize",
-    "fork/voice-gemini-live",
-    "fork/anon-agent-manage",
-    "fork/sandbox-host",
-    "fork/spinner",
-    "fork/perf",
-    "fork/chat-scroll",
-    "fork/miniapp-chrome",
-    "fork/hide-integrations",
-    "fork/docx-viewer",
-    "fork/perm-title-interim",
     "fork/local-web-fetch",
     # Own branch because `cli/` is upstream's fastest-moving tree (40 commits in
     # its last 90 days) and touches nothing the other branches do, so its

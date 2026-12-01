@@ -137,8 +137,7 @@ foreach ($b in $Branches) {
 }
 
 # bun.lock is an ASSEMBLY artifact: no single fork branch has the complete
-# package.json (deps come from several branches — e.g. docx-preview from
-# fork/docx-viewer, dayjs from another), so the cherry-picked lockfile is always
+# package.json (deps come from several branches), so the cherry-picked lockfile is always
 # a little behind the assembled manifest. CI installs with --frozen-lockfile
 # (upstream workflows, not ours to relax), which then fails. Regenerate the lock
 # against the assembled package.json and fold it into the tip so master ships a
