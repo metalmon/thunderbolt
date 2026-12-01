@@ -14,6 +14,24 @@ import { intakeRecordOf, takeInMcpResult, textPartsOf, type IntakeDeps } from '.
  * text.
  */
 
+/**
+ * Whether this provider's path carries an image INSIDE a tool result.
+ *
+ * Measured in the installed packages, not assumed:
+ * - `@ai-sdk/anthropic` maps `image-data` to a real base64 image block (`:2344`).
+ * - `@ai-sdk/openai`'s default callable builds the Responses model (`:6875`), whose
+ *   content mapping turns `image-data` into `input_image` (`:3216`).
+ * - the same package's Chat Completions path `JSON.stringify`s the whole content array
+ *   (`:275`) — and that is what `createOpenAICompatible` speaks, which is every local and
+ *   gateway provider this fork has: llama.cpp, LM Studio, Otari, Custom, OpenRouter,
+ *   managed and Tinfoil.
+ *
+ * So on the perimeter's own models an image cannot reach the model this way at all. The
+ * file is still saved and shown; the model is told in words. Delivering it as a following
+ * `user` turn is the documented workaround and is not this revision's work.
+ */
+export const toolResultCarriesImages = (provider: string): boolean => provider === 'anthropic' || provider === 'openai'
+
 export type WrapMcpToolsOptions = {
   /**
    * Whether an image inside a tool result actually reaches this model.
