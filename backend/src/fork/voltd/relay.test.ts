@@ -89,14 +89,16 @@ const authorizedAuth = (): Auth =>
     api: { getSession: () => Promise.resolve({ user: { id: 'user-1', isAnonymous: false }, session: {} }) },
   }) as unknown as Auth
 
-const downstream = () => {
+const downstream = ({ credentials = true }: { credentials?: boolean } = {}) => {
   const closes: Array<{ code?: number; reason?: string }> = []
   const sent: unknown[] = []
   return {
     ws: {
       data: {
         request: new Request('https://backend.volt.example/v1/voltd/ws?agent=crm_bot', {
-          headers: { 'sec-websocket-protocol': `${wsBearerSubprotocolPrefix}${encodeWsBearer('session.sig')}` },
+          headers: credentials
+            ? { 'sec-websocket-protocol': `${wsBearerSubprotocolPrefix}${encodeWsBearer('session.sig')}` }
+            : {},
         }),
       },
       send: (frame: unknown) => sent.push(frame),
@@ -240,6 +242,36 @@ describe('voltd relay handlers', () => {
     handlers.close(ws)
 
     expect(FakeUpstream.created[0].closedWith).toHaveLength(1)
+  })
+
+  // `authorizeWsBearer` answers a verdict object, and every verdict — refusal included —
+  // is truthy. A relay that reads it as a user admits a caller who presented nothing.
+  it('refuses a socket that presents neither a bearer nor a session cookie', async () => {
+    FakeUpstream.created = []
+    const { handlers, release } = heldHandlers()
+    const entry = downstream({ credentials: false })
+
+    const opening = handlers.open(entry.ws)
+    release()
+    await opening
+
+    expect(entry.closes[0]?.code).toBe(4001)
+    expect(FakeUpstream.created).toHaveLength(0)
+  })
+
+  it('closes with the auth-unavailable code when the session lookup cannot run', async () => {
+    FakeUpstream.created = []
+    const { handlers, release } = heldHandlers({
+      auth: { api: { getSession: () => Promise.reject(new Error('database is down')) } } as unknown as Auth,
+    })
+    const entry = downstream()
+
+    const opening = handlers.open(entry.ws)
+    release()
+    await opening
+
+    expect(entry.closes[0]?.code).toBe(1013)
+    expect(FakeUpstream.created).toHaveLength(0)
   })
 
   it('caps concurrent sessions per user, and frees the slot when one closes', async () => {

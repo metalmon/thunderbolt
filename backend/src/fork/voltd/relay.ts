@@ -229,9 +229,20 @@ export const createVoltdRelayHandlers = (options: CreateVoltdRelayRoutesOptions)
       const headers = request?.headers ?? new Headers()
       // Bearer first — that is what the desktop client has. Then the session cookie, which
       // is all the web client has: its SSO ends in a redirect and never mints a bearer.
-      const user: User | null =
-        (await authorizeWsBearer(options.auth, headers.get('sec-websocket-protocol') ?? null)) ??
-        (await authorizeWsSessionCookie(options.auth, headers, getCorsOriginsList(getSettings())))
+      //
+      // `authorizeWsBearer` answers a VERDICT, not a user, and every verdict is truthy:
+      // reading it as `User | null` let `??` keep the refusal itself as the principal, so
+      // a socket with no bearer at all passed the gate with an undefined identity.
+      const bearer = await authorizeWsBearer(options.auth, headers.get('sec-websocket-protocol') ?? null)
+      // A missing or invalid bearer falls through to the cookie. A lookup that could not
+      // run closes with its own code instead: the cookie path asks the same database.
+      if (!bearer.ok && bearer.closeCode !== wsCloseUnauthorized) {
+        if (!state.closed) ws.close(bearer.closeCode, bearer.closeReason)
+        return
+      }
+      const user: User | null = bearer.ok
+        ? bearer.user
+        : await authorizeWsSessionCookie(options.auth, headers, getCorsOriginsList(getSettings()))
       if (state.closed) return
       if (!user || user.isAnonymous) {
         ws.close(wsCloseUnauthorized, 'unauthorized')
