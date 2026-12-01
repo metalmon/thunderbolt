@@ -70,6 +70,7 @@ export const saveBlobUrl = async (
   fileName: string,
   mimeType = 'application/octet-stream',
 ): Promise<void> => {
-  const contents = new Uint8Array(await fetch(blobUrl).then((res) => res.arrayBuffer()))
+  const blob = await fetch(blobUrl).then((res) => res.blob())
+  const contents = new Uint8Array(await blob.arrayBuffer())
   await saveFileAs({ name: fileName, contents, mimeType })
 }
