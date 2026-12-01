@@ -914,6 +914,11 @@ describe('ChatPromptInput', () => {
       ['the built-in agent with a model that uses tools', {}, true],
       ['a model without tools', { selectedModel: createMockModel({ toolUsage: 0 }) }, false],
       ['an external agent', { selectedAgent: remoteAcpAgent }, false],
+      // Fork: the model is nullable here — autonomous mode before setup — and with no
+      // model nothing can run a script. Pinned because the guard that says so was once
+      // written as `?? 0`, which also stopped offering the skills to a model whose
+      // `toolUsage` is merely unset, which upstream counts as using tools.
+      ['no model at all', { selectedModel: null }, false],
     ] as const)('offers them for %s: %p', (_, session, offered) => {
       const { mockUseChat } = setupStore()
       useChatStore.getState().updateSession('thread-1', session)
