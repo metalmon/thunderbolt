@@ -39,8 +39,14 @@ type SaveFilePicker = (options?: { suggestedName?: string }) => Promise<{
  * path.
  *
  * @param request - The file to save: name, contents and content type.
+ * @param download - The platform save to fall back to; injectable for tests, which must
+ *   not stub `@/lib/download` — `mock.module` is process-wide in bun and would silence
+ *   the real one for every suite that runs afterwards.
  */
-export const saveFileAs = async (request: DownloadRequest): Promise<void> => {
+export const saveFileAs = async (
+  request: DownloadRequest,
+  download: (request: DownloadRequest) => Promise<string> = downloadFile,
+): Promise<void> => {
   const picker = (globalThis as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker
   if (picker && !isMobile()) {
     try {
@@ -55,7 +61,7 @@ export const saveFileAs = async (request: DownloadRequest): Promise<void> => {
       }
     }
   }
-  await downloadFile(request)
+  await download(request)
 }
 
 /**
@@ -69,8 +75,9 @@ export const saveBlobUrl = async (
   blobUrl: string,
   fileName: string,
   mimeType = 'application/octet-stream',
+  download: (request: DownloadRequest) => Promise<string> = downloadFile,
 ): Promise<void> => {
   const blob = await fetch(blobUrl).then((res) => res.blob())
   const contents = new Uint8Array(await blob.arrayBuffer())
-  await saveFileAs({ name: fileName, contents, mimeType })
+  await saveFileAs({ name: fileName, contents, mimeType }, download)
 }
