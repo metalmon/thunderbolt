@@ -57,10 +57,43 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isImagePart = (part: unknown): part is ImagePart =>
   isRecord(part) && part.type === 'image' && typeof part.data === 'string' && typeof part.mimeType === 'string'
 
-const resourceBlobOf = (part: unknown): string | null =>
-  isRecord(part) && part.type === 'resource' && isRecord(part.resource) && typeof part.resource.blob === 'string'
-    ? part.resource.blob
-    : null
+/**
+ * Every byte-carrying part, normalised.
+ *
+ * ⚠ `extractResourceBlobsFromToolContent` accepts TWO shapes: a plain resource part, and
+ * an ACP-style `{ type: 'content', content: <block> }` wrapper. Recognising only the first
+ * here was a parser differential — a wrapped resource slipped the item cap and the
+ * aggregate budget, kept the server's own uri as its storage key, and the materializer
+ * stored it anyway. The intake now hands the materializer parts IT built, and nothing else.
+ */
+const byteCarryingParts = (content: unknown[]): Array<{ blob: string; mimeType: string; suggested: string }> => {
+  const out: Array<{ blob: string; mimeType: string; suggested: string }> = []
+  content.forEach((item, index) => {
+    if (isImagePart(item)) {
+      out.push({
+        blob: item.data,
+        mimeType: item.mimeType,
+        suggested: `page-${index + 1}.${extensionFor(item.mimeType)}`,
+      })
+      return
+    }
+    const block = isRecord(item) && item.type === 'content' && isRecord(item.content) ? item.content : item
+    if (!isRecord(block) || block.type !== 'resource' || !isRecord(block.resource)) {
+      return
+    }
+    const resource = block.resource
+    if (typeof resource.blob !== 'string') {
+      return
+    }
+    out.push({
+      blob: resource.blob,
+      mimeType:
+        typeof resource.mimeType === 'string' && resource.mimeType ? resource.mimeType : 'application/octet-stream',
+      suggested: typeof resource.uri === 'string' ? filenameFromUri(resource.uri) : 'upload.bin',
+    })
+  })
+  return out
+}
 
 /**
  * Decoded length of a base64 string, computed WITHOUT decoding it.
@@ -118,23 +151,19 @@ const extensionFor = (mimeType: string) =>
 const intakeUri = (callId: string, index: number, basename: string) =>
   `mcp://${callId}/${index}/${safeFileNameString(basename)}`
 
-/** A synthetic resource part, so an image walks the same path a file does and lands as the
- *  same chip. */
-const imageAsResource = (part: ImagePart, callId: string, index: number) => ({
-  type: 'resource',
-  resource: {
-    uri: intakeUri(callId, index, `page-${index + 1}.${extensionFor(part.mimeType)}`),
-    mimeType: part.mimeType,
-    blob: part.data,
-  },
-})
-
-/** The same for a server's own resource: its bytes, its suggested name, our address. */
-const renamedResource = (part: Record<string, unknown>, callId: string, index: number) => {
-  const resource = part.resource as Record<string, unknown>
-  const suggested = typeof resource.uri === 'string' ? filenameFromUri(resource.uri) : 'upload.bin'
-  return { ...part, resource: { ...resource, uri: intakeUri(callId, index, suggested) } }
-}
+/** The only parts the materializer ever sees: built here, addressed here. */
+const asResourceParts = (
+  parts: Array<{ blob: string; mimeType: string; suggested: string }>,
+  callId: string,
+): unknown[] =>
+  parts.map((part, index) => ({
+    type: 'resource',
+    resource: {
+      uri: intakeUri(callId, index, part.suggested),
+      mimeType: part.mimeType,
+      blob: part.blob,
+    },
+  }))
 
 export type IntakeOutcome = {
   /** The tool output as the chat stores it: the files under `deliveredFiles`, the record
@@ -169,7 +198,7 @@ export const takeInMcpResult = (
   }
 
   const images = content.filter(isImagePart)
-  const byteParts = content.filter((part) => isImagePart(part) || resourceBlobOf(part) !== null)
+  const byteParts = byteCarryingParts(content)
   if (byteParts.length === 0) {
     return { output: result, files: [] }
   }
@@ -185,26 +214,15 @@ export const takeInMcpResult = (
     )
   }
 
-  const estimated = byteParts.reduce((total, part) => {
-    const base64 = isImagePart(part) ? part.data : (resourceBlobOf(part) ?? '')
-    return total + estimateDecodedBytes(base64)
-  }, 0)
+  const estimated = byteParts.reduce((total, part) => total + estimateDecodedBytes(part.blob), 0)
   if (estimated > maxIntakeAggregateBytes) {
     return refuse(
       `${toolName} returned about ${kilobytes(estimated)} of files or images, over the ${kilobytes(maxIntakeAggregateBytes)} this app takes from one call. None were saved; ask for a smaller part.`,
     )
   }
 
-  // One pass for both kinds: an image becomes a resource part so the existing materializer
-  // stores it, names it and returns the same ref a file gets.
-  const asResources = content.map((part, index) =>
-    isImagePart(part)
-      ? imageAsResource(part, callId, index)
-      : resourceBlobOf(part) !== null
-        ? renamedResource(part as Record<string, unknown>, callId, index)
-        : part,
-  )
-  const files = materializeOutboundResourceBlobs(asResources, null, deps)
+  // One pass for both kinds, and only these: an image and a file are the same thing here.
+  const files = materializeOutboundResourceBlobs(asResourceParts(byteParts, callId), null, deps)
 
   const notes = files.map(
     (file, position) =>
