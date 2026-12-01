@@ -8,7 +8,8 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { cn } from '@/lib/utils'
 import { useLingui } from '@lingui/react/macro'
 import { i18n } from '@/i18n'
-import { downloadFile, saveErrorMessage } from '@/lib/download'
+import { saveErrorMessage } from '@/lib/download'
+import { saveFileAs } from '@/fork/documents/save-file'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
 import { Check, Copy, Download, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
@@ -59,7 +60,7 @@ export const ArtifactActions = ({ html, title, buttonClassName }: ArtifactAction
   const handleDownload = async () => {
     setSaveError(null)
     try {
-      await downloadFile({
+      await saveFileAs({
         name: `${toFileSlug(title)}.html`,
         // Ship the file with the same offline CSP the app renders it under, so opening the download
         // in a browser can't run it unsandboxed with network access — a self-contained artifact
