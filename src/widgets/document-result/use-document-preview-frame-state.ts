@@ -4,13 +4,14 @@
 
 import { useSideview } from '@/content-view/context'
 import { i18n } from '@/i18n'
-import { downloadFile, saveErrorMessage } from '@/lib/download'
+import { saveErrorMessage } from '@/lib/download'
+import { saveFileAs } from '@/fork/documents/save-file'
 import { type KeyboardEvent, useState } from 'react'
 import type { DocumentBlobState } from './use-document-blob'
 
 /**
  * State and actions of a file preview's chrome: closing the side view, on Escape too, and saving the loaded file
- * through `downloadFile`, with the reason a save failed.
+ * through `saveFileAs`, with the reason a save failed.
  */
 export const useDocumentPreviewFrameState = (fileName: string, state: DocumentBlobState) => {
   const { opener, closeSideview: close } = useSideview()
@@ -34,7 +35,7 @@ export const useDocumentPreviewFrameState = (fileName: string, state: DocumentBl
     }
     setSaveError(null)
     try {
-      await downloadFile({
+      await saveFileAs({
         name: fileName,
         contents: new Uint8Array(await blob.arrayBuffer()),
         mimeType: blob.type || 'application/octet-stream',
