@@ -577,9 +577,9 @@ export const createModel = async (inputModel: Model, getProxyFetch: () => FetchF
       })
       return openai(modelConfig.model)
     }
-    case 'otari':
     // Fork: local inference servers speak the OpenAI-compatible protocol here. The
     // native llama.cpp API is deliberately left for later (spec decision 4).
+    case 'otari':
     case 'llamacpp':
     case 'lmstudio':
     case 'custom': {
