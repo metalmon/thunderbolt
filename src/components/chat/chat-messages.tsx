@@ -243,6 +243,7 @@ export const ChatMessages = memo(({ useChat = useChat_default }: ChatMessagesPro
                     message={renderMessage}
                     sources={threadSources.get(message.id)}
                     isStreaming={(isStreaming && isLast) || isCanvasSpinnerHead}
+                    holdFiles={holdFiles && isLast}
                     isLastMessage={
                       isLast && !isCanvasSpinnerHead && shouldUseViewportPositioning(visibleMessages.length)
                     }
