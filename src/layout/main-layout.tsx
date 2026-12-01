@@ -70,8 +70,8 @@ export default function Page() {
             }}
           >
             {/* 360px is the content floor the create-item container query in
-            index.css derives its 900px breakpoint from — if this changes,
-            re-derive that literal. */}
+              index.css derives its 900px breakpoint from — if this changes,
+              re-derive that literal. */}
             <ResizablePanel minSize={isMobile ? '0%' : '360px'}>
               <CreateItemLayout>
                 <div
@@ -81,13 +81,13 @@ export default function Page() {
                   data-chat-column=""
                 >
                   {/* Wherever it has something to show — see `sharedHeaderHasControls`.
-                  `/apps/` was chromeless for a while, on the reasoning that a
-                  customer's app is the content and a bar above it duplicates the
-                  app's own header. That cost the whole shared toolbar:
-                  back/forward, the sidebar toggle, and — on frameless
-                  Windows/Linux — the only drag region the window had. Putting it
-                  back unconditionally then drew an empty bar over the app on web,
-                  because everything else in the header is gated on `/chats`. */}
+                    `/apps/` was chromeless for a while, on the reasoning that a
+                    customer's app is the content and a bar above it duplicates the
+                    app's own header. That cost the whole shared toolbar:
+                    back/forward, the sidebar toggle, and — on frameless
+                    Windows/Linux — the only drag region the window had. Putting it
+                    back unconditionally then drew an empty bar over the app on web,
+                    because everything else in the header is gated on `/chats`. */}
                   {showsSharedHeader && <FloatingHeader />}
                   {!isTauri() && (
                     <>
@@ -120,11 +120,11 @@ export default function Page() {
             {isDesktopPanelOpen && (
               <ResizableHandle withHandle className="h-full">
                 {/* 
-              Webview cursor mask: When a webview is displayed in the right panel,
-              it overlays the resize handle, making the right half non-interactive.
-              This div covers the right side to show the correct cursor (default
-              instead of ew-resize) over the non-clickable area.
-            */}
+                Webview cursor mask: When a webview is displayed in the right panel,
+                it overlays the resize handle, making the right half non-interactive.
+                This div covers the right side to show the correct cursor (default
+                instead of ew-resize) over the non-clickable area.
+              */}
                 {state.type === 'preview' && (
                   <div className="absolute inset-y-0 left-1/2 w-2 cursor-default z-10" aria-hidden="true" />
                 )}
