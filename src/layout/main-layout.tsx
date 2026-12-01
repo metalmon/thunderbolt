@@ -26,6 +26,7 @@ import { routeHostsContentView } from './content-view-host'
 import { sharedHeaderHasControls } from './shared-header'
 import { contentViewPanelId, useContentViewPanel } from './use-content-view-panel'
 import { CanvasActionChannelProvider } from '@/fork/zeroclaw/canvas-action-channel'
+import { useSyncCollapseReasoning } from '@/fork/reasoning/collapse-reasoning-store'
 
 /** The main app shell: sidebar-inset content area, floating header, and the
  *  resizable content-view panel beside it. */
@@ -54,6 +55,10 @@ export default function Page() {
     viewType: state.type,
     artifactWidth: artifactViewWidth.value,
   })
+
+  // Fork: the collapse-reasoning setting read once here, where the database is, rather
+  // than in every message. See collapse-reasoning-store.ts.
+  useSyncCollapseReasoning()
 
   return (
     <CanvasActionChannelProvider>
