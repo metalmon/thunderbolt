@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { CreateItemLayout } from '@/components/create-item/create-item-layout'
 import { DownloadAppBannerDesktop } from '@/components/download-app-banner-desktop'
 import { DownloadAppBannerMobile } from '@/components/download-app-banner-mobile'
 import { FloatingHeader } from '@/components/floating-header'
@@ -10,7 +11,6 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { ResponsiveModalContentComposable } from '@/components/ui/responsive-modal'
 import { SidebarInset } from '@/components/ui/sidebar'
 import { ActiveContentView } from '@/content-view/active-content-view'
-import { CanvasActionChannelProvider } from '@/fork/zeroclaw/canvas-action-channel'
 import { useContentView } from '@/content-view/context'
 import { useIsMobile, useIsNativeMobile } from '@/hooks/use-mobile'
 import { edgeSpacing } from '@/lib/constants'
@@ -25,6 +25,7 @@ import { RecoveryContinuityColumn } from '@/components/recovery-continuity'
 import { routeHostsContentView } from './content-view-host'
 import { sharedHeaderHasControls } from './shared-header'
 import { contentViewPanelId, useContentViewPanel } from './use-content-view-panel'
+import { CanvasActionChannelProvider } from '@/fork/zeroclaw/canvas-action-channel'
 
 /** The main app shell: sidebar-inset content area, floating header, and the
  *  resizable content-view panel beside it. */
@@ -60,51 +61,52 @@ export default function Page() {
             }}
           >
             {/* 360px is the content floor the create-item container query in
-              index.css derives its 840px breakpoint from (480px
-              --create-panel-min-width + this 360px = 840px) — if this changes,
+              index.css derives its 900px breakpoint from — if this changes,
               re-derive that literal. */}
             <ResizablePanel minSize={isMobile ? '0%' : '360px'}>
-              <div
-                className="relative flex flex-col h-full"
-                // Fork: the boundary a citation popover must stay inside, so it cannot
-                // spill onto the sideview sitting beside this column.
-                data-chat-column=""
-              >
-                {/* Wherever it has something to show — see `sharedHeaderHasControls`.
-                  `/apps/` was chromeless for a while, on the reasoning that a
-                  customer's app is the content and a bar above it duplicates the
-                  app's own header. That cost the whole shared toolbar:
-                  back/forward, the sidebar toggle, and — on frameless
-                  Windows/Linux — the only drag region the window had. Putting it
-                  back unconditionally then drew an empty bar over the app on web,
-                  because everything else in the header is gated on `/chats`. */}
-                {showsSharedHeader && <FloatingHeader />}
-                {!isTauri() && (
-                  <>
-                    <DownloadAppBannerMobile />
-                    <DownloadAppBannerDesktop />
-                  </>
-                )}
+              <CreateItemLayout>
                 <div
-                  className="flex-1 overflow-auto"
-                  style={{
-                    // Reserve the home-indicator safe area, but don't double-count it
-                    // with the on-screen keyboard: when the keyboard is open (`--kb` > 0)
-                    // it already covers that region, so subtract it. Without this, the
-                    // safe-area inset stacks on top of `chat-ui`'s `var(--kb)` and shoves
-                    // a bottom-anchored input well above the keyboard (THU-586). At rest
-                    // (`--kb` = 0) this is the full safe-area inset. Native mobile keeps
-                    // at least the standard 12px edge spacing when the inset is smaller.
-                    paddingBottom: isNativeMobile
-                      ? `max(var(--safe-area-bottom-padding) - var(--kb, 0px), ${edgeSpacing.mobile}px)`
-                      : 'max(var(--safe-area-bottom-padding) - var(--kb, 0px), 0px)',
-                  }}
+                  className="relative flex flex-col h-full"
+                  // Fork: the boundary a citation popover must stay inside, so it cannot
+                  // spill onto the sideview sitting beside this column.
+                  data-chat-column=""
                 >
-                  <Suspense fallback={<PageFallback />}>
-                    <Outlet />
-                  </Suspense>
+                  {/* Wherever it has something to show — see `sharedHeaderHasControls`.
+                    `/apps/` was chromeless for a while, on the reasoning that a
+                    customer's app is the content and a bar above it duplicates the
+                    app's own header. That cost the whole shared toolbar:
+                    back/forward, the sidebar toggle, and — on frameless
+                    Windows/Linux — the only drag region the window had. Putting it
+                    back unconditionally then drew an empty bar over the app on web,
+                    because everything else in the header is gated on `/chats`. */}
+                  {showsSharedHeader && <FloatingHeader />}
+                  {!isTauri() && (
+                    <>
+                      <DownloadAppBannerMobile />
+                      <DownloadAppBannerDesktop />
+                    </>
+                  )}
+                  <div
+                    className="flex-1 overflow-auto"
+                    style={{
+                      // Reserve the home-indicator safe area, but don't double-count it
+                      // with the on-screen keyboard: when the keyboard is open (`--kb` > 0)
+                      // it already covers that region, so subtract it. Without this, the
+                      // safe-area inset stacks on top of `chat-ui`'s `var(--kb)` and shoves
+                      // a bottom-anchored input well above the keyboard (THU-586). At rest
+                      // (`--kb` = 0) this is the full safe-area inset. Native mobile keeps
+                      // at least the standard 12px edge spacing when the inset is smaller.
+                      paddingBottom: isNativeMobile
+                        ? `max(var(--safe-area-bottom-padding) - var(--kb, 0px), ${edgeSpacing.mobile}px)`
+                        : 'max(var(--safe-area-bottom-padding) - var(--kb, 0px), 0px)',
+                    }}
+                  >
+                    <Suspense fallback={<PageFallback />}>
+                      <Outlet />
+                    </Suspense>
+                  </div>
                 </div>
-              </div>
+              </CreateItemLayout>
             </ResizablePanel>
             {isDesktopPanelOpen && (
               <ResizableHandle withHandle className="h-full">
