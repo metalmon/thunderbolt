@@ -1184,13 +1184,16 @@ export const aiFetchStreamingResponse = async ({
           })
           // Fork: where a tool result cannot carry an image, the page a tool just returned
           // is handed to the model as a following user turn instead.
-          const base = overrides.messages ?? stepMessages
+          const base = overrides?.messages ?? stepMessages
           const withPages = withImageFollowUp(
             base,
             steps,
             toolResultCarriesImages(model.provider) && getKnownImageSupport(model) === 'supported',
           )
-          return withPages === base ? overrides : { ...overrides, messages: withPages }
+          if (withPages === base) {
+            return overrides
+          }
+          return { ...(overrides ?? {}), messages: withPages }
         },
 
         abortSignal,
