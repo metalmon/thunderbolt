@@ -4,7 +4,8 @@
 
 import { i18n } from '@/i18n'
 import { useTransientFlag } from '@/hooks/use-transient-flag'
-import { downloadFile, saveErrorMessage } from '@/lib/download'
+import { saveErrorMessage } from '@/lib/download'
+import { saveFileAs } from '@/fork/documents/save-file'
 import { getAttachment, type StoredFile } from '@/lib/file-blob-storage'
 import type { CreatedFile } from '@/office/office-script-tool'
 import { useEffect, useState } from 'react'
@@ -48,7 +49,7 @@ export const useCreatedFileCardState = (file: CreatedFile) => {
     }
     setSaveError(null)
     try {
-      await downloadFile({
+      await saveFileAs({
         name: stored.file.filename,
         contents: new Uint8Array(await stored.file.blob.arrayBuffer()),
         mimeType: stored.file.mimeType,
