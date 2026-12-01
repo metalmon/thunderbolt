@@ -63,6 +63,7 @@ import { getAuthToken } from '@/lib/auth-token'
 import { usesLocalProviders } from '@/lib/provider-mode'
 import { createManagedLaneModel } from '@/fork/ai/managed-lane'
 import { getKnownImageSupport } from '@/ai/image-support'
+import { withImageFollowUp } from '@/fork/mcp/image-follow-up'
 import { toolResultCarriesImages, wrapMcpToolsWithIntake, type WrapMcpToolsOptions } from '@/fork/mcp/wrap-mcp-tools'
 import { attachmentCitationNote, attachmentSourcesOfTurn } from '@/fork/citations/attachment-sources'
 import { classifyErrorKind, createChatErrorResponse } from '@/lib/error-utils'
@@ -1171,7 +1172,7 @@ export const aiFetchStreamingResponse = async ({
           if (isFinalStep(steps.length, maxSteps)) {
             console.info(`Final step ${stepNumber} - telling model to wrap it up...`)
           }
-          return buildStepOverrides({
+          const overrides = buildStepOverrides({
             steps,
             messages: stepMessages,
             currentSystemPrompt: input.system,
@@ -1181,6 +1182,15 @@ export const aiFetchStreamingResponse = async ({
             activeNudges,
             webBudgetProbe: webToolBudget?.probe,
           })
+          // Fork: where a tool result cannot carry an image, the page a tool just returned
+          // is handed to the model as a following user turn instead.
+          const base = overrides.messages ?? stepMessages
+          const withPages = withImageFollowUp(
+            base,
+            steps,
+            toolResultCarriesImages(model.provider) && getKnownImageSupport(model) === 'supported',
+          )
+          return withPages === base ? overrides : { ...overrides, messages: withPages }
         },
 
         abortSignal,
