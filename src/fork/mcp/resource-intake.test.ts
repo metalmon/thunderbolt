@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { describe, expect, it } from 'bun:test'
+import type { ToolSet } from 'ai'
 import type { StoredFile } from '@/lib/file-blob-storage'
 import { estimateDecodedBytes, maxIntakeItems, takeInMcpResult } from './resource-intake'
 import { wrapMcpToolsWithIntake } from './wrap-mcp-tools'
@@ -149,7 +150,7 @@ describe('wrapMcpToolsWithIntake', () => {
   it('takes the bytes in once, even though the projection also reads the result', async () => {
     const { stored, deps } = recorder()
     const tools = wrapMcpToolsWithIntake(
-      { get_source_file: toolReturning(resultWith(filePart('spec.pdf'))) } as never,
+      { get_source_file: toolReturning(resultWith(filePart('spec.pdf'))) } as unknown as ToolSet,
       { imagesReachModel: false, deps },
     )
 
@@ -161,10 +162,13 @@ describe('wrapMcpToolsWithIntake', () => {
 
   it('counts an image in words where the path cannot carry one', async () => {
     const { deps } = recorder()
-    const tools = wrapMcpToolsWithIntake({ render_pages: toolReturning(resultWith(imagePart())) } as never, {
-      imagesReachModel: false,
-      deps,
-    })
+    const tools = wrapMcpToolsWithIntake(
+      { render_pages: toolReturning(resultWith(imagePart())) } as unknown as ToolSet,
+      {
+        imagesReachModel: false,
+        deps,
+      },
+    )
 
     const output = await tools.render_pages.execute?.({}, { toolCallId: 'c1', messages: [] })
     const projected = tools.render_pages.toModelOutput?.({ output } as never) as {
@@ -177,10 +181,13 @@ describe('wrapMcpToolsWithIntake', () => {
 
   it('hands the image over where the path can carry one', async () => {
     const { deps } = recorder()
-    const tools = wrapMcpToolsWithIntake({ render_pages: toolReturning(resultWith(imagePart())) } as never, {
-      imagesReachModel: true,
-      deps,
-    })
+    const tools = wrapMcpToolsWithIntake(
+      { render_pages: toolReturning(resultWith(imagePart())) } as unknown as ToolSet,
+      {
+        imagesReachModel: true,
+        deps,
+      },
+    )
 
     const output = await tools.render_pages.execute?.({}, { toolCallId: 'c1', messages: [] })
     const projected = tools.render_pages.toModelOutput?.({ output } as never) as {
