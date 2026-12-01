@@ -8,6 +8,7 @@ import {
   defaultModelDeepSeekV41Flash,
   defaultModelGlm53,
   defaultModelImageSupport,
+  defaultModelKimiK31Pro,
   defaultModelOpus55,
   defaultModels,
   defaultModelsVersion,

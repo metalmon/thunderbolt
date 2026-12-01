@@ -318,7 +318,8 @@ const ChatPromptInputComponent = forwardRef<ChatPromptInputRef, ChatPromptInputP
     // The Office skills teach the built-in agent's `run_office_script`, which a model without tools and every other
     // agent lack. The send paths leave them out there, so the menu, the highlight, the token estimate and the pinned
     // chips do too. Where they are offered, an Office row owns its name, as it does on the send path.
-    const officeSkillsUsable = isBuiltInAgent(selectedAgent) && selectedModel.toolUsage !== 0
+    // Fork: no model selected at all (autonomous mode before setup) offers nothing.
+    const officeSkillsUsable = isBuiltInAgent(selectedAgent) && (selectedModel?.toolUsage ?? 0) !== 0
     const library = useMemo(
       () => selectOfferedSkillRows(storedSkills, officeSkillsUsable),
       [officeSkillsUsable, storedSkills],

@@ -255,13 +255,7 @@ export const ChatMessages = memo(({ useChat = useChat_default }: ChatMessagesPro
               {message.role === 'user' && (
                 <UserMessage
                   message={message}
-                  sources={threadSources.get(message.id)}
-                  isStreaming={isStreaming && isLast}
-                  holdFiles={holdFiles && isLast}
-                  isLastMessage={isLast && shouldUseViewportPositioning(visibleMessages.length)}
-                  isLastAssistantMessage={message.id === lastAssistantMessage?.id}
-                  lastAssistantAction={message.id === shareActionHostId ? shareDebugTranscriptAction : undefined}
-                  activity={isLast && compactionInLastMessage ? <CompactionNotice status="compacting" /> : undefined}
+                  lastMessageAction={message.id === shareActionHostId ? shareDebugTranscriptAction : undefined}
                   onResendAttachment={message.id === lastUserMessageId ? resendAttachment : undefined}
                 />
               )}
