@@ -104,22 +104,6 @@ const DocumentPreview = ({ fileName, fileType, state, initialPage }: DocumentPre
       clearTimeout(settle)
     }
   }, [])
-  // Render each PDF page at the live width of the scroll container so the
-  // document scales proportionally as the side panel is resized. `contentRect`
-  // is the content box (padding already excluded), i.e. exactly the room a
-  // page has. Callback ref + ResizeObserver (with React 19 ref cleanup) avoids
-  // an effect and re-attaches automatically when the ready-state div mounts.
-  const [pageWidth, setPageWidth] = useState<number | null>(null)
-  const measureRef = useCallback((node: HTMLDivElement | null) => {
-    if (!node) {
-      return
-    }
-    const observer = new ResizeObserver(([entry]) => {
-      setPageWidth(Math.floor(entry.contentRect.width))
-    })
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
 
   const onDocumentLoadSuccess = useCallback(({ numPages: pages }: { numPages: number }) => {
     setNumPages(pages)
