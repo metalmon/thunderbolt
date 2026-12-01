@@ -100,6 +100,14 @@ export const createMiniAppTools = ({ app, tools, invoke, requestApproval }: Mini
 
     const toolEntry = dynamicTool({
       description,
+      // The same label the approval prompt leads with. Without it the chat row
+      // for the call renders `formatDisplayName('app_find_text')` — "App Find
+      // Text" — because the only thing the persisted part carries is the
+      // namespaced identifier. The AI SDK streams `title` onto the tool part
+      // and `getMcpToolDisplay` already prefers it over the derived name, so
+      // the app's own wording reaches both places it is read, in the app's own
+      // language, with no per-tool table on this side.
+      title: declared.annotations?.title,
       inputSchema: jsonSchema(declared.inputSchema ?? noParameters),
       execute: async (args: unknown) => {
         const outcome = await requestApproval(declared, args)

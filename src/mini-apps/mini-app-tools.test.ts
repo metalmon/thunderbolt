@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { describe, expect, it, mock } from 'bun:test'
+import { getMcpToolDisplay } from '@/lib/mcp-tool-display'
 import type { Tool, ToolCallOptions } from 'ai'
 import { LineChart } from 'lucide-react'
 import { maxToolNameChars, type MiniAppTool } from '@shared/mini-app-protocol'
@@ -61,6 +62,30 @@ describe('createMiniAppTools', () => {
     const { toolset } = build([writeTool])
     expect(Object.keys(toolset)).toEqual(['app_set_assumption'])
     expect(toToolsetName(writeTool)).toBe('app_set_assumption')
+  })
+
+  /*
+   * The chat row for a call is rendered from the persisted tool part, which
+   * carries the namespaced identifier and whatever `title` the AI SDK streamed
+   * with it. Without the title it reads "App Set Assumption" in the middle of
+   * whatever language the app and the conversation are in, so the two halves
+   * are pinned together here: the toolset passes the app's label on, and the
+   * display resolver prefers it over the name it would derive.
+   */
+  it('carries the app’s label to the row that shows the call', () => {
+    const titled: MiniAppTool = { ...writeTool, annotations: { readOnlyHint: false, title: 'Найти в документе' } }
+    const { toolset } = build([titled])
+    const { title } = toolset.app_set_assumption as { title?: string }
+
+    expect(title).toBe('Найти в документе')
+    expect(getMcpToolDisplay('app_set_assumption', undefined, title).displayName).toBe('Найти в документе')
+  })
+
+  it('falls back to the derived name when the app declares no label', () => {
+    const { toolset } = build([writeTool])
+
+    expect((toolset.app_set_assumption as { title?: string }).title).toBeUndefined()
+    expect(getMcpToolDisplay('app_set_assumption', undefined, undefined).displayName).toBe('App Set Assumption')
   })
 
   /*
