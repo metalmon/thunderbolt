@@ -27,17 +27,15 @@ mock.module('@/lib/download', () => ({
   },
 }))
 
-const { saveBlobUrl } = await import('./save-file')
+const { saveFileAs } = await import('./save-file')
 
 type Picker = (options?: { suggestedName?: string }) => Promise<unknown>
 const picker = globalThis as { showSaveFilePicker?: Picker }
 const originalPicker = picker.showSaveFilePicker
-const originalFetch = globalThis.fetch
 
 beforeEach(() => {
   isMobileValue = false
   saved.length = 0
-  globalThis.fetch = mock(async () => new Response(new Blob(['bytes']))) as unknown as typeof fetch
 })
 
 afterEach(() => {
@@ -53,17 +51,16 @@ afterEach(() => {
   } else {
     delete picker.showSaveFilePicker
   }
-  globalThis.fetch = originalFetch
 })
 
-describe('saveBlobUrl', () => {
+describe('saveFileAs', () => {
   it('writes to the file chosen via the native Save As picker when available', async () => {
     const write = mock(async (_data: Blob) => {})
     const close = mock(async () => {})
     const showSaveFilePicker = mock(async () => ({ createWritable: async () => ({ write, close }) }))
     picker.showSaveFilePicker = showSaveFilePicker as unknown as Picker
 
-    await saveBlobUrl('blob:doc', 'report.docx')
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' })
 
     expect(showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: 'report.docx' })
     expect(write).toHaveBeenCalledTimes(1)
@@ -77,7 +74,7 @@ describe('saveBlobUrl', () => {
       throw new DOMException('cancelled', 'AbortError')
     }) as unknown as Picker
 
-    await saveBlobUrl('blob:doc', 'report.docx')
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' })
 
     expect(saved).toEqual([])
   })
@@ -85,11 +82,11 @@ describe('saveBlobUrl', () => {
   it('saves through the platform download path when the picker is unavailable', async () => {
     delete picker.showSaveFilePicker
 
-    await saveBlobUrl(
-      'blob:doc',
-      'report.docx',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    )
+    await saveFileAs({
+      name: 'report.docx',
+      contents: 'bytes',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    })
 
     expect(saved).toEqual([
       { name: 'report.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
@@ -102,9 +99,9 @@ describe('saveBlobUrl', () => {
       createWritable: async () => ({ write: async () => {}, close: async () => {} }),
     })) as unknown as Picker
 
-    await saveBlobUrl('blob:doc', 'report.docx')
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' })
 
-    expect(saved).toEqual([{ name: 'report.docx', mimeType: 'application/octet-stream' }])
+    expect(saved).toEqual([{ name: 'report.docx', mimeType: 'text/plain' }])
     expect(picker.showSaveFilePicker).not.toHaveBeenCalled()
   })
 
@@ -113,8 +110,8 @@ describe('saveBlobUrl', () => {
       throw new Error('no permission for this folder')
     }) as unknown as Picker
 
-    await saveBlobUrl('blob:doc', 'report.docx')
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' })
 
-    expect(saved).toEqual([{ name: 'report.docx', mimeType: 'application/octet-stream' }])
+    expect(saved).toEqual([{ name: 'report.docx', mimeType: 'text/plain' }])
   })
 })
