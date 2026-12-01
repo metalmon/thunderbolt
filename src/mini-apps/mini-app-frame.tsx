@@ -64,7 +64,13 @@ export const MiniAppFrame = ({ app, frameRef, status, onFrameLoad, onRetry }: Mi
       onLoad={onFrameLoad}
       title={app.name}
       className="w-full h-full border-0 bg-background"
-      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+      // `allow-popups-to-escape-sandbox` applies to the window the guest OPENS, not to
+      // this frame: opening one is already allowed above, and what may be embedded at all
+      // is decided by the MINI_APPS registry. Without it a popup inherits the sandbox, and
+      // a sandboxed document gets no PDF viewer — so the document editor's Print, which
+      // hands a rendered PDF to window.open, died as ERR_BLOCKED_BY_CLIENT before a single
+      // request left the browser. Measured on the pilot stand against ONLYOFFICE.
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
       // No referrer and no ambient credentials: the app is identified by its
       // registry entry, not by whatever cookies the browser happens to hold.
       referrerPolicy="no-referrer"
