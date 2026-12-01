@@ -57,3 +57,19 @@ export const saveFileAs = async (request: DownloadRequest): Promise<void> => {
   }
   await downloadFile(request)
 }
+
+/**
+ * The same save, for a caller that already holds an object URL.
+ *
+ * @param blobUrl - Object URL holding the bytes to save.
+ * @param fileName - Suggested file name, extension included.
+ * @param mimeType - Content type recorded for the saved file.
+ */
+export const saveBlobUrl = async (
+  blobUrl: string,
+  fileName: string,
+  mimeType = 'application/octet-stream',
+): Promise<void> => {
+  const contents = new Uint8Array(await fetch(blobUrl).then((res) => res.arrayBuffer()))
+  await saveFileAs({ name: fileName, contents, mimeType })
+}
