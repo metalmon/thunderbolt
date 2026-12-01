@@ -114,4 +114,17 @@ describe('saveFileAs', () => {
 
     expect(saved).toEqual([{ name: 'report.docx', mimeType: 'text/plain' }])
   })
+
+  it('never proposes a path as the file name', async () => {
+    const showSaveFilePicker = mock(async () => ({
+      createWritable: async () => ({ write: async () => {}, close: async () => {} }),
+    }))
+    picker.showSaveFilePicker = showSaveFilePicker as unknown as Picker
+
+    await saveFileAs({ name: '../../etc/passwd.html', contents: 'x', mimeType: 'text/html' })
+
+    const [[options]] = showSaveFilePicker.mock.calls as unknown as Array<[{ suggestedName: string }]>
+    expect(options.suggestedName).not.toContain('/')
+    expect(options.suggestedName).not.toContain('..')
+  })
 })
