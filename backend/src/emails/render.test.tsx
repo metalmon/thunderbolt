@@ -11,7 +11,7 @@ import { stepUpCopy } from '@/lib/security-notifications'
 import type { StepUpAction } from '@/lib/step-up-otp'
 import { getEmailI18n } from './i18n'
 import { emailLogoUrl } from '@/branding/email-logo'
-import { emailColorsFor } from './email-layout'
+import { emailAppName, emailColorsFor } from './email-layout'
 import { MagicLinkEmail, magicLinkSubject } from './magic-link'
 import { SecurityCodeEmail } from './security-code'
 import { WaitlistJoinedEmail, waitlistJoinedSubject } from './waitlist-joined'
@@ -96,7 +96,7 @@ describe('email rendering', () => {
     const html = await renderCopy(<Email i18n={getEmailI18n('en')} />)
 
     expect(html).toContain(heading)
-    expect(html).toContain('The Thunderbolt Team')
+    expect(html).toContain(`The ${emailAppName()} Team`)
   })
 
   it.each([
@@ -108,7 +108,7 @@ describe('email rendering', () => {
 
     expect(html).toContain('lang="en-XA"')
     expect(html).not.toContain(heading)
-    expect(html).not.toContain('The Thunderbolt Team')
+    expect(html).not.toContain(`The ${emailAppName()} Team`)
   })
 
   it.each([
