@@ -30,7 +30,7 @@ describe('takeInMcpResult', () => {
     const { stored, deps } = recorder()
     const result = resultWith({ type: 'text', text: 'page 3 of the spec' })
 
-    const outcome = takeInMcpResult(result, 'get_source_file', deps)
+    const outcome = takeInMcpResult(result, 'get_source_file', 'call-1', deps)
 
     expect(outcome.output).toBe(result)
     expect(outcome.files).toEqual([])
@@ -43,6 +43,7 @@ describe('takeInMcpResult', () => {
     const outcome = takeInMcpResult(
       resultWith({ type: 'text', text: 'delivered page 3' }, filePart('spec.pdf')),
       'get_source_file',
+      'call-1',
       deps,
     )
 
@@ -57,7 +58,7 @@ describe('takeInMcpResult', () => {
   it('stores an image the same way, so it becomes a chip like any other file', () => {
     const { stored, deps } = recorder()
 
-    const outcome = takeInMcpResult(resultWith(imagePart()), 'render_pages', deps)
+    const outcome = takeInMcpResult(resultWith(imagePart()), 'render_pages', 'call-1', deps)
 
     expect(stored).toHaveLength(1)
     expect(stored[0]?.mimeType).toBe('image/png')
@@ -68,7 +69,7 @@ describe('takeInMcpResult', () => {
     const { stored, deps } = recorder()
     const many = Array.from({ length: maxIntakeItems + 1 }, (_, i) => filePart(`p${i}.pdf`))
 
-    const outcome = takeInMcpResult(resultWith(...many), 'render_pages', deps)
+    const outcome = takeInMcpResult(resultWith(...many), 'render_pages', 'call-1', deps)
 
     expect(stored).toEqual([])
     expect(outcome.files).toEqual([])
@@ -85,10 +86,36 @@ describe('takeInMcpResult', () => {
       resource: { uri: 'file:///big.pdf', mimeType: 'application/pdf', blob: 'A'.repeat(20 * 1024 * 1024) },
     }
 
-    const outcome = takeInMcpResult(resultWith(huge), 'get_source_file', deps)
+    const outcome = takeInMcpResult(resultWith(huge), 'get_source_file', 'call-1', deps)
 
     expect(stored).toEqual([])
     expect((outcome.output as { intake: { notes: string[] } }).intake.notes[0]).toContain('over the')
+  })
+
+  it('gives two calls returning the same name two different files', () => {
+    // The storage key is FNV-1a over the uri by design, so a server-chosen uri would let
+    // one call overwrite another chat's file — and two renders both called `page-1.png`
+    // would collide with each other.
+    const { stored, deps } = recorder()
+
+    takeInMcpResult(resultWith(imagePart('first')), 'render_pages', 'call-1', deps)
+    takeInMcpResult(resultWith(imagePart('second')), 'render_pages', 'call-2', deps)
+
+    expect(stored).toHaveLength(2)
+    expect(stored[0]?.id).not.toBe(stored[1]?.id)
+  })
+
+  it('does not let a server choose the storage key', () => {
+    const { stored, deps } = recorder()
+    const hostile = {
+      type: 'resource',
+      resource: { uri: 'file:///../../etc/passwd', mimeType: 'text/plain', blob: base64('x') },
+    }
+
+    takeInMcpResult(resultWith(hostile), 'get_source_file', 'call-1', deps)
+
+    expect(stored[0]?.filename).not.toContain('/')
+    expect(stored[0]?.filename).not.toContain('..')
   })
 
   it('does not let a string of padding estimate as empty', () => {
