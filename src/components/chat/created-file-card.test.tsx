@@ -7,7 +7,6 @@ import { docxMime, pptxMime, xlsxMime } from '@/files/transformers'
 import * as download from '@/lib/download'
 import * as attachmentStorage from '@/lib/file-blob-storage'
 import { getClock } from '@/testing-library'
-import { useLocalSettingsStore } from '@/stores/local-settings-store'
 import type { ThunderboltUIMessage } from '@/types'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { DynamicToolUIPart, ToolUIPart } from 'ai'
@@ -60,16 +59,6 @@ const renderMessage = async (part: ToolUIPart | DynamicToolUIPart) => {
 }
 
 describe('the chip for a file the agent created', () => {
-  // Fork: these upstream tests render the chip with no provider at all, which only works
-  // where the chip reads nothing: with a backend address configured — the shipped default,
-  // which the fork's test environment sets — this fork's AssistantMessage asks for the
-  // database, a query client and finally a live PowerSync, none of which a bare render
-  // has. The file declares the configuration it was written for, exactly as the fork's
-  // `test-env.ts` says a file may.
-  beforeEach(() => {
-    useLocalSettingsStore.setState({ cloudUrl: '', localMode: true })
-  })
-
   let getAttachment: Mock<typeof attachmentStorage.getAttachment>
   let downloadFile: Mock<typeof download.downloadFile>
 
