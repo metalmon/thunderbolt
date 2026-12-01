@@ -44,7 +44,8 @@ export const wrapMcpToolsWithIntake = (tools: ToolSet, { imagesReachModel, deps 
       ...mcpTool,
       // The one place the bytes are taken in: `toModelOutput` must not repeat it, or every
       // file would be stored twice. It reads the record this leaves behind instead.
-      execute: async (input, options) => takeInMcpResult(await execute(input, options), name, deps).output,
+      execute: async (input, options) =>
+        takeInMcpResult(await execute(input, options), name, options.toolCallId, deps).output,
       toModelOutput: ({ output }) => {
         const record = intakeRecordOf(output)
         const spoken = [...textPartsOf(output), ...(record?.notes ?? [])]
