@@ -12,6 +12,11 @@ import {
   type OutboundBlobDeps,
 } from '@/fork/zeroclaw/outbound-resource-blob'
 
+/** The attachment store and the clock the intake writes through; injected in tests. The
+ *  shape is the one the ZeroClaw inbound path already uses, because both write the same
+ *  files to the same store. */
+export type { OutboundBlobDeps }
+
 /**
  * Take the bytes an MCP server returns into the attachment store, instead of letting them
  * reach the model as base64 text.

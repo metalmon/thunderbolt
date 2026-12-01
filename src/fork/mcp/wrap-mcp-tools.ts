@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import type { Tool, ToolSet } from 'ai'
-import { intakeRecordOf, takeInMcpResult, textPartsOf, type IntakeDeps } from './resource-intake'
+import { intakeRecordOf, takeInMcpResult, textPartsOf, type OutboundBlobDeps } from './resource-intake'
 
 /**
  * Wrap an MCP server's discovered tools so a result that carries bytes becomes a file in
@@ -47,11 +47,17 @@ export type WrapMcpToolsOptions = {
    */
   imagesReachModel: boolean
   /** The attachment store and the clock; injected for tests. */
-  deps?: IntakeDeps
+  deps?: OutboundBlobDeps
 }
 
-export const wrapMcpToolsWithIntake = (tools: ToolSet, { imagesReachModel, deps }: WrapMcpToolsOptions): ToolSet => {
-  const wrapped: ToolSet = {}
+// Generic in the toolset's own type: the caller hands over the map one MCP client
+// returned and merges the result back into the same slot, so widening it to `ToolSet`
+// here would make the call site unassignable.
+export const wrapMcpToolsWithIntake = <T extends ToolSet>(
+  tools: T,
+  { imagesReachModel, deps }: WrapMcpToolsOptions,
+): T => {
+  const wrapped: Record<string, Tool> = {}
   for (const [name, mcpTool] of Object.entries(tools)) {
     const execute = mcpTool.execute
     if (!execute) {
@@ -85,5 +91,5 @@ export const wrapMcpToolsWithIntake = (tools: ToolSet, { imagesReachModel, deps 
       },
     } as Tool
   }
-  return wrapped
+  return wrapped as T
 }
