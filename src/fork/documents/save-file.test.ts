@@ -3,29 +3,22 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import * as platform from '@/lib/platform'
+import { saveFileAs } from './save-file'
 
 let isMobileValue = false
 const saved: Array<{ name: string; mimeType: string }> = []
 
-// ⚠ The real modules are SPREAD IN, and only the one export each test needs is
-// overridden.
-//
-// `mock.module` in bun is process-wide and is never undone, so a stub that lists
-// only the exports THIS file needs replaces the module for every other suite in
-// the run too — the other 23 exports of `@/lib/platform` (`isTauri`,
-// `getPlatform`, `isDesktop`, …) become `undefined` for half the app. That is not
-// a visible failure here; it surfaces as dozens of unrelated suites failing
-// later in the run, which reads exactly like a code bug.
-mock.module('@/lib/platform', () => ({ ...platform, isMobile: () => isMobileValue }))
-/** The platform save, handed in rather than stubbed: `mock.module` is process-wide in bun,
- *  and silencing `@/lib/download` here made `download.test.ts` see no native call at all. */
+// ⚠ Nothing here stubs a module. `mock.module` is process-wide in bun and is never
+// undone, and even CALLING `@/lib/platform` warms its memoized Tauri check — both land
+// as failures in unrelated suites later in the run (`download.test.ts` seeing no native
+// call, `platform.test.ts` unable to enter Tauri), reading exactly like a code bug. The
+// two things these tests need to vary are handed to the save instead.
 const fakeDownload = async ({ name, mimeType }: { name: string; mimeType: string }) => {
   saved.push({ name, mimeType })
   return name
 }
 
-const { saveFileAs } = await import('./save-file')
+const deps = () => ({ download: fakeDownload, mobile: () => isMobileValue })
 
 type Picker = (options?: { suggestedName?: string }) => Promise<unknown>
 const picker = globalThis as { showSaveFilePicker?: Picker }
@@ -37,13 +30,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // ⚠ The flag's life must END with this file, not merely begin with each of its
-  // tests. `mock.module` is process-wide and never undone, so `isMobile` stays
-  // bound to this variable for every suite that runs afterwards; a `true` left by
-  // the last test here makes `isTouchPlatform()` true everywhere, and the failure
-  // lands in `lib/platform.test.ts` as if the platform detection were broken.
-  // Resetting in `beforeEach` alone cannot help — nothing of this file runs again.
-  isMobileValue = false
   if (originalPicker) {
     picker.showSaveFilePicker = originalPicker
   } else {
@@ -58,7 +44,7 @@ describe('saveFileAs', () => {
     const showSaveFilePicker = mock(async () => ({ createWritable: async () => ({ write, close }) }))
     picker.showSaveFilePicker = showSaveFilePicker as unknown as Picker
 
-    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, fakeDownload)
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, deps())
 
     expect(showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: 'report.docx' })
     expect(write).toHaveBeenCalledTimes(1)
@@ -72,7 +58,7 @@ describe('saveFileAs', () => {
       throw new DOMException('cancelled', 'AbortError')
     }) as unknown as Picker
 
-    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, fakeDownload)
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, deps())
 
     expect(saved).toEqual([])
   })
@@ -86,7 +72,7 @@ describe('saveFileAs', () => {
         contents: 'bytes',
         mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       },
-      fakeDownload,
+      deps(),
     )
 
     expect(saved).toEqual([
@@ -100,7 +86,7 @@ describe('saveFileAs', () => {
       createWritable: async () => ({ write: async () => {}, close: async () => {} }),
     })) as unknown as Picker
 
-    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, fakeDownload)
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, deps())
 
     expect(saved).toEqual([{ name: 'report.docx', mimeType: 'text/plain' }])
     expect(picker.showSaveFilePicker).not.toHaveBeenCalled()
@@ -111,7 +97,7 @@ describe('saveFileAs', () => {
       throw new Error('no permission for this folder')
     }) as unknown as Picker
 
-    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, fakeDownload)
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, deps())
 
     expect(saved).toEqual([{ name: 'report.docx', mimeType: 'text/plain' }])
   })
@@ -122,7 +108,7 @@ describe('saveFileAs', () => {
     }))
     picker.showSaveFilePicker = showSaveFilePicker as unknown as Picker
 
-    await saveFileAs({ name: '../../etc/passwd.html', contents: 'x', mimeType: 'text/html' }, fakeDownload)
+    await saveFileAs({ name: '../../etc/passwd.html', contents: 'x', mimeType: 'text/html' }, deps())
 
     const [[options]] = showSaveFilePicker.mock.calls as unknown as Array<[{ suggestedName: string }]>
     expect(options.suggestedName).not.toContain('/')
