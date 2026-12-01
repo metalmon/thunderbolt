@@ -8,8 +8,10 @@ import * as download from '@/lib/download'
 import * as attachmentStorage from '@/lib/file-blob-storage'
 import { getClock } from '@/testing-library'
 import { setupTestDatabase, teardownTestDatabase } from '@/dal/test-utils'
+import { DatabaseProvider } from '@/contexts/database-context'
+import { getDb } from '@/db/database'
 import type { ThunderboltUIMessage } from '@/types'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render as renderBare, screen } from '@testing-library/react'
 import type { DynamicToolUIPart, ToolUIPart } from 'ai'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, spyOn } from 'bun:test'
 import { AssistantMessage } from './assistant-message'
@@ -42,6 +44,15 @@ const finishedCall = (output: ToolUIPart['output']): ToolUIPart => ({
   input: { script: 'saveFile(…)' },
   output,
 })
+
+/**
+ * Fork: this fork's `AssistantMessage` reads the database (collapse-reasoning), and with
+ * a backend address configured — the shipped default, which the fork's test environment
+ * sets — the file chip resolves its file through it too. Upstream's bare render supplies
+ * neither, so every render here goes through the provider instead.
+ */
+const render = (ui: Parameters<typeof renderBare>[0]) =>
+  renderBare(<DatabaseProvider db={getDb()}>{ui}</DatabaseProvider>)
 
 const OpenSideview = () => {
   const { sideviewType, sideviewId } = useSideview()
