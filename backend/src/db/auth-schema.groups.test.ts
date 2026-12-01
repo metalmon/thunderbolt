@@ -55,7 +55,10 @@ describe('user.groups on PGlite', () => {
 
   it('overwrites rather than merging, so a removal in the IdP propagates', async () => {
     const id = await insert(['volt-admins', 'volt-crm'])
-    await db().update(user).set({ groups: ['volt-crm'] }).where(eq(user.id, id))
+    await db()
+      .update(user)
+      .set({ groups: ['volt-crm'] })
+      .where(eq(user.id, id))
     expect((await read(id)).groups).toEqual(['volt-crm'])
   })
 
