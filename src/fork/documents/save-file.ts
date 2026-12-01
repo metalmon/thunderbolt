@@ -39,16 +39,25 @@ type SaveFilePicker = (options?: { suggestedName?: string }) => Promise<{
  * path.
  *
  * @param request - The file to save: name, contents and content type.
- * @param download - The platform save to fall back to; injectable for tests, which must
- *   not stub `@/lib/download` — `mock.module` is process-wide in bun and would silence
- *   the real one for every suite that runs afterwards.
+ * @param deps - The platform save and the touch-platform check, injectable for tests:
+ *   `mock.module` is process-wide in bun, so stubbing either module here would silence
+ *   the real one for every suite that runs afterwards — and merely CALLING the real
+ *   platform module warms its memoized Tauri check, which `platform.test.ts` then
+ *   cannot change.
  */
+export type SaveDeps = {
+  /** The platform save to fall back to. */
+  download?: (request: DownloadRequest) => Promise<string>
+  /** Whether this is a touch platform, where choosing a folder is not the norm. */
+  mobile?: () => boolean
+}
+
 export const saveFileAs = async (
   request: DownloadRequest,
-  download: (request: DownloadRequest) => Promise<string> = downloadFile,
+  { download = downloadFile, mobile = isMobile }: SaveDeps = {},
 ): Promise<void> => {
   const picker = (globalThis as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker
-  if (picker && !isMobile()) {
+  if (picker && !mobile()) {
     try {
       const handle = await picker({ suggestedName: safeFileNameString(request.name) })
       const writable = await handle.createWritable()
@@ -75,9 +84,9 @@ export const saveBlobUrl = async (
   blobUrl: string,
   fileName: string,
   mimeType = 'application/octet-stream',
-  download: (request: DownloadRequest) => Promise<string> = downloadFile,
+  deps: SaveDeps = {},
 ): Promise<void> => {
   const blob = await fetch(blobUrl).then((res) => res.blob())
   const contents = new Uint8Array(await blob.arrayBuffer())
-  await saveFileAs({ name: fileName, contents, mimeType }, download)
+  await saveFileAs({ name: fileName, contents, mimeType }, deps)
 }
