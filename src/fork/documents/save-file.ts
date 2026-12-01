@@ -4,6 +4,7 @@
 
 import { downloadFile, type DownloadRequest } from '@/lib/download'
 import { isMobile } from '@/lib/platform'
+import { safeFileNameString } from '@/lib/safe-file-name'
 
 // Minimal shape of the File System Access API's showSaveFilePicker — not yet in
 // the TypeScript DOM lib, so we type just what we use.
@@ -27,13 +28,23 @@ type SaveFilePicker = (options?: { suggestedName?: string }) => Promise<{
  * upstream centralised saving (see the header of `src/lib/download.ts`). A
  * picker-less desktop silently saved nothing until this went through it.
  *
+ * ⚠ The picker path is the PLATFORM's write, not ours, so the internet mark
+ * `save_to_downloads` applies (Zone.Identifier, which makes Word open a document
+ * in Protected View) is the webview's to apply here. Chromium quarantines files
+ * written through the File System Access API; whether WebView2 does has not been
+ * measured on the stand. The fallback carries the mark either way, because it is
+ * upstream's own write. The user picks the destination in the OS dialog, so the
+ * webview gains no path grant of its own — the name below is only a suggestion,
+ * and it still goes through `safeFileNameString` so a title can never propose a
+ * path.
+ *
  * @param request - The file to save: name, contents and content type.
  */
 export const saveFileAs = async (request: DownloadRequest): Promise<void> => {
   const picker = (globalThis as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker
   if (picker && !isMobile()) {
     try {
-      const handle = await picker({ suggestedName: request.name })
+      const handle = await picker({ suggestedName: safeFileNameString(request.name) })
       const writable = await handle.createWritable()
       await writable.write(new Blob([request.contents], { type: request.mimeType }))
       await writable.close()
