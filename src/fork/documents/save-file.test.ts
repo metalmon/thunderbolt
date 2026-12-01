@@ -4,7 +4,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import * as platform from '@/lib/platform'
-import * as download from '@/lib/download'
 
 let isMobileValue = false
 const saved: Array<{ name: string; mimeType: string }> = []
@@ -19,13 +18,12 @@ const saved: Array<{ name: string; mimeType: string }> = []
 // a visible failure here; it surfaces as dozens of unrelated suites failing
 // later in the run, which reads exactly like a code bug.
 mock.module('@/lib/platform', () => ({ ...platform, isMobile: () => isMobileValue }))
-mock.module('@/lib/download', () => ({
-  ...download,
-  downloadFile: async ({ name, mimeType }: { name: string; mimeType: string }) => {
-    saved.push({ name, mimeType })
-    return name
-  },
-}))
+/** The platform save, handed in rather than stubbed: `mock.module` is process-wide in bun,
+ *  and silencing `@/lib/download` here made `download.test.ts` see no native call at all. */
+const fakeDownload = async ({ name, mimeType }: { name: string; mimeType: string }) => {
+  saved.push({ name, mimeType })
+  return name
+}
 
 const { saveFileAs } = await import('./save-file')
 
@@ -60,7 +58,7 @@ describe('saveFileAs', () => {
     const showSaveFilePicker = mock(async () => ({ createWritable: async () => ({ write, close }) }))
     picker.showSaveFilePicker = showSaveFilePicker as unknown as Picker
 
-    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' })
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, fakeDownload)
 
     expect(showSaveFilePicker).toHaveBeenCalledWith({ suggestedName: 'report.docx' })
     expect(write).toHaveBeenCalledTimes(1)
@@ -74,7 +72,7 @@ describe('saveFileAs', () => {
       throw new DOMException('cancelled', 'AbortError')
     }) as unknown as Picker
 
-    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' })
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, fakeDownload)
 
     expect(saved).toEqual([])
   })
@@ -82,11 +80,14 @@ describe('saveFileAs', () => {
   it('saves through the platform download path when the picker is unavailable', async () => {
     delete picker.showSaveFilePicker
 
-    await saveFileAs({
-      name: 'report.docx',
-      contents: 'bytes',
-      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    })
+    await saveFileAs(
+      {
+        name: 'report.docx',
+        contents: 'bytes',
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      },
+      fakeDownload,
+    )
 
     expect(saved).toEqual([
       { name: 'report.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
@@ -99,7 +100,7 @@ describe('saveFileAs', () => {
       createWritable: async () => ({ write: async () => {}, close: async () => {} }),
     })) as unknown as Picker
 
-    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' })
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, fakeDownload)
 
     expect(saved).toEqual([{ name: 'report.docx', mimeType: 'text/plain' }])
     expect(picker.showSaveFilePicker).not.toHaveBeenCalled()
@@ -110,7 +111,7 @@ describe('saveFileAs', () => {
       throw new Error('no permission for this folder')
     }) as unknown as Picker
 
-    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' })
+    await saveFileAs({ name: 'report.docx', contents: 'bytes', mimeType: 'text/plain' }, fakeDownload)
 
     expect(saved).toEqual([{ name: 'report.docx', mimeType: 'text/plain' }])
   })
@@ -121,7 +122,7 @@ describe('saveFileAs', () => {
     }))
     picker.showSaveFilePicker = showSaveFilePicker as unknown as Picker
 
-    await saveFileAs({ name: '../../etc/passwd.html', contents: 'x', mimeType: 'text/html' })
+    await saveFileAs({ name: '../../etc/passwd.html', contents: 'x', mimeType: 'text/html' }, fakeDownload)
 
     const [[options]] = showSaveFilePicker.mock.calls as unknown as Array<[{ suggestedName: string }]>
     expect(options.suggestedName).not.toContain('/')
