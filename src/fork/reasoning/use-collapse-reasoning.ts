@@ -4,14 +4,13 @@
 
 /* Fork-owned (metalmon). New file — do not upstream. */
 
-import { useContext } from 'react'
-import { CollapseReasoningContext } from './collapse-reasoning-context'
+import { useCollapseReasoningStore } from './collapse-reasoning-store'
 
 /**
  * Whether AI reasoning should render collapsed by default (live streaming preview
  * suppressed, header only). Backed by the synced `collapse_reasoning_by_default`
- * setting, read once by `CollapseReasoningProvider`; defaults to collapsed, both
- * when the setting is unset and where no provider is mounted. Consumed by the thin
- * seam in `reasoning-group.tsx`.
+ * setting, which {@link useSyncCollapseReasoning} reads once into the store;
+ * defaults to collapsed both when the setting is unset and before it is read.
+ * Consumed by the thin seam in `reasoning-group.tsx`.
  */
-export const useCollapseReasoning = (): boolean => useContext(CollapseReasoningContext)
+export const useCollapseReasoning = (): boolean => useCollapseReasoningStore((state) => state.collapsed)
