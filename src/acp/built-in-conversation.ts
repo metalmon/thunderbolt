@@ -114,9 +114,7 @@ const previewMaxChars = 16_000
  *  as. Only the current turn is numbered — earlier turns were numbered when they ran, and
  *  their citations resolve from their own message's persisted sources. */
 const numberedAttachmentText = (filename: string, index: number, text?: string): string =>
-  text ? `${attachmentMarker(filename, index)}
-
-${text}` : attachmentMarker(filename, index)
+  text ? `${attachmentMarker(filename, index)}\n\n${text}` : attachmentMarker(filename, index)
 
 /** Convert transformer data URL to Pi's raw-base64 image shape. */
 const imageFromDataUrl = (mimeType: string, dataUrl: string): ImageContent => ({
