@@ -68,7 +68,10 @@ describe('user.groups is not user-writable', () => {
 
     const [created] = await rows()
     // What the SSO provisioning hook would have written.
-    await db.update(user).set({ groups: ['volt-crm'] }).where(eq(user.id, created.id))
+    await db
+      .update(user)
+      .set({ groups: ['volt-crm'] })
+      .where(eq(user.id, created.id))
 
     await auth.api
       .updateUser({
