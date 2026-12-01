@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { defaultSkillOfficeDocx, defaultSkillOfficePptx, defaultSkillOfficeXlsx } from './skills'
 import type { Skill } from '@/types'
 
 const dailyBriefInstructionRu = `Составь дневную сводку со следующими разделами. Не спрашивай у пользователя недостающую информацию — просто пропусти разделы, для которых у тебя нет данных или инструментов.
@@ -474,6 +475,31 @@ export const defaultSkillRuMap: Skill = {
   userId: null,
 }
 
+/* Офисные навыки, приехали в 0.1.174. Построены НА апстримных записях, а не скопированы:
+ * переводятся только имя и описание, которые читает человек, а идентификатор и модельная
+ * часть берутся у апстрима и потому не могут разойтись. `run_office_script` — имя
+ * инструмента, его не переводим. */
+export const defaultSkillRuOfficeDocx: Skill = {
+  ...defaultSkillOfficeDocx,
+  label: 'Документы Word',
+  description:
+    'Загрузить перед вызовом run_office_script, чтобы создать или изменить документ Word (.docx), в том числе по вложенному образцу.',
+}
+
+export const defaultSkillRuOfficeXlsx: Skill = {
+  ...defaultSkillOfficeXlsx,
+  label: 'Книги Excel',
+  description:
+    'Загрузить перед вызовом run_office_script, чтобы создать или изменить книгу Excel (.xlsx или .xlsm) — с формулами, диаграммами и условным оформлением.',
+}
+
+export const defaultSkillRuOfficePptx: Skill = {
+  ...defaultSkillOfficePptx,
+  label: 'Презентации PowerPoint',
+  description:
+    'Загрузить перед вызовом run_office_script, чтобы создать или изменить презентацию PowerPoint (.pptx) — с макетами слайдов, анимацией и переходами.',
+}
+
 export const defaultSkillsRu: ReadonlyArray<Skill> = [
   defaultSkillRuDailyBrief,
   defaultSkillRuImportantEmails,
@@ -484,4 +510,7 @@ export const defaultSkillsRu: ReadonlyArray<Skill> = [
   defaultSkillRuConnectIntegration,
   defaultSkillRuAsk,
   defaultSkillRuMap,
+  defaultSkillRuOfficeDocx,
+  defaultSkillRuOfficeXlsx,
+  defaultSkillRuOfficePptx,
 ] as const
