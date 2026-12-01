@@ -30,7 +30,6 @@ export const CollapseReasoningContext = createContext(collapseReasoningDefault)
 
 /** Reads the setting once for the whole subtree. Mounted in `main-layout.tsx`. */
 export const CollapseReasoningProvider = ({ children }: { children: ReactNode }) => {
-  const { value } = useSettings({ collapse_reasoning_by_default: collapseReasoningDefault })
-    .collapseReasoningByDefault
+  const { value } = useSettings({ collapse_reasoning_by_default: collapseReasoningDefault }).collapseReasoningByDefault
   return <CollapseReasoningContext.Provider value={value}>{children}</CollapseReasoningContext.Provider>
 }
