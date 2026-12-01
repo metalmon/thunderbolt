@@ -7,14 +7,11 @@ import { docxMime, pptxMime, xlsxMime } from '@/files/transformers'
 import * as download from '@/lib/download'
 import * as attachmentStorage from '@/lib/file-blob-storage'
 import { getClock } from '@/testing-library'
-import { setupTestDatabase, teardownTestDatabase } from '@/dal/test-utils'
-import { DatabaseProvider } from '@/contexts/database-context'
-import { getDb } from '@/db/database'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useLocalSettingsStore } from '@/stores/local-settings-store'
 import type { ThunderboltUIMessage } from '@/types'
-import { act, cleanup, fireEvent, render as renderBare, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { DynamicToolUIPart, ToolUIPart } from 'ai'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, spyOn } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from 'bun:test'
 import { AssistantMessage } from './assistant-message'
 
 const bytes = new Uint8Array([80, 75, 3, 4])
@@ -46,20 +43,6 @@ const finishedCall = (output: ToolUIPart['output']): ToolUIPart => ({
   output,
 })
 
-/**
- * Fork: this fork's `AssistantMessage` reads the database (collapse-reasoning), and with
- * a backend address configured — the shipped default, which the fork's test environment
- * sets — the file chip resolves its file through it too. Upstream's bare render supplies
- * neither — nor the query client its chips read through — so every render here goes
- * through them instead.
- */
-const render = (ui: Parameters<typeof renderBare>[0]) =>
-  renderBare(
-    <QueryClientProvider client={new QueryClient()}>
-      <DatabaseProvider db={getDb()}>{ui}</DatabaseProvider>
-    </QueryClientProvider>,
-  )
-
 const OpenSideview = () => {
   const { sideviewType, sideviewId } = useSideview()
   return <p data-testid="sideview">{`${sideviewType}|${sideviewId}`}</p>
@@ -77,11 +60,15 @@ const renderMessage = async (part: ToolUIPart | DynamicToolUIPart) => {
 }
 
 describe('the chip for a file the agent created', () => {
-  // Fork: with a backend address configured — the shipped default, which this fork's
-  // test environment sets — the chip resolves its file through the database, so this
-  // upstream test needs the provider and a seeded DB its bare render did not supply.
-  beforeAll(setupTestDatabase)
-  afterAll(teardownTestDatabase)
+  // Fork: these upstream tests render the chip with no provider at all, which only works
+  // where the chip reads nothing: with a backend address configured — the shipped default,
+  // which the fork's test environment sets — this fork's AssistantMessage asks for the
+  // database, a query client and finally a live PowerSync, none of which a bare render
+  // has. The file declares the configuration it was written for, exactly as the fork's
+  // `test-env.ts` says a file may.
+  beforeEach(() => {
+    useLocalSettingsStore.setState({ cloudUrl: '', localMode: true })
+  })
 
   let getAttachment: Mock<typeof attachmentStorage.getAttachment>
   let downloadFile: Mock<typeof download.downloadFile>
