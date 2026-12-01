@@ -62,17 +62,19 @@ matters; current order:
    sandboxed artifact HTML.
 8. `fork/spinner` — swaps lucide `Loader2` for the Volt `<Spinner>` (build
    alias).
-1. `fork/perf` — GPU-smooth panel/overlay animation tweaks.
-2. `fork/chat-scroll` — hold the last-message viewport reserve after settle.
-3. `fork/hide-integrations` — TEMPORARY, removable: hides Google/Microsoft
+9. `fork/perf` — GPU-smooth panel/overlay animation tweaks.
+10. `fork/chat-scroll` — hold the last-message viewport reserve after settle.
+11. `fork/chat-density` — two presentational classes that tighten a turn's
+    vertical rhythm; removable.
+12. `fork/hide-integrations` — TEMPORARY, removable: hides Google/Microsoft
     integrations until the backend has OAuth creds.
-4. `fork/perm-title-interim` — localizes the "Approve {tool}?" title; self-
+13. `fork/perm-title-interim` — localizes the "Approve {tool}?" title; self-
     disables once ZeroClaw localizes.
-5. `fork/local-web-fetch` — reading a page without the Pro lane: `fetch_content`
+14. `fork/local-web-fetch` — reading a page without the Pro lane: `fetch_content`
     stays (no search) wherever `shouldIncludeProTools` is false. Desktop only; the
     request is pinned in Rust to an address validated in TypeScript, so the name is
     resolved exactly once. See `docs/development/autonomous-web-fetch.md`.
-6. `fork/dev` — local dev/build fixes + fork tooling & docs; applied last so
+15. `fork/dev` — local dev/build fixes + fork tooling & docs; applied last so
     its overrides win.
 
 Per-branch apply-order rationale lives as comments in `dev-local/fork-branches.ps1`.

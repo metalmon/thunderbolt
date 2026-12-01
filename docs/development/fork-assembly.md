@@ -71,18 +71,20 @@ changes. Order matters (later branches build on earlier ones):
    (local-only) accounts; self-contained, removable.
 8. `fork/sandbox-host` — `frame-src` in the Tauri CSP; own-CSP origin for
    sandboxed artifact HTML.
-1. `fork/spinner` — swaps lucide `Loader2` for the Volt `<Spinner>` (build alias).
-2. `fork/perf` — GPU-smooth panel/overlay animation tweaks.
-3. `fork/chat-scroll` — hold the last-message viewport reserve after settle.
-4. `fork/hide-integrations` — TEMPORARY, removable: hides Google/Microsoft
+9. `fork/spinner` — swaps lucide `Loader2` for the Volt `<Spinner>` (build alias).
+10. `fork/perf` — GPU-smooth panel/overlay animation tweaks.
+11. `fork/chat-scroll` — hold the last-message viewport reserve after settle.
+12. `fork/chat-density` — two presentational classes that tighten a turn's
+    vertical rhythm; removable.
+13. `fork/hide-integrations` — TEMPORARY, removable: hides Google/Microsoft
     integrations until the backend has OAuth creds.
-5. `fork/perm-title-interim` — localizes the "Approve {tool}?" title; self-
+14. `fork/perm-title-interim` — localizes the "Approve {tool}?" title; self-
     disables once ZeroClaw localizes.
-6. `fork/local-web-fetch` — reading a page without the Pro lane: the model keeps
+15. `fork/local-web-fetch` — reading a page without the Pro lane: the model keeps
     `fetch_content` (no search) wherever `shouldIncludeProTools` is false. Desktop
     only; the request is pinned in Rust to an address validated in TypeScript.
     See `docs/development/autonomous-web-fetch.md`.
-7. `fork/dev` — local dev/build fixes + fork tooling and docs; applied last so
+16. `fork/dev` — local dev/build fixes + fork tooling and docs; applied last so
     its overrides win.
 
 Per-branch apply-order rationale lives as comments in

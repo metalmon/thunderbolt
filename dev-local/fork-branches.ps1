@@ -42,6 +42,10 @@
 #     answer settles (ChatGPT/Claude pattern) so a short reply doesn't yank the
 #     pinned question back up. Applies after fork/hooks, which also edits that
 #     file (a different line — the ui:// chip dispatch), so no conflict.
+#   - fork/chat-density after fork/chat-scroll — two presentational classes that
+#     tighten the vertical rhythm of a turn (the 24px above every reasoning/tool
+#     row, and the 16px between message blocks). Upstream files, removable: drop
+#     the branch to get upstream's spacing back.
 #   - fork/miniapp-chrome after fork/chat-scroll — the host's own floating
 #     controls over a mini app (Select / Chat) reduced to icons, so they stop
 #     covering whatever the customer's page puts in its bottom-right corner.
@@ -70,6 +74,7 @@ $ForkBranches = @(
     "fork/spinner",
     "fork/perf",
     "fork/chat-scroll",
+    "fork/chat-density",
     "fork/miniapp-chrome",
     "fork/hide-integrations",
     "fork/perm-title-interim",
