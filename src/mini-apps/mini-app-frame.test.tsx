@@ -51,3 +51,31 @@ it('frames the guest credentiallessly, so cross-origin isolation does not refuse
   // app that never completes the handshake.
   expect(container.querySelector('iframe')).toHaveAttribute('credentialless')
 })
+
+it("lets a guest's popup out of the sandbox, so printing reaches a PDF viewer", () => {
+  // The symptom is three frames away from this component: the document editor hands a
+  // rendered PDF to window.open, the popup inherits the sandbox, a sandboxed document gets
+  // no PDF viewer, and the tab dies as ERR_BLOCKED_BY_CLIENT with no request made. Nothing
+  // else in this suite opens a window, so the attribute is pinned here.
+  const { container } = render(
+    <MiniAppFrame
+      app={{
+        id: 'editor',
+        name: 'Document editor',
+        description: '',
+        url: 'https://localhost:3443',
+        origin: 'https://localhost:3443',
+        icon: AppWindow,
+      }}
+      frameRef={{ current: null }}
+      status="ready"
+      onFrameLoad={() => {}}
+      onRetry={() => {}}
+    />,
+  )
+
+  const sandbox = container.querySelector('iframe')?.getAttribute('sandbox') ?? ''
+  expect(sandbox.split(' ')).toContain('allow-popups-to-escape-sandbox')
+  // The grant is about the OPENED window; the frame itself gains nothing new.
+  expect(sandbox.split(' ')).toContain('allow-popups')
+})
