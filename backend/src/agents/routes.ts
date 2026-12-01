@@ -39,33 +39,36 @@ export const createAgentsRoutes = (auth: Auth) =>
       const sessionUser = session?.user as User | undefined
       return { user: sessionUser ?? null }
     })
-    .get('/', async ({ request, set, user }): Promise<AgentDiscoveryResponse | AgentsErrorResponse | { error: string }> => {
-      if (!user) {
-        set.status = 401
-        return { error: 'Unauthorized' }
-      }
+    .get(
+      '/',
+      async ({ request, set, user }): Promise<AgentDiscoveryResponse | AgentsErrorResponse | { error: string }> => {
+        if (!user) {
+          set.status = 401
+          return { error: 'Unauthorized' }
+        }
 
-      const settings = getSettings()
-      if (user.isAnonymous && !settings.allowAnonymousAgentDiscovery) {
-        set.status = 403
-        return { error: 'Forbidden', code: 'ANONYMOUS_DISCOVERY_FORBIDDEN' }
-      }
+        const settings = getSettings()
+        if (user.isAnonymous && !settings.allowAnonymousAgentDiscovery) {
+          set.status = 403
+          return { error: 'Forbidden', code: 'ANONYMOUS_DISCOVERY_FORBIDDEN' }
+        }
 
-      const visibleToCaller = (descriptor: RemoteAgentDescriptor) =>
-        isAgentAllowed(settings, descriptor.id) && (!user.isAnonymous || descriptor.anonymousSafe)
+        const visibleToCaller = (descriptor: RemoteAgentDescriptor) =>
+          isAgentAllowed(settings, descriptor.id) && (!user.isAnonymous || descriptor.anonymousSafe)
 
-      const agents = await collectAgents(request, settings)
-      const filtered = agents.filter(visibleToCaller)
+        const agents = await collectAgents(request, settings)
+        const filtered = agents.filter(visibleToCaller)
 
-      return {
-        version: '1',
-        agents: filtered,
-        allowCustomAgents: settings.allowCustomAgents,
-        defaultAgentId: filtered.some(({ id, type }) => id === hostedAgentId && type === 'managed-http')
-          ? hostedAgentId
-          : undefined,
-      }
-    })
+        return {
+          version: '1',
+          agents: filtered,
+          allowCustomAgents: settings.allowCustomAgents,
+          defaultAgentId: filtered.some(({ id, type }) => id === hostedAgentId && type === 'managed-http')
+            ? hostedAgentId
+            : undefined,
+        }
+      },
+    )
 
 /**
  * Asks every registered provider for its descriptors and concatenates the
