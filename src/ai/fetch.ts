@@ -39,6 +39,8 @@ import { isOfficeSkillId, isWidgetSkillId } from '@/defaults/skills'
 import { getActiveLocale } from '@/i18n/active-locale'
 import { extractLastUserText, loadSkillTokenInstructions } from '@/skills/resolve-skill-system-messages'
 import { createSkillTool, selectEnabledSkillDefinitions, type RequestSkillDefinition } from '@/skills/skill-tool'
+import { getKnownImageSupport } from '@/ai/image-support'
+import { toolResultCarriesImages, wrapMcpToolsWithIntake, type WrapMcpToolsOptions } from '@/fork/mcp/wrap-mcp-tools'
 import { isVoiceModeActive, voiceModeSystemNote } from '@/voice/voice-mode'
 import { collectAskEntriesFromCache, formatAskResponsesNote } from '@/widgets/ask/lib'
 import { getDb } from '@/db/database'
@@ -213,7 +215,10 @@ export const mergeMcpTools = async (
   toolset: Record<string, Tool>,
   mcpClients: NamedMCPClient[],
   reconnectClient: ReconnectClient,
-  { reconnectTimeoutMs = defaultMcpReconnectTimeoutMs }: { reconnectTimeoutMs?: number } = {},
+  {
+    reconnectTimeoutMs = defaultMcpReconnectTimeoutMs,
+    intake,
+  }: { reconnectTimeoutMs?: number; intake?: WrapMcpToolsOptions } = {},
 ): Promise<{ toolset: Record<string, Tool>; summary?: string; mcpTools: UIMessageMetadata['mcpTools'] }> => {
   const takenPrefixes = new Set<string>()
   const mcpServerEntries: string[] = []
@@ -305,7 +310,8 @@ export const mergeMcpTools = async (
   const servers = mcpClients.map((entry) => ({ entry, prefix: reservePrefix(entry.name) }))
   const discovered = await Promise.all(servers.map(({ entry }) => discover(entry)))
   servers.forEach(({ entry, prefix }, i) => {
-    const added = addTools(prefix, { name: entry.name, url: entry.url }, discovered[i])
+    const tools = intake ? wrapMcpToolsWithIntake(discovered[i], intake) : discovered[i]
+    const added = addTools(prefix, { name: entry.name, url: entry.url }, tools)
     if (added > 0) {
       mcpServerEntries.push(`- ${prefix} (${added} ${added === 1 ? 'tool' : 'tools'})`)
     }
@@ -778,7 +784,14 @@ export const prepareAiRequestConfig = async ({
   }
   telemetry?.startPhase('mcp_discovery')
   const merged = supportsTools
-    ? await mergeMcpTools(appToolset, mcpClients, reconnectClient)
+    ? await mergeMcpTools(appToolset, mcpClients, reconnectClient, {
+        // Fork: bytes in a tool result become a file in this chat. Whether an image ALSO
+        // reaches the model needs both facts — the model reads images, and the provider's
+        // path carries one inside a tool result.
+        intake: {
+          imagesReachModel: toolResultCarriesImages(model.provider) && getKnownImageSupport(model) === 'supported',
+        },
+      })
     : { toolset: appToolset, summary: undefined, mcpTools: undefined }
   telemetry?.endPhase('mcp_discovery')
   const miniAppContextNote =
