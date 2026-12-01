@@ -2,8 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { safeFileNameString } from '@/lib/safe-file-name'
 import {
   enrichToolOutputWithDeliveredFiles,
+  filenameFromUri,
   materializeOutboundResourceBlobs,
   maxOutboundBlobBytes,
   type DeliveredFileRef,
@@ -99,18 +101,39 @@ export const intakeRecordOf = (output: unknown): IntakeRecord | null => {
   }
 }
 
+const extensionFor = (mimeType: string) =>
+  mimeType === 'image/png' ? 'png' : mimeType === 'image/jpeg' ? 'jpg' : 'bin'
+
+/**
+ * The address this intake stores a file under, and the ONLY thing its id is derived from.
+ *
+ * ⚠ `deliveredLocalFileId` is FNV-1a over the uri by design — a citation holds the uri and
+ * recomputes the key, so no in-memory map is needed. That is safe for ZeroClaw, whose uri
+ * basename is a content hash. An MCP server's uri is arbitrary, so letting it pick the key
+ * would let one server overwrite another chat's file, and two calls both returning
+ * `page-1.png` would collide with each other. The address is namespaced by the tool call
+ * instead — a uuid the server never sees — and the server's own name survives only as the
+ * basename, sanitised, so the chip still reads sensibly.
+ */
+const intakeUri = (callId: string, index: number, basename: string) =>
+  `mcp://${callId}/${index}/${safeFileNameString(basename)}`
+
 /** A synthetic resource part, so an image walks the same path a file does and lands as the
- *  same chip. The uri is what the delivered id and the citation are derived from. */
-const imageAsResource = (part: ImagePart, index: number) => {
-  const extension = part.mimeType === 'image/png' ? 'png' : part.mimeType === 'image/jpeg' ? 'jpg' : 'bin'
-  return {
-    type: 'resource',
-    resource: {
-      uri: `mcp-image://${index + 1}/page-${index + 1}.${extension}`,
-      mimeType: part.mimeType,
-      blob: part.data,
-    },
-  }
+ *  same chip. */
+const imageAsResource = (part: ImagePart, callId: string, index: number) => ({
+  type: 'resource',
+  resource: {
+    uri: intakeUri(callId, index, `page-${index + 1}.${extensionFor(part.mimeType)}`),
+    mimeType: part.mimeType,
+    blob: part.data,
+  },
+})
+
+/** The same for a server's own resource: its bytes, its suggested name, our address. */
+const renamedResource = (part: Record<string, unknown>, callId: string, index: number) => {
+  const resource = part.resource as Record<string, unknown>
+  const suggested = typeof resource.uri === 'string' ? filenameFromUri(resource.uri) : 'upload.bin'
+  return { ...part, resource: { ...resource, uri: intakeUri(callId, index, suggested) } }
 }
 
 export type IntakeOutcome = {
@@ -130,9 +153,16 @@ export type IntakeOutcome = {
  *
  * @param result - The MCP result as the client hands it over.
  * @param toolName - Named in the notes, so a refusal says which call it was.
+ * @param callId - The tool call's own id: what the stored files are namespaced by, so a
+ *   server cannot choose a storage key and two calls cannot collide. See {@link intakeUri}.
  * @param deps - The attachment store and the clock; injected for tests.
  */
-export const takeInMcpResult = (result: unknown, toolName: string, deps?: OutboundBlobDeps): IntakeOutcome => {
+export const takeInMcpResult = (
+  result: unknown,
+  toolName: string,
+  callId: string,
+  deps?: OutboundBlobDeps,
+): IntakeOutcome => {
   const content = isRecord(result) && Array.isArray(result.content) ? result.content : null
   if (!content) {
     return { output: result, files: [] }
@@ -167,7 +197,13 @@ export const takeInMcpResult = (result: unknown, toolName: string, deps?: Outbou
 
   // One pass for both kinds: an image becomes a resource part so the existing materializer
   // stores it, names it and returns the same ref a file gets.
-  const asResources = content.map((part, index) => (isImagePart(part) ? imageAsResource(part, index) : part))
+  const asResources = content.map((part, index) =>
+    isImagePart(part)
+      ? imageAsResource(part, callId, index)
+      : resourceBlobOf(part) !== null
+        ? renamedResource(part as Record<string, unknown>, callId, index)
+        : part,
+  )
   const files = materializeOutboundResourceBlobs(asResources, null, deps)
 
   const notes = files.map(
