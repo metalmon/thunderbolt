@@ -6,11 +6,11 @@ import { ContentViewProvider, useSideview } from '@/content-view/context'
 import { docxMime, pptxMime, xlsxMime } from '@/files/transformers'
 import * as download from '@/lib/download'
 import * as attachmentStorage from '@/lib/file-blob-storage'
-import { getClock } from '@/testing-library'
+import { getClock, setupTestDatabase, teardownTestDatabase } from '@/testing-library'
 import type { ThunderboltUIMessage } from '@/types'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { DynamicToolUIPart, ToolUIPart } from 'ai'
-import { afterEach, beforeEach, describe, expect, it, type Mock, spyOn } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, spyOn } from 'bun:test'
 import { AssistantMessage } from './assistant-message'
 
 const bytes = new Uint8Array([80, 75, 3, 4])
@@ -59,6 +59,12 @@ const renderMessage = async (part: ToolUIPart | DynamicToolUIPart) => {
 }
 
 describe('the chip for a file the agent created', () => {
+  // Fork: with a backend address configured — the shipped default, which this fork's
+  // test environment sets — the chip resolves its file through the database, so this
+  // upstream test needs the provider and a seeded DB its bare render did not supply.
+  beforeAll(setupTestDatabase)
+  afterAll(teardownTestDatabase)
+
   let getAttachment: Mock<typeof attachmentStorage.getAttachment>
   let downloadFile: Mock<typeof download.downloadFile>
 
