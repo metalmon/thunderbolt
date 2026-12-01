@@ -47,6 +47,8 @@ import { getActiveLocale } from '@/i18n/active-locale'
 import { extractLastUserText, loadSkillTokenInstructions } from '@/skills/resolve-skill-system-messages'
 import { createSkillTool, selectEnabledSkillDefinitions, type RequestSkillDefinition } from '@/skills/skill-tool'
 import { loadPerSendNotes } from './per-send-notes'
+import { getKnownImageSupport } from '@/ai/image-support'
+import { toolResultCarriesImages, wrapMcpToolsWithIntake, type WrapMcpToolsOptions } from '@/fork/mcp/wrap-mcp-tools'
 import { getDb } from '@/db/database'
 import { getLocalSetting } from '@/stores/local-settings-store'
 import { hydrateAttachmentsAsFileParts } from '@/lib/attachments'
@@ -223,7 +225,8 @@ export const mergeMcpTools = async (
   {
     reconnectTimeoutMs = defaultMcpReconnectTimeoutMs,
     memoryAccess,
-  }: { reconnectTimeoutMs?: number; memoryAccess?: MemoryMcpAccess } = {},
+    intake,
+  }: { reconnectTimeoutMs?: number; memoryAccess?: MemoryMcpAccess; intake?: WrapMcpToolsOptions } = {},
 ): Promise<{
   toolset: Record<string, Tool>
   summary?: string
@@ -358,7 +361,12 @@ export const mergeMcpTools = async (
     if (getMemoryMcpProvider(url) && !(await memoryAccess?.isAllowed({ id: entry.id, url }))) {
       continue
     }
-    const added = addTools(prefix, { id: entry.id, name: entry.name, url }, tools)
+    // Fork: bytes in a tool result become a file in this chat before the tool is registered.
+    const added = addTools(
+      prefix,
+      { id: entry.id, name: entry.name, url },
+      intake ? wrapMcpToolsWithIntake(tools, intake) : tools,
+    )
     if (added > 0) {
       mcpServerEntries.push(`- ${prefix} (${added} ${added === 1 ? 'tool' : 'tools'})`)
     }
@@ -855,7 +863,15 @@ export const prepareAiRequestConfig = async ({
   }
   telemetry?.startPhase('mcp_discovery')
   const merged = supportsTools
-    ? await mergeMcpTools(appToolset, mcpClients, reconnectClient, { memoryAccess })
+    ? await mergeMcpTools(appToolset, mcpClients, reconnectClient, {
+        memoryAccess,
+        // Fork: bytes in a tool result become a file in this chat. Whether an image ALSO
+        // reaches the model needs both facts — the model reads images, and the provider's
+        // path carries one inside a tool result.
+        intake: {
+          imagesReachModel: toolResultCarriesImages(model.provider) && getKnownImageSupport(model) === 'supported',
+        },
+      })
     : { toolset: appToolset, summary: undefined, mcpTools: undefined, memoryTools: {} }
   telemetry?.endPhase('mcp_discovery')
   const miniAppContextNote =
