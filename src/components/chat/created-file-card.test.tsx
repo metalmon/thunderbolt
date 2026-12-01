@@ -10,6 +10,7 @@ import { getClock } from '@/testing-library'
 import { setupTestDatabase, teardownTestDatabase } from '@/dal/test-utils'
 import { DatabaseProvider } from '@/contexts/database-context'
 import { getDb } from '@/db/database'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ThunderboltUIMessage } from '@/types'
 import { act, cleanup, fireEvent, render as renderBare, screen } from '@testing-library/react'
 import type { DynamicToolUIPart, ToolUIPart } from 'ai'
@@ -49,10 +50,15 @@ const finishedCall = (output: ToolUIPart['output']): ToolUIPart => ({
  * Fork: this fork's `AssistantMessage` reads the database (collapse-reasoning), and with
  * a backend address configured — the shipped default, which the fork's test environment
  * sets — the file chip resolves its file through it too. Upstream's bare render supplies
- * neither, so every render here goes through the provider instead.
+ * neither — nor the query client its chips read through — so every render here goes
+ * through them instead.
  */
 const render = (ui: Parameters<typeof renderBare>[0]) =>
-  renderBare(<DatabaseProvider db={getDb()}>{ui}</DatabaseProvider>)
+  renderBare(
+    <QueryClientProvider client={new QueryClient()}>
+      <DatabaseProvider db={getDb()}>{ui}</DatabaseProvider>
+    </QueryClientProvider>,
+  )
 
 const OpenSideview = () => {
   const { sideviewType, sideviewId } = useSideview()
