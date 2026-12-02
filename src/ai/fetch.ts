@@ -772,7 +772,7 @@ export const prepareAiRequestConfig = async ({
           // Fork: a page an app hands over goes through the same intake an MCP server's
           // files use, and is shown to the model as a following turn — see
           // src/fork/mcp/resource-intake.ts.
-          modelSeesImages: getKnownImageSupport(model) === 'supported',
+          modelSeesImages: getKnownImageSupport(model),
         })
       : {}
   // Tracked, not just counted: a tool skipped for a name conflict is not
@@ -794,7 +794,7 @@ export const prepareAiRequestConfig = async ({
         // reaches the model needs both facts — the model reads images, and the provider's
         // path carries one inside a tool result.
         intake: {
-          modelSeesImages: getKnownImageSupport(model) === 'supported',
+          modelSeesImages: getKnownImageSupport(model),
         },
       })
     : { toolset: appToolset, summary: undefined, mcpTools: undefined }
@@ -1070,7 +1070,7 @@ export const aiFetchStreamingResponse = async ({
           // must therefore carry a reference rather than the picture. The bytes are read
           // from the attachment store here, at send time, which is why this is async.
           const base = overrides?.messages ?? stepMessages
-          const withPages = await withImageFollowUp(base, steps, getKnownImageSupport(model) === 'supported')
+          const withPages = await withImageFollowUp(base, steps, getKnownImageSupport(model))
           if (withPages === base) {
             return overrides
           }
