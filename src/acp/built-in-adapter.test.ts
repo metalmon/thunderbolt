@@ -2199,7 +2199,7 @@ describe('attachments in the harness workspace', () => {
         },
       ],
     ])
-    expect(prompts[0]).toContain(`[Attachment: "spend.csv" — saved as attachments/${localFileId}/spend.tsv]`)
+    expect(prompts[0]).toContain(`[Attachment 1: "spend.csv" — saved as attachments/${localFileId}/spend.tsv]`)
   })
 
   it('inlines the attachment whole and writes nothing when tools are inactive', async () => {
