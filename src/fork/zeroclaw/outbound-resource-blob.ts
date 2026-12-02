@@ -209,13 +209,22 @@ export const extractResourceBlobsFromToolContent = (content: unknown): AcpResour
  * IDB commit races a click. The returned refs — persisted in the tool output — are the
  * single source of truth for citations; there is no live map to keep in sync.
  */
+/** What the materializer produces: the refs, and the store writes a caller may await. */
+export type MaterializedBlobs = {
+  refs: DeliveredFileRef[]
+  /** Resolves once every blob is in the attachment store. Never rejects — a failed write
+   *  is swallowed per file, because the chip and its download still work without it. */
+  written: Promise<void>
+}
+
 export const materializeOutboundResourceBlobs = (
   content: unknown,
   title?: string | null,
   deps: OutboundBlobDeps = defaultDeps,
-): DeliveredFileRef[] => {
+): MaterializedBlobs => {
   const extracted = extractResourceBlobsFromToolContent(content)
   const refs: DeliveredFileRef[] = []
+  const writes: Array<Promise<void>> = []
   for (const item of extracted) {
     const bytes = decodeBase64(item.blob)
     if (!bytes || bytes.byteLength === 0 || bytes.byteLength > maxOutboundBlobBytes) {
@@ -236,10 +245,20 @@ export const materializeOutboundResourceBlobs = (
       createdAt: deps.now(),
       blob: new Blob([copy], { type: item.mimeType }),
     }
-    void deps.putAttachment(stored).catch(() => {
-      // Preview/download still works from the in-memory Blob we do not retain;
-      // a failed IDB write only breaks later sideview reloads.
-    })
+    /*
+     * The write is HANDED BACK rather than forgotten, so a caller that can wait does.
+     *
+     * It used to be `void putAttachment(...)`, with a comment claiming an unfinished
+     * write only breaks a later sideview reload. It breaks the FIRST paint: the chip
+     * renders the moment the tool result arrives, the card reads the store, finds
+     * nothing, and `useLocalDocumentBlob` has no retry — so an image kept its
+     * placeholder icon until the page was reloaded. Confirmed on a delivered page.
+     */
+    writes.push(
+      deps.putAttachment(stored).catch(() => {
+        // Download still works from the Blob the card holds; only the stored copy is lost.
+      }),
+    )
     refs.push({
       localFileId,
       filename,
@@ -249,7 +268,7 @@ export const materializeOutboundResourceBlobs = (
       title: deliveredCaption(title, filename),
     })
   }
-  return refs
+  return { refs, written: Promise.all(writes).then(() => undefined) }
 }
 
 export const isDeliveredFilesOutput = (output: unknown): output is DeliveredFilesOutput => {

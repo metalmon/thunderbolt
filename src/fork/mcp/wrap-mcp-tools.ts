@@ -81,8 +81,13 @@ export const wrapMcpToolsWithIntake = <T extends ToolSet>(
       ...mcpTool,
       // The one place the bytes are taken in: `toModelOutput` must not repeat it, or every
       // file would be stored twice. It reads the record this leaves behind instead.
-      execute: async (input, options) =>
-        takeInMcpResult(await execute(input, options), name, options.toolCallId, deps).output,
+      execute: async (input, options) => {
+        const taken = takeInMcpResult(await execute(input, options), name, options.toolCallId, deps)
+        // Wait for the store: the chip renders as soon as this output does, and the card
+        // that draws an image reads the store exactly once, with no retry.
+        await taken.written
+        return taken.output
+      },
       /*
        * The projection carries TEXT only — never the image, on any provider.
        *
