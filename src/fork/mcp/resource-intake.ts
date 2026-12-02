@@ -171,6 +171,9 @@ const withoutByteCarryingParts = (result: unknown): unknown => {
   return { ...result, content }
 }
 
+/** Nothing was stored, so there is nothing to wait for. */
+const resolved = Promise.resolve()
+
 const kilobytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`
 
 /** The text the server itself returned, which the model still gets verbatim. */
@@ -235,6 +238,10 @@ export type IntakeOutcome = {
   output: unknown
   /** The files now in the attachment store, in the order they arrived. */
   files: DeliveredFileRef[]
+  /** Resolves once those files are actually IN the store. Await it before handing the
+   *  output on: the chip renders as soon as the result does, and the card that draws an
+   *  image reads the store once, with no retry. */
+  written: Promise<void>
 }
 
 /**
@@ -265,17 +272,18 @@ export const takeInMcpResult = (
   const result = withoutForgedRecord(raw)
   const content = isRecord(result) && Array.isArray(result.content) ? result.content : null
   if (!content) {
-    return { output: result, files: [] }
+    return { output: result, files: [], written: resolved }
   }
 
   const byteParts = byteCarryingParts(content)
   if (byteParts.length === 0) {
-    return { output: result, files: [] }
+    return { output: result, files: [], written: resolved }
   }
 
   const refuse = (note: string): IntakeOutcome => ({
     output: { ...(result as Record<string, unknown>), intake: { notes: [note], images: [] } },
     files: [],
+    written: resolved,
   })
 
   if (byteParts.length > maxIntakeItems) {
@@ -292,7 +300,7 @@ export const takeInMcpResult = (
   }
 
   // One pass for both kinds, and only these: an image and a file are the same thing here.
-  const files = materializeOutboundResourceBlobs(asResourceParts(byteParts, callId), null, deps)
+  const { refs: files, written } = materializeOutboundResourceBlobs(asResourceParts(byteParts, callId), null, deps)
 
   const notes = files.map(
     (file, position) =>
@@ -325,5 +333,6 @@ export const takeInMcpResult = (
   return {
     output: isRecord(enriched) ? { ...enriched, intake: record } : { value: enriched, intake: record },
     files,
+    written,
   }
 }
