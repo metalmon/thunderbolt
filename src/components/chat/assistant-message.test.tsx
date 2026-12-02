@@ -56,9 +56,9 @@ const createToolGroupPart = (tools: ToolUIPart[]): ReasoningGroupUIPart =>
   createReasoningGroupPart(tools.map((tool) => ({ type: 'tool' as const, content: tool, id: tool.toolCallId })))
 
 /** A standalone ACP deliver_file tool part (as groupMessageParts lifts it out). */
-const createDeliveredFilePart = (name: string): ToolUIPart =>
+const createDeliveredFilePart = (name: string, type = 'tool-deliver_file'): ToolUIPart =>
   ({
-    type: 'tool-deliver_file',
+    type,
     toolCallId: `call-${name}`,
     state: 'output-available',
     input: {},
@@ -135,6 +135,23 @@ describe('mountMessageParts', () => {
       const result = mountMessageParts(parts, false, testMessageId, testReasoningTime)
       // Three single-file deliveries collapse to one DeliveredFilesGroup node.
       expect(result).toHaveLength(1)
+    })
+
+    /*
+     * The shape every other test here uses is `tool-deliver_file`, a STATIC tool part —
+     * which is why this went unseen. An MCP server's tool and a Mini App's tool are both
+     * `dynamicTool`s, so their part type is `dynamic-tool`, and the predicate that lifted
+     * these rows split on the first dash and read `'dynamic'`. The run collected nothing
+     * and an empty group rendered: the file never appeared, and neither did the tool.
+     */
+    it('renders the file a DYNAMIC tool delivered, not an empty row', () => {
+      const parts: GroupedUIPart[] = [createDeliveredFilePart('page', 'dynamic-tool')]
+
+      const result = mountMessageParts(parts, false, testMessageId, testReasoningTime)
+
+      expect(result).toHaveLength(1)
+      const group = result[0] as { props: { files: unknown[] } }
+      expect(group.props.files).toHaveLength(1)
     })
 
     it('keeps separate rows when a text part interrupts the run', () => {
