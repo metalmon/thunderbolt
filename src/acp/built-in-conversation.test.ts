@@ -510,7 +510,10 @@ describe('prepareBuiltInConversation', () => {
       )
 
       expect(prepared.prompt.text).toBe(
-        '[Attachment: "photos.docx" — text copy at attachments/e2/photos.docx.txt. The original file is stored too: do not tell the user it did not arrive or ask them to attach it again unless run_office_script cannot find it, and confirming that you have it needs no tool call. Answer from the text copy; only when the user asks to edit it or build a file from it, list "photos.docx" (newest file with that name) or "e2" (this exact file) in run_office_script inputs]\n\n',
+        withAttachmentNote(
+          '[Attachment: "photos.docx" — text copy at attachments/e2/photos.docx.txt. The original file is stored too: do not tell the user it did not arrive or ask them to attach it again unless run_office_script cannot find it, and confirming that you have it needs no tool call. Answer from the text copy; only when the user asks to edit it or build a file from it, list "photos.docx" (newest file with that name) or "e2" (this exact file) in run_office_script inputs]\n\n',
+          'photos.docx',
+        ),
       )
       expect(prepared.files).toEqual([{ path: 'attachments/e2/photos.docx.txt', content: '' }])
     })
@@ -627,7 +630,10 @@ describe('prepareBuiltInConversation', () => {
 
       expect(prepared.files).toEqual([{ path: 'attachments/p1/report.pdf.txt', content: 'PDF contents' }])
       expect(prepared.prompt.text).toBe(
-        '[Attachment: "report.pdf" — saved as attachments/p1/report.pdf.txt]\n\nPDF contents',
+        withAttachmentNote(
+          '[Attachment: "report.pdf" — saved as attachments/p1/report.pdf.txt]\n\nPDF contents',
+          'report.pdf',
+        ),
       )
     })
 
