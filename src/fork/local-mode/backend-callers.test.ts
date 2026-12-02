@@ -57,6 +57,7 @@ const backendCallers = [
   'src/hooks/use-powersync-credentials-invalid-listener.ts',
   'src/integrations/google/auth.ts',
   'src/integrations/microsoft/auth.ts',
+  'src/layout/sidebar/index.tsx',
   'src/lib/analytics/anonymous-promotion-sso-bridge.ts',
   'src/lib/analytics/use-anonymous-promotion-analytics.ts',
   'src/lib/device-removal.ts',
