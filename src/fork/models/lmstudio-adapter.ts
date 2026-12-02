@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import type { ImageSupport } from '@shared/defaults/models'
+
 /* Fork-owned (metalmon / Volt). Do not upstream. */
 
 import {
@@ -103,6 +105,9 @@ export const discoverLmStudio = async (baseUrl: string, get: JsonGet): Promise<D
       const id = entry.key as string
       const capabilities = asRecord(entry.capabilities)
       const toolUse = capabilities?.trained_for_tool_use
+      // `capabilities.vision` is a boolean when reported, so the answer is definite —
+      // this is what makes a local vision model work without a probe or a declaration.
+      const vision = capabilities?.vision
       return {
         model: {
           id,
@@ -112,17 +117,21 @@ export const discoverLmStudio = async (baseUrl: string, get: JsonGet): Promise<D
         window: readContextWindow(entry),
         reasoning: readReasoning(capabilities),
         tools: typeof toolUse === 'boolean' ? toolUse : ('unknown' as const),
+        images:
+          typeof vision === 'boolean' ? ((vision ? 'supported' : 'unsupported') as ImageSupport) : ('unknown' as const),
       }
     })
 
   const window = byId(entries.map(({ model, window }) => ({ id: model.id, value: window })))
   const reasoning = byId(entries.map(({ model, reasoning }) => ({ id: model.id, value: reasoning })))
   const tools = byId(entries.map(({ model, tools }) => ({ id: model.id, value: tools })))
+  const images = byId(entries.map(({ model, images }) => ({ id: model.id, value: images })))
 
   return {
     models: entries.map(({ model }) => model),
     contextWindow: (id) => window(id) ?? 'unknown',
     reasoning: (id) => reasoning(id) ?? reasoningUnknown,
     tools: (id) => tools(id) ?? 'unknown',
+    images: (id) => images(id) ?? 'unknown',
   }
 }
