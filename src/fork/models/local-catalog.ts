@@ -7,6 +7,7 @@
 import type { AnyDrizzleDatabase } from '@/db/database-interface'
 import { getAllModels, updateModel } from '@/dal/models'
 import type { AvailableModel } from '@/settings/models/model-catalog'
+import { setCachedImageSupport } from '@/ai/image-support'
 import type { Discovery } from './discovery'
 import { discoverLocalEndpoint, type DiscoverOptions } from './local-discovery'
 import { isLocalModelProvider } from './local-providers'
@@ -84,13 +85,30 @@ export const createLocalWindowRefresh =
       // Endpoints are cached inside `discover`, so several models on one server cost one
       // call. An unreachable one rejects, and a stale window is better than none, so the
       // row is left exactly as it is.
-      let window: number | 'unknown'
+      let discovery: Discovery
       try {
-        window = (await discover(row.provider, row.url, { apiKey: row.apiKey })).contextWindow(row.model)
+        discovery = await discover(row.provider, row.url, { apiKey: row.apiKey })
       } catch (error) {
         console.warn(`Could not read the context window from ${row.provider} at ${row.url}`, error)
         continue
       }
+      /*
+       * Image support is recorded BEFORE the window's early returns, or a row whose window
+       * is already right would never get it.
+       *
+       * It goes into upstream's own cache rather than onto the row: that cache is what
+       * `getKnownImageSupport` reads, so both the composer and the agent path see it, and
+       * upstream's detection then skips its probe entirely. The engines answer outright —
+       * llama.cpp in `/props` as `modalities.vision`, LM Studio per model as
+       * `capabilities.vision` — so there is nothing to measure and nothing for an operator
+       * to declare. Before this, a local vision model resolved to "not declared" and the
+       * agent was handed a note about a page instead of the page.
+       */
+      const images = discovery.images(row.model)
+      if (images !== 'unknown') {
+        setCachedImageSupport({ provider: row.provider, url: row.url, model: row.model }, images)
+      }
+      const window = discovery.contextWindow(row.model)
       if (window === 'unknown' || window === row.contextWindow) {
         continue
       }

@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import type { ImageSupport } from '@shared/defaults/models'
+
 /* Fork-owned (metalmon / Volt). Do not upstream. */
 
 /**
@@ -47,6 +49,16 @@ export type Discovery = {
   contextWindow: (modelId: string) => number | 'unknown'
   reasoning: (modelId: string) => ReasoningAnswer
   tools: (modelId: string) => boolean | 'unknown'
+  /**
+   * Whether the server says this model reads images.
+   *
+   * Both engines answer it outright — llama.cpp in `/props` as
+   * `modalities.vision`, LM Studio per model as `capabilities.vision` — so this is
+   * read, never probed and never left to the operator to declare. It feeds
+   * upstream's own image-support cache, which is what both the composer and the
+   * agent path consult (`src/ai/image-support.ts`).
+   */
+  images: (modelId: string) => ImageSupport | 'unknown'
 }
 
 /** A reachable server that reported nothing, so every question answers "unknown". */
@@ -55,6 +67,7 @@ export const emptyDiscovery: Discovery = {
   contextWindow: () => 'unknown',
   reasoning: () => reasoningUnknown,
   tools: () => 'unknown',
+  images: () => 'unknown',
 }
 
 /**
