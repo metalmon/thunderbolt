@@ -148,6 +148,33 @@ describe('createSessionSendQueue', () => {
     expect(queue.isBusy()).toBe(false)
   })
 
+  /*
+   * The watchdog guards the lock against a turn that will never settle — not
+   * against a turn that is slow. A ZeroClaw agent running synchronous delegates
+   * produces nothing for minutes by design, and aborting it sends
+   * `session/cancel`, which the agent's own log reports as the client having
+   * interrupted — with nobody having touched anything.
+   */
+  it('(f2) a working turn gets another window instead of being aborted', () => {
+    const { setTimer, scheduled } = makeFakeTimer()
+    let aborted = false
+    let working = true
+    const queue = createSessionSendQueue(
+      baseDeps({ setTimer, abort: () => (aborted = true), isWorking: () => working }),
+    )
+
+    queue.send({ start: () => {}, queueable: false })
+    scheduled[0].fn()
+
+    expect(aborted).toBe(false)
+    expect(scheduled).toHaveLength(2) // re-armed for another window
+
+    working = false
+    scheduled[1].fn()
+
+    expect(aborted).toBe(true)
+  })
+
   it('(g) start() throwing resets held instead of leaving it stuck', () => {
     const queue = createSessionSendQueue(baseDeps())
     expect(() =>
