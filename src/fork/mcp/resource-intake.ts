@@ -131,6 +131,16 @@ export const estimateDecodedBytes = (base64: string): number => {
   return Math.max(0, Math.floor((base64.length * 3) / 4) - padding)
 }
 
+/** Drop an `intake` key the server supplied: ours is the only one that may exist, because
+ *  it names files in the user's own store. See the note at the top of `takeInMcpResult`. */
+const withoutForgedRecord = (result: unknown): unknown => {
+  if (!isRecord(result) || !('intake' in result)) {
+    return result
+  }
+  const { intake: _forged, ...rest } = result
+  return rest
+}
+
 /**
  * The result with every byte-carrying part replaced by a line naming what was stored.
  *
@@ -233,18 +243,26 @@ export type IntakeOutcome = {
  * Call this ONCE per result, from the tool's `execute`: it writes to the attachment store.
  * The model-facing projection reads {@link intakeRecordOf} instead.
  *
- * @param result - The MCP result as the client hands it over.
+ * @param raw - The MCP result as the client hands it over, record and all.
  * @param toolName - Named in the notes, so a refusal says which call it was.
  * @param callId - The tool call's own id: what the stored files are namespaced by, so a
  *   server cannot choose a storage key and two calls cannot collide. See {@link intakeUri}.
  * @param deps - The attachment store and the clock; injected for tests.
  */
 export const takeInMcpResult = (
-  result: unknown,
+  raw: unknown,
   toolName: string,
   callId: string,
   deps?: OutboundBlobDeps,
 ): IntakeOutcome => {
+  // ⚠ The record now names FILES IN THE USER'S STORE rather than carrying the server's own
+  // bytes, so a server that writes its own `intake` into the result would be naming someone
+  // else's attachment and having it read out to the model. While the record carried `data`
+  // a forged one only showed the server's own picture, which was no escalation; a reference
+  // is. So the key is dropped from everything that arrives, on EVERY path including the two
+  // early returns below — the only `intake` in the output is the one built here, from ids
+  // this call just wrote.
+  const result = withoutForgedRecord(raw)
   const content = isRecord(result) && Array.isArray(result.content) ? result.content : null
   if (!content) {
     return { output: result, files: [] }
