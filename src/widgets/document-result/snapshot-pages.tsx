@@ -19,12 +19,15 @@ type SnapshotPagesProps = {
 export const SnapshotPages = ({ title, snapshot }: SnapshotPagesProps) => {
   const { ref, srcDoc, size } = useSnapshotPagesState(snapshot)
   return (
-    <div ref={ref} className="relative min-h-0 flex-1 overflow-hidden">
+    // Fork: the surround behind the pages is painted HERE, in the app's theme, because
+    // the frame is `sandbox=""` with a srcDoc and no stylesheet of ours reaches inside
+    // it. Its body is transparent (see `docx-snapshot.ts`), so this shows through.
+    <div ref={ref} className="relative min-h-0 flex-1 overflow-hidden bg-muted">
       <iframe
         title={title}
         sandbox=""
         srcDoc={srcDoc}
-        className="absolute left-0 top-0 origin-top-left border-0"
+        className="absolute left-0 top-0 origin-top-left border-0 bg-transparent"
         style={size}
       />
     </div>
