@@ -5,6 +5,7 @@
 import type { ModelMessage } from 'ai'
 import { getAttachment } from '@/lib/file-blob-storage'
 import { blobToBase64 } from '@/lib/attachments'
+import type { ImageSupport } from '@shared/defaults/models'
 import { intakeRecordOf, type IntakeImage } from './resource-intake'
 
 /**
@@ -122,17 +123,20 @@ export const imageFollowUpMessage = (images: readonly HydratedPageImage[]): Mode
  *
  * @param messages - The messages the SDK is about to send for this step.
  * @param steps - The steps run so far; only the last one's images are handed over.
- * @param modelSeesImages - Whether this model reads images at all. False means the pages
- *   stay in the chat for the person and the model is told in words, never handed a picture
- *   it will silently ignore.
+ * @param modelSeesImages - What is KNOWN about this model reading images. Anything but a
+ *   declared `'supported'` leaves the pages in the chat for the person, with the model
+ *   told in words which of the two it was — undeclared, or declared as unable.
  */
 export const withImageFollowUp = async (
   messages: ModelMessage[],
   steps: ReadonlyArray<StepLike>,
-  modelSeesImages: boolean,
+  modelSeesImages: ImageSupport | undefined,
   deps?: FollowUpDeps,
 ): Promise<ModelMessage[]> => {
-  if (!modelSeesImages) {
+  // Only a declared "yes" gets the picture. An undeclared model is not shown one on a
+  // guess — the projection's note says it was not declared and how to declare it, which is
+  // actionable; sending an image to an endpoint that may reject the shape is not.
+  if (modelSeesImages !== 'supported') {
     return messages
   }
   const referenced = intakeImagesOfLastStep(steps)

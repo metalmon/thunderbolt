@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import type { Tool, ToolSet } from 'ai'
+import type { ImageSupport } from '@shared/defaults/models'
 import { intakeRecordOf, takeInMcpResult, textPartsOf, type OutboundBlobDeps } from './resource-intake'
 
 /**
@@ -28,13 +29,17 @@ import { intakeRecordOf, takeInMcpResult, textPartsOf, type OutboundBlobDeps } f
 
 export type WrapMcpToolsOptions = {
   /**
-   * Whether this model reads images at all.
+   * What is KNOWN about this model reading images — including "nothing".
    *
-   * One fact now, not two: the provider question went with `toolResultCarriesImages`
-   * above. A model that cannot read images is told in words how many arrived and that it
-   * is not being shown them — never handed a picture it will silently ignore.
+   * Three answers, not two, because the third is the common one in a closed perimeter:
+   * a model nobody declared resolves to `undefined`, and saying "you cannot read images"
+   * about it asserts something we did not measure. The note says which of the three it
+   * was, so an operator reading the transcript can tell "this model has no eyes" from
+   * "nobody told the client whether it has eyes" — the second is fixed by declaring
+   * `imageSupport` on the row (`backend/src/fork/models/deployment-models.ts`), and the
+   * first is not fixable at all.
    */
-  modelSeesImages: boolean
+  modelSeesImages: ImageSupport | undefined
   /** The attachment store and the clock; injected for tests. */
   deps?: OutboundBlobDeps
 }
@@ -42,6 +47,25 @@ export type WrapMcpToolsOptions = {
 // Generic in the toolset's own type: the caller hands over the map one MCP client
 // returned and merges the result back into the same slot, so widening it to `ToolSet`
 // here would make the call site unassignable.
+/**
+ * What the model is told about images that arrived. Shared with the Mini App path so both
+ * sources say the same thing.
+ *
+ * ⚠ The third case is not cosmetic. A model nobody declared resolves to `undefined`, and
+ * the note used to say "you cannot read images" about it — asserting a measurement that
+ * was never taken, and sending whoever read the transcript looking for a fault in the
+ * tool rather than for a missing declaration.
+ */
+export const imageNote = (count: number, support: ImageSupport | undefined): string => {
+  if (support === 'supported') {
+    return `${count} image(s) came with this result; they are saved to the chat and shown to you right after this, as a separate turn.`
+  }
+  if (support === 'unsupported') {
+    return `${count} image(s) came with this result and are saved to the chat, but you cannot read images — you are not being shown them.`
+  }
+  return `${count} image(s) came with this result and are saved to the chat, but whether this model can read an image has not been declared, so you are not being shown them. Say so if asked: the operator declares it on the model's catalog row.`
+}
+
 export const wrapMcpToolsWithIntake = <T extends ToolSet>(
   tools: T,
   { modelSeesImages, deps }: WrapMcpToolsOptions,
@@ -79,11 +103,7 @@ export const wrapMcpToolsWithIntake = <T extends ToolSet>(
         const spoken = [...textPartsOf(output), ...(record?.notes ?? [])]
         const images = record?.images ?? []
         if (images.length > 0) {
-          spoken.push(
-            modelSeesImages
-              ? `${images.length} image(s) came with this result; they are saved to the chat and shown to you right after this, as a separate turn.`
-              : `${images.length} image(s) came with this result and are saved to the chat, but you cannot read images — you are not being shown them.`,
-          )
+          spoken.push(imageNote(images.length, modelSeesImages))
         }
         return { type: 'content', value: spoken.map((text) => ({ type: 'text' as const, text })) }
       },
