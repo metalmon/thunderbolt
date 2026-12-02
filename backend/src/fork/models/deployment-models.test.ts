@@ -115,6 +115,61 @@ describe('parseDeploymentModels', () => {
   })
 })
 
+describe('a row may declare that its model reads images', () => {
+  /*
+   * It has to be declarable at all. The client resolves image support from the bundled
+   * map — keyed by the BUNDLED rows' ids — or from a probe only the composer runs, so a
+   * deployment row answered `undefined` forever and a page handed to the agent degraded
+   * to a note about a page, which reads as "the app cannot show pages".
+   */
+  it('collects the declaration into the map, keyed by the row id', () => {
+    const published = quiet(() =>
+      parseDeploymentModels({
+        raw: JSON.stringify([{ ...row, id: 'sherpa-qwen36-35b', imageSupport: 'supported' }]),
+        version: '',
+        bundledVersion: 11,
+      }),
+    )
+
+    expect(published?.imageSupport).toEqual({ 'sherpa-qwen36-35b': 'supported' })
+  })
+
+  /* `SharedModel` has no such field, and the row must keep matching it. */
+  it('keeps the declaration out of the row itself', () => {
+    const published = quiet(() =>
+      parseDeploymentModels({
+        raw: JSON.stringify([{ ...row, imageSupport: 'supported' }]),
+        version: '',
+        bundledVersion: 11,
+      }),
+    )
+
+    expect(published?.data[0]).not.toHaveProperty('imageSupport')
+  })
+
+  it('says nothing when no row declares anything', () => {
+    const published = quiet(() =>
+      parseDeploymentModels({ raw: JSON.stringify([row]), version: '', bundledVersion: 11 }),
+    )
+
+    expect(published?.imageSupport).toEqual({})
+  })
+
+  /* A typo must not pass as a declaration: the row is dropped, loudly, like any other
+   * invalid row — never accepted with the field ignored. */
+  it('drops a row whose declaration is not one of the two words', () => {
+    const published = quiet(() =>
+      parseDeploymentModels({
+        raw: JSON.stringify([{ ...row, imageSupport: 'yes' }]),
+        version: '',
+        bundledVersion: 11,
+      }),
+    )
+
+    expect(published).toBeNull()
+  })
+})
+
 describe('a catalog row may name a local engine', () => {
   it.each([['llamacpp'], ['lmstudio']] as const)('accepts a %s row, because a perimeter may serve one', (provider) => {
     // the client's models table and SharedModel already accept these, so a row of either

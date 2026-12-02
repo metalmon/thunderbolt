@@ -23,7 +23,7 @@
 
 import { z } from 'zod'
 
-import type { SharedModel } from '@shared/defaults/models'
+import type { ImageSupport, SharedModel } from '@shared/defaults/models'
 
 /** These rows store flags as numbers (0/1), the same way the models table does. */
 const flag = (fallback: 0 | 1) => z.coerce.number().int().min(0).max(1).default(fallback)
@@ -64,9 +64,26 @@ const modelSchema = z.object({
   vendor: z.string().nullable().default(null),
   description: z.string().nullable().default(null),
   userId: z.string().nullable().default(null),
+  /**
+   * Whether this model reads images. Declared on the ROW, beside `toolUsage`, because
+   * that is where an operator already says what a model can do.
+   *
+   * It has to be declarable at all: the client resolves image support from the bundled
+   * map (keyed by the bundled rows' own ids) or from a probe that only the composer
+   * runs — so a deployment row was `undefined` forever, and a page handed to the agent
+   * silently degraded to a note about a page. Collected out of the row below, into the
+   * `imageSupport` map that is already the transport for this fact; `SharedModel` has
+   * no such field and the row must keep matching it.
+   */
+  imageSupport: z.enum(['supported', 'unsupported']).optional(),
 })
 
-export type DeploymentModels = { version: number; data: SharedModel[] }
+export type DeploymentModels = {
+  version: number
+  data: SharedModel[]
+  /** Per-row declarations, keyed by the row's own id. Empty when none declared. */
+  imageSupport: Record<string, ImageSupport>
+}
 
 export type ParseDeploymentModelsInput = {
   /** `DEFAULT_MODELS`: the catalog rows as a JSON array. */
@@ -134,6 +151,7 @@ export const parseDeploymentModels = ({
     return null
   }
 
+  const imageSupport: Record<string, ImageSupport> = {}
   const data = container.flatMap((candidate, index) => {
     const parsed = modelSchema.safeParse(candidate)
     if (!parsed.success) {
@@ -141,7 +159,11 @@ export const parseDeploymentModels = ({
       console.error(`[models] Dropping entry ${index} — ${why}`)
       return []
     }
-    return [parsed.data satisfies SharedModel]
+    const { imageSupport: declared, ...row } = parsed.data
+    if (declared) {
+      imageSupport[row.id] = declared
+    }
+    return [row satisfies SharedModel]
   })
 
   /*
@@ -155,8 +177,12 @@ export const parseDeploymentModels = ({
     return null
   }
 
-  console.info(`[models] Publishing deployment set: version ${declared}, ${data.length} row(s)`)
-  return { version: declared, data }
+  const declaredImages = Object.keys(imageSupport).length
+  console.info(
+    `[models] Publishing deployment set: version ${declared}, ${data.length} row(s)` +
+      (declaredImages > 0 ? `, ${declaredImages} with image support declared` : ''),
+  )
+  return { version: declared, data, imageSupport }
 }
 
 /**
