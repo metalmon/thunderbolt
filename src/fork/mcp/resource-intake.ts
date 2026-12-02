@@ -42,7 +42,25 @@ export const maxIntakeItems = 64
  *  enforces (`maxOutboundBlobBytes`) and ZeroClaw's own `MAX_AGGREGATE_BLOB_BYTES`. */
 export const maxIntakeAggregateBytes = 10 * 1024 * 1024
 
-export type IntakeImage = { data: string; mediaType: string }
+/**
+ * An image the intake took in, as a REFERENCE — never the bytes.
+ *
+ * ⚠ The record travels inside the stored tool output, and the stored output is replayed
+ * into the request on every later turn: `convertToModelMessages` is called without the
+ * toolset (`src/ai/fetch.ts`), so a persisted output goes to the model as JSON. Carrying
+ * `data` here therefore shipped the whole base64 again on turn 2, turn 3 and so on — a
+ * dense A4 page of a real specification is 139-171 KB of base64 (measured 02.12.2026), so
+ * one look at a page cost that much in EVERY later request. That is the opposite of what
+ * the intake exists for.
+ *
+ * ZeroClaw solved the same thing structurally and we follow it: it does
+ * `res.remove("blob")` — the bytes are taken OUT of the result, the text keeps a path, and
+ * the image rides a separate per-turn channel (`crates/zeroclaw-tools/src/embedded_resource.rs:666`).
+ * This fork already had the same rule one file over: an attachment's persisted part keeps
+ * only the reference and the bytes are read from the store at send time
+ * (`src/lib/attachments.ts`). The intake broke it; this restores it.
+ */
+export type IntakeImage = { localFileId: string; mimeType: string }
 
 /** What the intake recorded, carried in the stored tool output so the model-facing
  *  projection can read it without running the intake again — a second run would store
@@ -113,6 +131,36 @@ export const estimateDecodedBytes = (base64: string): number => {
   return Math.max(0, Math.floor((base64.length * 3) / 4) - padding)
 }
 
+/**
+ * The result with every byte-carrying part replaced by a line naming what was stored.
+ *
+ * Both shapes the intake accepts are handled, because both carry bytes: a plain image part
+ * and a resource part (including the `{ type: 'content' }` wrapper). Anything else is
+ * passed through untouched — a text part is the server's own words and the model still
+ * gets them verbatim.
+ */
+const withoutByteCarryingParts = (result: unknown): unknown => {
+  if (!isRecord(result) || !Array.isArray(result.content)) {
+    return result
+  }
+  let taken = 0
+  const content = result.content.map((item) => {
+    const block = isRecord(item) && item.type === 'content' && isRecord(item.content) ? item.content : item
+    const carries =
+      isImagePart(item) ||
+      (isRecord(block) &&
+        block.type === 'resource' &&
+        isRecord(block.resource) &&
+        typeof block.resource.blob === 'string')
+    if (!carries) {
+      return item
+    }
+    taken += 1
+    return { type: 'text', text: `[file ${taken} saved to this chat; it is not repeated here]` }
+  })
+  return { ...result, content }
+}
+
 const kilobytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`
 
 /** The text the server itself returned, which the model still gets verbatim. */
@@ -134,7 +182,7 @@ export const intakeRecordOf = (output: unknown): IntakeRecord | null => {
     notes: notes.filter((note): note is string => typeof note === 'string'),
     images: images.filter(
       (image): image is IntakeImage =>
-        isRecord(image) && typeof image.data === 'string' && typeof image.mediaType === 'string',
+        isRecord(image) && typeof image.localFileId === 'string' && typeof image.mimeType === 'string',
     ),
   }
 }
@@ -202,7 +250,6 @@ export const takeInMcpResult = (
     return { output: result, files: [] }
   }
 
-  const images = content.filter(isImagePart)
   const byteParts = byteCarryingParts(content)
   if (byteParts.length === 0) {
     return { output: result, files: [] }
@@ -242,8 +289,21 @@ export const takeInMcpResult = (
     )
   }
 
-  const enriched = enrichToolOutputWithDeliveredFiles(result, files)
-  const record: IntakeRecord = { notes, images: images.map((p) => ({ data: p.data, mediaType: p.mimeType })) }
+  // ⚠ Take the bytes OUT of the result before it is stored, not merely out of our record.
+  // `enrichToolOutputWithDeliveredFiles` keeps the whole original result as `text`, so
+  // omitting `data` from the record alone still left the base64 in the persisted output —
+  // and the persisted output is what gets replayed into every later request. This is the
+  // half ZeroClaw does with `res.remove("blob")`: the result keeps a reference, never the
+  // picture. A test pins it by searching the serialised output for the base64 itself.
+  const enriched = enrichToolOutputWithDeliveredFiles(withoutByteCarryingParts(result), files)
+  // By mime type, not by position: the stored files come back in the order the parts were
+  // read, but matching on the type cannot drift if that ever changes.
+  const record: IntakeRecord = {
+    notes,
+    images: files
+      .filter((file) => file.mimeType.startsWith('image/'))
+      .map((file) => ({ localFileId: file.localFileId, mimeType: file.mimeType })),
+  }
   return {
     output: isRecord(enriched) ? { ...enriched, intake: record } : { value: enriched, intake: record },
     files,
