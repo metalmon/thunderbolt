@@ -6,6 +6,7 @@ import { isPiModelCandidate } from '@/acp/built-in-model-support'
 import {
   defaultModelDeepSeekV41Flash,
   defaultModelGlm53,
+  defaultModelKimiK31Pro,
   defaultModelOpenRouterFree,
   defaultModelOpus55,
   type SharedModel,
@@ -23,6 +24,7 @@ export const evalModelSlugs: Readonly<Record<string, string>> = {
   [defaultModelOpus55.id]: 'opus',
   [defaultModelDeepSeekV41Flash.id]: 'flash',
   [defaultModelGlm53.id]: 'glm',
+  [defaultModelKimiK31Pro.id]: 'kimi',
   // Fork free-tier shipped default — slugged so the "every shipped default has a
   // stable slug" guardrail holds; the eval matrix still benchmarks the references above.
   [defaultModelOpenRouterFree.id]: 'openrouter-free',
@@ -53,6 +55,7 @@ export const evalReferenceModels: ReadonlyArray<SharedModel> = [
   defaultModelOpus55,
   defaultModelDeepSeekV41Flash,
   defaultModelGlm53,
+  defaultModelKimiK31Pro,
 ]
 
 export const evalModels = deriveEvalModelMatrix(evalReferenceModels, evalModelSlugs)
