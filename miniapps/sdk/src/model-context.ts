@@ -50,10 +50,15 @@
  * reload. Don't write an app that depends on it either way.
  */
 
-/** A tool result, in WebMCP's shape. */
+/** An image a tool hands over: bare base64 and its type, the names the wire uses. */
+export type ModelContextImage = { type: 'image'; data: string; mimeType: string }
+
+/** A tool result, in WebMCP's shape, plus the images Volt carries alongside it. */
 export type ModelContextToolResult = {
   content: Array<{ type: 'text'; text: string }>
   isError?: boolean
+  /** Images the host takes into the chat. Absent on a text-only result. */
+  images?: ModelContextImage[]
 }
 
 /** A tool descriptor, in WebMCP's shape. */
@@ -132,13 +137,23 @@ export const maxToolSchemaChars = 8_192
 
 const toolNamePattern = /^[a-zA-Z0-9_-]+$/
 
-/** Text of a WebMCP result, joined. The wire carries one string, not parts. */
-export const flattenToolResult = (result: ModelContextToolResult): { content: string; isError?: boolean } => ({
+/**
+ * Text of a WebMCP result, joined — plus the images, which travel beside it.
+ *
+ * ⚠ This filtered to `type === 'text'` and nothing else, which silently deleted every
+ * image a tool handed over: the tool ran, the host got words, and the page never arrived.
+ * Nothing reported it, so it read as a fault in the app. The wire carries one string AND
+ * an optional image list now; the string half is unchanged.
+ */
+export const flattenToolResult = (
+  result: ModelContextToolResult,
+): { content: string; isError?: boolean; images?: ModelContextImage[] } => ({
   content: result.content
     .filter((part) => part.type === 'text')
     .map((part) => part.text)
     .join('\n'),
   ...(result.isError ? { isError: true } : {}),
+  ...(result.images?.length ? { images: result.images } : {}),
 })
 
 /** Wrap a plain string as a WebMCP result. */
