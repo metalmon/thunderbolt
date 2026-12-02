@@ -231,9 +231,12 @@ describe('prepareBuiltInConversation', () => {
 
   describe('with an attachment that cannot be read', () => {
     const tooBig = new Error('This spreadsheet unpacks to 180 MiB, over the 32 MiB limit for reading it.')
-    // Fork: a current-turn attachment is numbered so the reply can cite it, and an
-    // unreadable one keeps its number — the chip is in the thread either way.
-    const note = `[Attachment 1: "budget.xlsx"] [Attachment "budget.xlsx" could not be read: ${tooBig.message}]`
+    const note = `[Attachment "budget.xlsx" could not be read: ${tooBig.message}]`
+    // Fork: on the CURRENT turn the same note rides behind a number, so the reply can
+    // cite it — and an unreadable attachment keeps its number rather than letting the
+    // numbering shift with the outcome of a disk read. Earlier turns were numbered
+    // when they ran, so `note` stays bare wherever it stands for history.
+    const currentTurnNote = `[Attachment 1: "budget.xlsx"] ${note}`
     const rejectSpreadsheet = async (): Promise<never> => {
       throw tooBig
     }
@@ -270,7 +273,7 @@ describe('prepareBuiltInConversation', () => {
       )
 
       expect(prepared.prompt.text).toBe(
-        withAttachmentNote(`Compare these\n${note}\n${notesText}`, 'budget.xlsx', 'notes.txt'),
+        withAttachmentNote(`Compare these\n${currentTurnNote}\n${notesText}`, 'budget.xlsx', 'notes.txt'),
       )
       expect(prepared.files).toEqual(files)
     })
