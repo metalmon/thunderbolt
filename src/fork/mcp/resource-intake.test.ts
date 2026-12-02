@@ -66,6 +66,21 @@ describe('takeInMcpResult', () => {
     expect(outcome.files[0]?.filename).toContain('.png')
   })
 
+  it('numbers a page among the images, not among the parts', () => {
+    // A result that says what it sends — a line of text, then the page — used to name the
+    // first page `page-2.png`, because the number came from the part's position.
+    const { stored, deps } = recorder()
+
+    takeInMcpResult(
+      resultWith({ type: 'text', text: 'rendered page 1' }, imagePart('one'), imagePart('two')),
+      'render_pages',
+      'call-1',
+      deps,
+    )
+
+    expect(stored.map((f) => f.filename)).toEqual(['page-1.png', 'page-2.png'])
+  })
+
   it('refuses out loud when a result carries more items than it takes', () => {
     const { stored, deps } = recorder()
     const many = Array.from({ length: maxIntakeItems + 1 }, (_, i) => filePart(`p${i}.pdf`))

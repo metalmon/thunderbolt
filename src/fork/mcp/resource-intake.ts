@@ -91,12 +91,16 @@ const isImagePart = (part: unknown): part is ImagePart =>
  */
 const byteCarryingParts = (content: unknown[]): Array<{ blob: string; mimeType: string; suggested: string }> => {
   const out: Array<{ blob: string; mimeType: string; suggested: string }> = []
-  content.forEach((item, index) => {
+  content.forEach((item) => {
     if (isImagePart(item)) {
       out.push({
         blob: item.data,
         mimeType: item.mimeType,
-        suggested: `page-${index + 1}.${extensionFor(item.mimeType)}`,
+        // Numbered among the IMAGES, not among the parts. It used to take the part's
+        // position in `content`, and a result that names what it sends — a line of text
+        // and then the page — made the first page `page-2.png`, which reads as "I was
+        // given the second page". Reported from the office panel.
+        suggested: `page-${out.length + 1}.${extensionFor(item.mimeType)}`,
       })
       return
     }
