@@ -376,7 +376,7 @@ describe('prepareBuiltInConversation', () => {
 
       expect(prepared.prompt.text).toBe(
         withAttachmentNote(
-          '[Attachment: "notes.md" — saved as attachments/n1/notes.md]\n\n# Notes\nship it\nSummarize',
+          '[Attachment 1: "notes.md" — saved as attachments/n1/notes.md]\n\n# Notes\nship it\nSummarize',
           'notes.md',
         ),
       )
@@ -398,7 +398,7 @@ describe('prepareBuiltInConversation', () => {
       ])
       expect(prepared.prompt.text).toBe(
         withAttachmentNote(
-          '[Attachment: "spend.csv" — saved as attachments/c1/spend.tsv]\n\npayee\tamount\nHertz, LLC\t-99.5',
+          '[Attachment 1: "spend.csv" — saved as attachments/c1/spend.tsv]\n\npayee\tamount\nHertz, LLC\t-99.5',
           'spend.csv',
         ),
       )
@@ -432,7 +432,7 @@ describe('prepareBuiltInConversation', () => {
 
       expect(prepared.files).toEqual([{ path: `attachments/k1/${filename}`, content: text }])
       expect(prepared.prompt.text).toBe(
-        withAttachmentNote(`[Attachment: "${filename}" — saved as attachments/k1/${filename}]\n\n${text}`, filename),
+        withAttachmentNote(`[Attachment 1: "${filename}" — saved as attachments/k1/${filename}]\n\n${text}`, filename),
       )
     })
 
@@ -448,7 +448,7 @@ describe('prepareBuiltInConversation', () => {
       )
 
       const lines = prepared.prompt.text.split('\n')
-      expect(lines[0]).toBe('[Attachment: "big.csv" — saved as attachments/big/big.tsv]')
+      expect(lines[0]).toBe('[Attachment 1: "big.csv" — saved as attachments/big/big.tsv]')
       expect(lines).toContain('198\t396')
       expect(lines).not.toContain('199\t398')
       // Fork: the attachment-citation note sits after the preview marker, so the
@@ -477,7 +477,7 @@ describe('prepareBuiltInConversation', () => {
       ['exactly 200 lines', Array.from({ length: 200 }, (_, index) => `line ${index}`).join('\n')],
     ])('keeps %s whole', async (_what, text) => {
       expect(await promptFor(text)).toBe(
-        withAttachmentNote(`[Attachment: "notes.txt" — saved as attachments/t1/notes.txt]\n\n${text}`, 'notes.txt'),
+        withAttachmentNote(`[Attachment 1: "notes.txt" — saved as attachments/t1/notes.txt]\n\n${text}`, 'notes.txt'),
       )
     })
 
@@ -518,7 +518,7 @@ describe('prepareBuiltInConversation', () => {
 
       expect(prepared.prompt.text).toBe(
         withAttachmentNote(
-          '[Attachment: "photos.docx" — text copy at attachments/e2/photos.docx.txt. The original file is stored too: do not tell the user it did not arrive or ask them to attach it again unless run_office_script cannot find it, and confirming that you have it needs no tool call. Answer from the text copy; only when the user asks to edit it or build a file from it, list "photos.docx" (newest file with that name) or "e2" (this exact file) in run_office_script inputs]\n\n',
+          '[Attachment 1: "photos.docx" — text copy at attachments/e2/photos.docx.txt. The original file is stored too: do not tell the user it did not arrive or ask them to attach it again unless run_office_script cannot find it, and confirming that you have it needs no tool call. Answer from the text copy; only when the user asks to edit it or build a file from it, list "photos.docx" (newest file with that name) or "e2" (this exact file) in run_office_script inputs]\n\n',
           'photos.docx',
         ),
       )
@@ -591,7 +591,7 @@ describe('prepareBuiltInConversation', () => {
       expect(prepared.prompt.text).toBe(
         withAttachmentNote(
           [
-            '[Attachment: "budget.xlsx" — text copy at attachments/x1/Q1.tsv, attachments/x1/Q2_Q3.tsv. The original file is stored too: do not tell the user it did not arrive or ask them to attach it again unless run_office_script cannot find it, and confirming that you have it needs no tool call. Answer from the text copy; only when the user asks to edit it or build a file from it, list "budget.xlsx" (newest file with that name) or "x1" (this exact file) in run_office_script inputs]',
+            '[Attachment 1: "budget.xlsx" — text copy at attachments/x1/Q1.tsv, attachments/x1/Q2_Q3.tsv. The original file is stored too: do not tell the user it did not arrive or ask them to attach it again unless run_office_script cannot find it, and confirming that you have it needs no tool call. Answer from the text copy; only when the user asks to edit it or build a file from it, list "budget.xlsx" (newest file with that name) or "x1" (this exact file) in run_office_script inputs]',
             '',
             '## Sheet: Q1',
             'Row 1: Name, Cost',
@@ -638,7 +638,7 @@ describe('prepareBuiltInConversation', () => {
       expect(prepared.files).toEqual([{ path: 'attachments/p1/report.pdf.txt', content: 'PDF contents' }])
       expect(prepared.prompt.text).toBe(
         withAttachmentNote(
-          '[Attachment: "report.pdf" — saved as attachments/p1/report.pdf.txt]\n\nPDF contents',
+          '[Attachment 1: "report.pdf" — saved as attachments/p1/report.pdf.txt]\n\nPDF contents',
           'report.pdf',
         ),
       )
