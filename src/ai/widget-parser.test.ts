@@ -29,6 +29,40 @@ describe('parseContentParts', () => {
     })
   })
 
+  describe('a closing widget tag the model added', () => {
+    /*
+     * Fork: every widget is self-closing — the only form the instructions show and
+     * the only one the tag regex matches, since it requires the namespace colon. A
+     * model writing `</widget>` out of HTML habit left it as ordinary text, and the
+     * chat showed a bare `</widget>` under the rendered card.
+     */
+    it('is dropped, leaving the widget alone', () => {
+      const result = parseContentParts(
+        '<widget:weather-forecast location="Seattle" region="WA" country="USA" />\n</widget>',
+      )
+
+      expect(result).toEqual([
+        {
+          type: 'widget',
+          widget: { widget: 'weather-forecast', args: { location: 'Seattle', region: 'WA', country: 'USA' } },
+        },
+      ])
+    })
+
+    it('is dropped in its namespaced form too, and mid-text', () => {
+      const result = parseContentParts('Before</widget:ask>after')
+
+      expect(result).toEqual([{ type: 'text', content: 'Beforeafter' }])
+    })
+
+    /* A sentence that merely mentions the tag is not markup — leave it. */
+    it('leaves an unrelated angle bracket alone', () => {
+      const result = parseContentParts('a < b and c > d')
+
+      expect(result).toEqual([{ type: 'text', content: 'a < b and c > d' }])
+    })
+  })
+
   describe('weather forecast widgets', () => {
     it('parses single weather forecast visual', () => {
       const text = '<widget:weather-forecast location="Seattle" region="WA" country="USA" />'
