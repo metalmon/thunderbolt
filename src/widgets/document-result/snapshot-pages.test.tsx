@@ -36,12 +36,26 @@ describe('SnapshotPages', () => {
    * glaring slab against this app's near-black.
    */
   it('hands the frame a solid themed surround, after the snapshot style', () => {
-    renderInPanel(true, { title: 'Page.docx', width: 100 })
-    const srcdoc = screen.getByTitle('Page.docx').getAttribute('srcdoc') ?? ''
+    // The colour is read off the host, which in a bare test render has no theme at all.
+    document.documentElement.style.setProperty('--color-muted', 'oklch(0.27 0 0)')
+    try {
+      renderInPanel(true, { title: 'Page.docx', width: 100 })
+      const srcdoc = screen.getByTitle('Page.docx').getAttribute('srcdoc') ?? ''
 
-    expect(srcdoc).toContain('body { background:')
-    expect(srcdoc).not.toContain('transparent')
-    expect(srcdoc.lastIndexOf('body { background:')).toBeGreaterThan(srcdoc.indexOf('<p>Page</p>'))
+      expect(srcdoc).toContain('body { background: oklch(0.27 0 0); }')
+      expect(srcdoc).not.toContain('transparent')
+      expect(srcdoc.lastIndexOf('body { background:')).toBeGreaterThan(srcdoc.indexOf('<p>Page</p>'))
+    } finally {
+      document.documentElement.style.removeProperty('--color-muted')
+    }
+  })
+
+  /* Degrading to nothing leaves upstream's own grey in the snapshot's head, which is a
+   * worse colour but a real one — `background: ;` would paint the frame white. */
+  it('says nothing when the host has no theme to read', () => {
+    renderInPanel(true, { title: 'Bare.docx', width: 100 })
+
+    expect(screen.getByTitle('Bare.docx').getAttribute('srcdoc') ?? '').not.toContain('body { background:')
   })
 
   afterEach(() => {
