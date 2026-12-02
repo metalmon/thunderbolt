@@ -70,7 +70,7 @@ describe('imageFollowUpMessage', () => {
 
 describe('withImageFollowUp', () => {
   it('appends the turn that shows the page to a model which reads images', async () => {
-    const next = await withImageFollowUp(messages, [stepWithImages(png)], true, store)
+    const next = await withImageFollowUp(messages, [stepWithImages(png)], 'supported', store)
 
     expect(next).toHaveLength(2)
     expect(next[1]?.role).toBe('user')
@@ -80,7 +80,7 @@ describe('withImageFollowUp', () => {
    * stored output has none to replay on the next turn. */
   it('reads the bytes from the store, by the id the record carries', async () => {
     const read: string[] = []
-    const next = await withImageFollowUp(messages, [stepWithImages(png)], true, {
+    const next = await withImageFollowUp(messages, [stepWithImages(png)], 'supported', {
       read: async (id) => {
         read.push(id)
         return { blob: new Blob(['hello']) }
@@ -96,7 +96,12 @@ describe('withImageFollowUp', () => {
   /* A preview whose file has gone must not fail the send: the note still goes, and
    * answering without having looked beats not answering at all. */
   it('drops a page the store no longer has, and keeps the turn', async () => {
-    const next = await withImageFollowUp(messages, [stepWithImages({ ...png, localFileId: 'gone' })], true, store)
+    const next = await withImageFollowUp(
+      messages,
+      [stepWithImages({ ...png, localFileId: 'gone' })],
+      'supported',
+      store,
+    )
 
     expect(next).toBe(messages)
   })
@@ -104,13 +109,21 @@ describe('withImageFollowUp', () => {
   /* A model that cannot read images is told in words by the projection; handing it a
    * picture it will silently ignore would be pretending. */
   it('shows nothing to a model that cannot read images', async () => {
-    const next = await withImageFollowUp(messages, [stepWithImages(png)], false, store)
+    const next = await withImageFollowUp(messages, [stepWithImages(png)], 'unsupported', store)
+
+    expect(next).toBe(messages)
+  })
+
+  /* Undeclared is not a yes: the projection's note says it was never declared, which an
+   * operator can act on, and no picture is sent on a guess. */
+  it('shows nothing when nobody declared whether the model reads images', async () => {
+    const next = await withImageFollowUp(messages, [stepWithImages(png)], undefined, store)
 
     expect(next).toBe(messages)
   })
 
   it('does nothing when the step returned no images', async () => {
-    const next = await withImageFollowUp(messages, [{ toolResults: [{ output: {} }] }], true, store)
+    const next = await withImageFollowUp(messages, [{ toolResults: [{ output: {} }] }], 'supported', store)
 
     expect(next).toBe(messages)
   })
