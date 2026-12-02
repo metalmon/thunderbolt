@@ -35,7 +35,7 @@ describe('hasOpenToolCall', () => {
   })
 
   it('ignores anything that is not the assistant answering', () => {
-    expect(hasOpenToolCall([{ role: 'user', parts: [{ type: 'text', text: 'go' }] }])).toBe(false)
+    expect(hasOpenToolCall([{ role: 'user', parts: [{ type: 'text' }] }])).toBe(false)
     expect(hasOpenToolCall([])).toBe(false)
   })
 })
