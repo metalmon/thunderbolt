@@ -484,4 +484,22 @@ describe('flattenToolResult', () => {
 
     expect(flattenToolResult(mixed)).toEqual({ content: 'kept' })
   })
+
+  /*
+   * Images do have somewhere to go now: their own field beside the string. This used to
+   * be the silent loss — the tool ran, the host got words, the page never arrived, and
+   * nothing anywhere said so.
+   */
+  it('carries images beside the text instead of deleting them', () => {
+    const page = { type: 'image' as const, data: 'aGVsbG8=', mimeType: 'image/png' }
+
+    expect(flattenToolResult({ content: [{ type: 'text', text: 'page 1 of 10' }], images: [page] })).toEqual({
+      content: 'page 1 of 10',
+      images: [page],
+    })
+  })
+
+  it('says nothing about images when a tool handed none over', () => {
+    expect(flattenToolResult({ content: [{ type: 'text', text: 'done' }], images: [] })).toEqual({ content: 'done' })
+  })
 })

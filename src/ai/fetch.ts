@@ -852,6 +852,10 @@ export const prepareAiRequestConfig = async ({
           tools: miniAppSnapshot.tools,
           invoke: invokeTool,
           requestApproval: (tool, args) => requestMiniAppApproval({ chatThreadId, app: miniApp, tool, args }),
+          // Fork: a page an app hands over goes through the same intake an MCP server's
+          // files use, and is shown to the model as a following turn — see
+          // src/fork/mcp/resource-intake.ts.
+          modelSeesImages: getKnownImageSupport(model) === 'supported',
         })
       : {}
   // Tracked, not just counted: a tool skipped for a name conflict is not
