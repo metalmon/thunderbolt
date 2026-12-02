@@ -664,6 +664,52 @@ describe('createTranslator — haystack metadata', () => {
   })
 })
 
+describe('createTranslator — text around a tool call', () => {
+  /*
+   * Fork: an agent speaks, calls a tool, then speaks again. Both halves used to
+   * land in ONE part, concatenated with nothing between them — the chat read
+   * "...have text:This PDF has text." The agent sends no trailing newline, and
+   * the part is what the renderer draws, so the break has to be made here.
+   */
+  it('ends the text part at a tool call, so what follows is a part of its own', async () => {
+    const { emit, chunks } = collect()
+    const t = createTranslator(emit, { textDeltaThrottleMs: 0 })
+    t.start()
+    t.handle(notification({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Let me check:' } }))
+    t.handle(notification({ sessionUpdate: 'tool_call', toolCallId: 'tc1', title: 'read', rawInput: {} }))
+    t.handle(
+      notification({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'This one has text.' } }),
+    )
+    await act(async () => {
+      await getClock().tickAsync(200)
+    })
+    t.finish()
+
+    const text = chunks.filter((chunk) => chunk.type.startsWith('text-'))
+
+    expect(text).toEqual([
+      { type: 'text-start', id: 'acp-text-0' },
+      { type: 'text-delta', id: 'acp-text-0', delta: 'Let me check:' },
+      { type: 'text-end', id: 'acp-text-0' },
+      { type: 'text-start', id: 'acp-text-0-1' },
+      { type: 'text-delta', id: 'acp-text-0-1', delta: 'This one has text.' },
+      { type: 'text-end', id: 'acp-text-0-1' },
+    ])
+  })
+
+  /* Reasoning grouping belongs to `reasoning-group` and `fork/perf`; a tool call
+   * must not regroup their blocks. */
+  it('leaves an open reasoning part alone', () => {
+    const { emit, chunks } = collect()
+    const t = createTranslator(emit, { textDeltaThrottleMs: 0 })
+    t.start()
+    t.handle(notification({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'thinking' } }))
+    t.handle(notification({ sessionUpdate: 'tool_call', toolCallId: 'tc1', title: 'read', rawInput: {} }))
+
+    expect(chunks.some((chunk) => chunk.type === 'reasoning-end')).toBe(false)
+  })
+})
+
 describe('createTranslator — compaction timeline entities', () => {
   const snapshot: AcpCompaction = { agentId: 'agent', sessionId: 's', compactionId: 'c', status: 'in_progress' }
 
