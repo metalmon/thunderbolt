@@ -476,11 +476,13 @@ export const defaultSkillRuMap: Skill = {
 }
 
 /* Офисные навыки, приехали в 0.1.174. Построены НА апстримных записях, а не скопированы:
- * переводятся только имя и описание, которые читает человек, а идентификатор и модельная
- * часть берутся у апстрима и потому не могут разойтись. `run_office_script` — имя
+ * переводятся имя, описание и слаг, которые читает и набирает человек, а идентификатор и
+ * модельная часть берутся у апстрима и потому не могут разойтись. Слаг кириллический, как
+ * у всех записей этой таблицы (см. `skills-ru.test.ts`). `run_office_script` — имя
  * инструмента, его не переводим. */
 export const defaultSkillRuOfficeDocx: Skill = {
   ...defaultSkillOfficeDocx,
+  name: 'документ',
   label: 'Документы Word',
   description:
     'Загрузить перед вызовом run_office_script, чтобы создать или изменить документ Word (.docx), в том числе по вложенному образцу.',
@@ -488,6 +490,7 @@ export const defaultSkillRuOfficeDocx: Skill = {
 
 export const defaultSkillRuOfficeXlsx: Skill = {
   ...defaultSkillOfficeXlsx,
+  name: 'таблица',
   label: 'Книги Excel',
   description:
     'Загрузить перед вызовом run_office_script, чтобы создать или изменить книгу Excel (.xlsx или .xlsm) — с формулами, диаграммами и условным оформлением.',
@@ -495,6 +498,7 @@ export const defaultSkillRuOfficeXlsx: Skill = {
 
 export const defaultSkillRuOfficePptx: Skill = {
   ...defaultSkillOfficePptx,
+  name: 'презентация',
   label: 'Презентации PowerPoint',
   description:
     'Загрузить перед вызовом run_office_script, чтобы создать или изменить презентацию PowerPoint (.pptx) — с макетами слайдов, анимацией и переходами.',
