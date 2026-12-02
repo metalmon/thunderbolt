@@ -162,12 +162,22 @@ const officeMimeTypes = new Set([docxMime, xlsxMime, pptxMime])
  * workspace has, reads it: only for an edit or a new file built from it. Measure any change
  * to this wording on real models: close rewordings changed how often they told the user the file had not arrived.
  */
-const workspaceAttachment = (data: AttachmentData, files: WorkspaceFile[], preview: string): PreparedPart => {
+const workspaceAttachment = (
+  data: AttachmentData,
+  files: WorkspaceFile[],
+  preview: string,
+  /** Fork: the number the reply cites this file as, or 0 for an earlier turn. This label is
+   *  built here rather than by `prepareAttachment`'s, so without this the workspace path —
+   *  every attachment on a turn that HAS the office tools — lost its number and a `[N]` in
+   *  the reply resolved to nothing. */
+  citation = 0,
+): PreparedPart => {
   const paths = files.map((file) => file.path).join(', ')
   const name = promptFileName(data.filename)
+  const numbered = citation > 0 ? `Attachment ${citation}` : 'Attachment'
   const label = officeMimeTypes.has(data.mimeType)
-    ? `[Attachment: ${name} — text copy at ${paths}. The original file is stored too: do not tell the user it did not arrive or ask them to attach it again unless ${officeScriptToolName} cannot find it, and confirming that you have it needs no tool call. Answer from the text copy; only when the user asks to edit it or build a file from it, list ${name} (newest file with that name) or "${data.localFileId}" (this exact file) in ${officeScriptToolName} inputs]`
-    : `[Attachment: ${name} — saved as ${paths}]`
+    ? `[${numbered}: ${name} — text copy at ${paths}. The original file is stored too: do not tell the user it did not arrive or ask them to attach it again unless ${officeScriptToolName} cannot find it, and confirming that you have it needs no tool call. Answer from the text copy; only when the user asks to edit it or build a file from it, list ${name} (newest file with that name) or "${data.localFileId}" (this exact file) in ${officeScriptToolName} inputs]`
+    : `[${numbered}: ${name} — saved as ${paths}]`
   return {
     text: `${label}\n\n${previewText(preview)}`,
     images: [],
@@ -199,6 +209,7 @@ const xlsxAttachment = async (
   dir: string,
   file: StoredFile,
   deps: BuiltInConversationDeps,
+  citation: number,
 ): Promise<PreparedPart> => {
   const sheets = await deps.readXlsxSheets(file)
   const used = new Set<string>()
@@ -207,7 +218,7 @@ const xlsxAttachment = async (
     used.add(name)
     return { path: `${dir}/${name}.tsv`, content: toTsv(sheet.rows) }
   })
-  return workspaceAttachment(data, files, sheetsToText(sheets))
+  return workspaceAttachment(data, files, sheetsToText(sheets), citation)
 }
 
 /**
@@ -221,14 +232,17 @@ const textAttachment = async (
   file: StoredFile,
   options: BuiltInConversationOptions,
   deps: BuiltInConversationDeps,
-  /** Fork: how to render the attachment's own line. The current turn passes a numbered
-   *  label so `[N]` in the reply resolves; earlier turns keep the plain one. */
-  label: (name: string, text?: string) => string = attachmentText,
+  /** Fork: the number the reply cites this file as, so `[N]` resolves; 0 for an earlier
+   *  turn, which was numbered when it ran. Every label this function reaches, the
+   *  workspace ones included, is built from it. */
+  citation = 0,
 ): Promise<PreparedPart | null> => {
+  const label = (name: string, text?: string) =>
+    citation > 0 ? numberedAttachmentText(name, citation, text) : attachmentText(name, text)
   const { filename, localFileId, mimeType } = data
   const dir = `attachments/${safeSegment(localFileId)}`
   if (options.workspace && mimeType === xlsxMime) {
-    return xlsxAttachment(data, dir, file, deps)
+    return xlsxAttachment(data, dir, file, deps, citation)
   }
   const text = await extractAttachmentText(file, mimeType, deps)
   if (text === null) {
@@ -241,10 +255,15 @@ const textAttachment = async (
   const name = safeSegment(filename)
   const tsv = mimeType === 'text/csv' || /\.csv$/i.test(filename) ? csvToTsv(text) : null
   if (tsv !== null) {
-    return workspaceAttachment(data, [{ path: `${dir}/${name.replace(/\.csv$/i, '')}.tsv`, content: tsv }], tsv)
+    return workspaceAttachment(
+      data,
+      [{ path: `${dir}/${name.replace(/\.csv$/i, '')}.tsv`, content: tsv }],
+      tsv,
+      citation,
+    )
   }
   const path = isPlainTextMime(mimeType) ? `${dir}/${name}` : `${dir}/${name}.txt`
-  return workspaceAttachment(data, [{ path, content: text }], text)
+  return workspaceAttachment(data, [{ path, content: text }], text, citation)
 }
 
 /** Map one attachment reference to Pi-supported prompt text, image blocks, and workspace files. */
@@ -290,7 +309,7 @@ const prepareAttachment = async (
   }
 
   if (mode === 'text') {
-    const prepared = await textAttachment(part.data, file, options, deps, label)
+    const prepared = await textAttachment(part.data, file, options, deps, isCurrentTurn ? citationIndex : 0)
     if (prepared) {
       return prepared
     }
@@ -306,7 +325,8 @@ const prepareAttachment = async (
 
   // Pi has no native document/file content block. Prefer local text extraction
   // for PDF/docx even when legacy delivery would send raw bytes.
-  const prepared = mode === 'text' ? null : await textAttachment(part.data, file, options, deps, label)
+  const prepared =
+    mode === 'text' ? null : await textAttachment(part.data, file, options, deps, isCurrentTurn ? citationIndex : 0)
   if (prepared) {
     return prepared
   }
