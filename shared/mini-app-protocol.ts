@@ -867,6 +867,18 @@ export const identifyResultSchema = z.object({
 export type IdentifyResult = z.infer<typeof identifyResultSchema>
 
 /** Guest's answer to `tools/call`. */
+/**
+ * How many images one tool result may hand over, and how long each may be.
+ *
+ * Lower than the MCP intake's own 64 parts / 10 MiB on purpose: a mini app's result
+ * crosses one `postMessage` as a JSON string inside a call the bridge times out after 15
+ * seconds (`use-mini-app-bridge.ts`), so ten megabytes could not arrive at all. Four
+ * pages is what the office panel renders at most, and a dense A4 page at 150 dpi measured
+ * 139-171 KB of base64 — four of them are ~500 KB, inside this with room to spare.
+ */
+export const maxToolImages = 4
+export const maxToolImageChars = 4 * 1024 * 1024
+
 export const toolsCallResultSchema = z.object({
   // Clamped, and this one lied to the model when it rejected: a tool returning a
   // large export ran, mutated the app, succeeded — and the host told the model
@@ -875,6 +887,36 @@ export const toolsCallResultSchema = z.object({
   content: clampedString(100_000),
   /** True when the tool failed; the host surfaces the content as an error. */
   isError: z.boolean().optional(),
+  /**
+   * Images the tool is handing over — a rendered document page, typically.
+   *
+   * A SEPARATE field rather than parts inside `content`, deliberately. `content` keeps
+   * its string shape, so every app that returns one is untouched and the host does not
+   * have to branch inside a union to find out what it was given. An app may return a
+   * string on one call and a string plus images on the next; nothing is remembered
+   * between calls.
+   *
+   * The host takes the bytes into the attachment store and shows the model a reference,
+   * exactly as it does for an MCP server's files — the model is then shown the picture
+   * as a following turn, because whatever sits in a tool result is persisted and
+   * replayed into every later request.
+   *
+   * ⚠ `data` is bounded with `.max()`, which REJECTS, not `clampedString`, which
+   * truncates: a silently shortened base64 still decodes partially, which is the worst
+   * available failure — a corrupt page that looks like a real one.
+   */
+  images: z
+    .array(
+      z.object({
+        type: z.literal('image'),
+        /** Bare base64, no `data:` prefix. */
+        data: z.string().max(maxToolImageChars),
+        /** `mimeType`, the name MCP uses on the wire — the intake keys on it. */
+        mimeType: clampedString(100),
+      }),
+    )
+    .max(maxToolImages)
+    .optional(),
 })
 
 export type MiniAppToolCallResult = z.infer<typeof toolsCallResultSchema>
