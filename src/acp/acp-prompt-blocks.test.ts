@@ -102,13 +102,18 @@ describe('buildPromptBlocks — no embeddedContext', () => {
       failingXlsx,
     )) as Block[]
 
-    // Fork: the readable file's marker is its own block, so the note for the unreadable
-    // one sits between the text and that marker.
-    expect(blocks).toHaveLength(4)
+    // Fork: every file of this turn keeps its number, readable or not — the chip is in the
+    // thread either way, and numbering that shifted with the outcome of a disk read would
+    // move the number the reply already cited. Each marker is its own block, and the note
+    // for the unreadable one follows its marker.
+    expect(blocks).toHaveLength(5)
     expect(blocks[0]?.text).toContain('hi')
-    expect(blocks[1]?.text).toBe(`[Attachment "budget.xlsx" could not be read: ${tooBig.message}]`)
-    expect(blocks[2]).toEqual({ type: 'text', text: '[Attachment 1: doc.pdf]' })
-    expect(blocks[3]?.text).toBe('EXTRACTED PDF TEXT')
+    expect(blocks[0]?.text).toContain('[1] "budget.xlsx"')
+    expect(blocks[0]?.text).toContain('[2] "doc.pdf"')
+    expect(blocks[1]).toEqual({ type: 'text', text: '[Attachment 1: "budget.xlsx"]' })
+    expect(blocks[2]?.text).toBe(`[Attachment "budget.xlsx" could not be read: ${tooBig.message}]`)
+    expect(blocks[3]).toEqual({ type: 'text', text: '[Attachment 2: "doc.pdf"]' })
+    expect(blocks[4]?.text).toBe('EXTRACTED PDF TEXT')
   })
 
   test('with no attachments, returns a single text block (no note)', async () => {
@@ -173,10 +178,12 @@ describe('buildPromptBlocks — embeddedContext', () => {
     }
     const blocks = (await buildPromptBlocks(initWith([textPart('hi'), pdf()]), undefined, true, failingDeps)) as Block[]
 
-    expect(blocks).toEqual([
-      { type: 'text', text: 'hi' },
-      { type: 'text', text: `[Attachment "doc.pdf" could not be read: ${readFailure.message}]` },
-    ])
+    // Fork: it keeps its number here too, and the first block still names it.
+    expect(blocks).toHaveLength(3)
+    expect(blocks[0]?.text).toContain('hi')
+    expect(blocks[0]?.text).toContain('[1] "doc.pdf"')
+    expect(blocks[1]).toEqual({ type: 'text', text: '[Attachment 1: "doc.pdf"]' })
+    expect(blocks[2]?.text).toBe(`[Attachment "doc.pdf" could not be read: ${readFailure.message}]`)
   })
 })
 
