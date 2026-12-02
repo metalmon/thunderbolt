@@ -30,16 +30,18 @@ const renderInPanel = (zoomFits: boolean, ...snapshots: { title: string; width: 
 describe('SnapshotPages', () => {
   /*
    * Fork: the frame is `sandbox=""` with a srcDoc, so no stylesheet of ours reaches
-   * inside it and the surround behind the pages has to be painted out here. Before
-   * this it was a literal `background: gray` in the srcDoc — Word's and Acrobat's own
-   * light chrome, a glaring slab against this app's near-black.
+   * inside it and the surround behind the pages arrives WITH the document — a solid
+   * colour from the host theme, appended last so it wins on cascade order. Upstream's
+   * own `background: gray` is Word's and Acrobat's light chrome and reads as a
+   * glaring slab against this app's near-black.
    */
-  it('paints the surround behind the pages in the app theme, not a literal grey', () => {
+  it('hands the frame a solid themed surround, after the snapshot style', () => {
     renderInPanel(true, { title: 'Page.docx', width: 100 })
-    const frame = screen.getByTitle('Page.docx')
+    const srcdoc = screen.getByTitle('Page.docx').getAttribute('srcdoc') ?? ''
 
-    expect(frame.parentElement?.className).toContain('bg-muted')
-    expect(frame.getAttribute('srcdoc') ?? '').not.toContain('background: gray')
+    expect(srcdoc).toContain('body { background:')
+    expect(srcdoc).not.toContain('transparent')
+    expect(srcdoc.lastIndexOf('body { background:')).toBeGreaterThan(srcdoc.indexOf('<p>Page</p>'))
   })
 
   afterEach(() => {

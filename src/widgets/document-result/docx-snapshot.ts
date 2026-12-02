@@ -163,11 +163,7 @@ export const renderDocxSnapshot = (blob: Blob): Promise<DocumentSnapshot> =>
     const width = pagesWidth(wrapper)
     return {
       head:
-        // Fork: transparent, so the surround behind the pages is the app's own muted
-        // surface (`SnapshotPages` paints it) and follows the theme. A literal mid grey
-        // is what Word and Acrobat use on their own light chrome; against this app's
-        // near-black it reads as a glaring slab.
-        '<style>body { margin: 0; background: transparent; } svg { overflow: visible; }</style>' +
+        '<style>body { margin: 0; background: gray; } svg { overflow: visible; }</style>' +
         styles.map(styleMarkup).join(''),
       body: wrapper.outerHTML,
       width,

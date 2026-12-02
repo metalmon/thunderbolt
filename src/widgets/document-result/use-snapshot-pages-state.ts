@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { usePreviewSurroundStyle } from '@/fork/documents/preview-surround'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useViewSize } from '@/hooks/use-view-size'
 import { useRef, useState } from 'react'
@@ -25,7 +26,7 @@ export const useSnapshotPagesState = (snapshot: Extract<DocumentSnapshot, { kind
       ? { width: snapshot.width, height: view.height / scale, transform: `scale(${scale})` }
       : { width: '100%', height: '100%' }
   // A style after the end of the markup still applies: the parser moves it into the body.
-  const srcDoc = snapshot.html + pagesStyle
+  const srcDoc = snapshot.html + pagesStyle + usePreviewSurroundStyle()
 
   return { ref, srcDoc, size }
 }
