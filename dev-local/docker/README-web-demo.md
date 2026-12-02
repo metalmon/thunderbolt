@@ -13,7 +13,8 @@ by `dev-local/rebuild-master.ps1`.
 | Var | Default | Meaning |
 |---|---|---|
 | `PUBLIC_URL` | `http://localhost:3000` | Public origin the demo is served from. Set to your tunnel URL for external access. Drives `APP_URL`, `BETTER_AUTH_URL`, `TRUSTED_ORIGINS`, `CORS_ORIGINS`, and `POWERSYNC_URL` for the compose backend. |
-| `WEB_PORT` | `3000` | Host port the web container's nginx (`:80`) is published on. |
+| `WEB_PORT` | `3000` | Host port the web container is published on. |
+| `WEB_CONTAINER_PORT` | `80` | Port the web container listens on INSIDE. Leave it alone for the local build; set it to `8080` when running the published image (see below). |
 | `KEYCLOAK_PUBLIC_URL` | `http://localhost:8180` | Keycloak's **own** browser-facing origin (upstream OIDC recipe: `OIDC_ISSUER` = the keycloak service's `KC_HOSTNAME`). Local uses the published `:8180`; for remote access set it to Keycloak's own tunnel/domain (a **second** tunnel to `:8180`) — Keycloak keeps its own origin rather than riding the app tunnel. Only when `AUTH_MODE=oidc`. |
 | `OPENROUTER_API_KEYS` | _(empty)_ | Comma-separated OpenRouter API keys for the free system models. The backend injects them server-side and rotates on rate-limit. Use keys from **different OpenRouter accounts** for the free-tier limit to actually multiply. Empty ⇒ the models return 503 on use. |
 | `OPENROUTER_FREE_RPM` | `10` | Per-user requests/minute cap on the free models (in-memory throttle). |
@@ -34,6 +35,28 @@ PUBLIC_URL=http://localhost:3000 \
 ```
 
 Open http://localhost:3000 — an anonymous session is created automatically.
+
+### Running the published image instead of building
+
+The `web` service builds from `dev-local/docker/web.Dockerfile`, whose nginx runs as
+root and listens on **80**. The image published to GHCR
+(`ghcr.io/metalmon/thunderbolt/thunderbolt-frontend`) is built from
+`deploy/docker/frontend.Dockerfile`, runs **unprivileged**, and therefore listens on
+**8080** — a port above 1024 is the whole reason for the difference.
+
+To bring the stack up on the published image, retag it over this service's name and
+set the port it listens on:
+
+```bash
+docker pull ghcr.io/metalmon/thunderbolt/thunderbolt-frontend:latest
+docker tag ghcr.io/metalmon/thunderbolt/thunderbolt-frontend:latest bucher-thunderbolt-web:latest
+WEB_CONTAINER_PORT=8080 docker compose up -d
+```
+
+⚠ Without `WEB_CONTAINER_PORT` the container starts, nginx logs its workers happily,
+and every connection is refused — there is no error anywhere saying the published
+port is wrong, so it reads as a network fault. `VOLT_TLS_UPSTREAM_PORT` follows the
+same variable, so the TLS terminator in front keeps reaching it.
 
 ## Through a tunnel
 
