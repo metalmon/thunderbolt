@@ -75,6 +75,7 @@ import { applyAcpSessionEvent, getAcpCompactions } from './acp-session-events'
 import { deriveToolKey, findAllowOption, useChatStore, type ChatSession } from './chat-store'
 import { applyEmittingAgentStamp } from '@/fork/zeroclaw/canvas-emitting-agent'
 import { createSessionSendQueue } from '@/fork/chat/session-send-queue'
+import { hasOpenToolCall } from '@/fork/chat/turn-liveness'
 
 export const maxRetries = 3
 const baseRetryDelayMs = 2000
@@ -1070,6 +1071,10 @@ export const createChatInstance = (
       const timeoutId = setTimeout(fn, ms)
       return () => clearTimeout(timeoutId)
     },
+    // Fork: a turn waiting on a tool call is working, not hung — an agent running
+    // synchronous delegates is silent for as long as they take. See
+    // src/fork/chat/turn-liveness.ts.
+    isWorking: () => hasOpenToolCall(instance.messages),
     watchdogMs: 120_000,
     maxQueued: 3,
   })
