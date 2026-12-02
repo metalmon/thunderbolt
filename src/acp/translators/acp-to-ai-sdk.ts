@@ -392,6 +392,7 @@ export const createTranslator = (emit: (chunk: AiSdkChunk) => void, options: Tra
         return
       }
       case 'tool_call': {
+        closeTextPart()
         toolStartTimes.set(update.toolCallId, now())
         emit({
           type: 'tool-input-start',
@@ -431,6 +432,31 @@ export const createTranslator = (emit: (chunk: AiSdkChunk) => void, options: Tra
   const start = (): void => {
     emit({ type: 'start' })
     emit({ type: 'start-step' })
+  }
+
+  /**
+   * Fork: end the open text part, so what the agent says next becomes a part of
+   * its own.
+   *
+   * An agent speaks, calls a tool, then speaks again — and both halves landed in
+   * ONE part, concatenated with nothing between them: "…есть ли в них
+   * текст:Этот PDF имеет текст." The agent sends no trailing newline (it is
+   * writing two separate messages, not one), and the part is what the renderer
+   * draws, so the join has to be made here. The mechanism already existed for
+   * compaction, which splits the same way; tool calls were simply never wired to
+   * it.
+   *
+   * Text only: reasoning grouping is a separate question that `reasoning-group`
+   * and `fork/perf` own, and closing it here would regroup their blocks too.
+   */
+  const closeTextPart = (): void => {
+    flushThrottle(textThrottle)
+    if (!textStarted) {
+      return
+    }
+    emit({ type: 'text-end', id: textThrottle.id })
+    textStarted = false
+    textPart++
   }
 
   const closeParts = (): void => {
