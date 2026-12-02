@@ -140,12 +140,16 @@ export const createMiniAppTools = ({
          * one the intake reads — `content` parts with `mimeType` — so there is one parser
          * for both sources rather than a second one here.
          */
-        return takeInMcpResult(
+        const taken = takeInMcpResult(
           { content: [{ type: 'text', text: content }, ...images] },
           declared.name,
           options.toolCallId,
           intakeDeps,
-        ).output
+        )
+        // Wait for the store: the chip renders as soon as this output does, and the card
+        // that draws the page reads the store once, with no retry.
+        await taken.written
+        return taken.output
       },
       /*
        * Fork: the projection exists only to speak the intake's notes. A result that
