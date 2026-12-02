@@ -28,6 +28,20 @@ const renderInPanel = (zoomFits: boolean, ...snapshots: { title: string; width: 
 }
 
 describe('SnapshotPages', () => {
+  /*
+   * Fork: the frame is `sandbox=""` with a srcDoc, so no stylesheet of ours reaches
+   * inside it and the surround behind the pages has to be painted out here. Before
+   * this it was a literal `background: gray` in the srcDoc — Word's and Acrobat's own
+   * light chrome, a glaring slab against this app's near-black.
+   */
+  it('paints the surround behind the pages in the app theme, not a literal grey', () => {
+    renderInPanel(true, { title: 'Page.docx', width: 100 })
+    const frame = screen.getByTitle('Page.docx')
+
+    expect(frame.parentElement?.className).toContain('bg-muted')
+    expect(frame.getAttribute('srcdoc') ?? '').not.toContain('background: gray')
+  })
+
   afterEach(() => {
     cleanup()
     restoreViewport()
