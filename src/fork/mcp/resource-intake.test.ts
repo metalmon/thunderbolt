@@ -151,7 +151,7 @@ describe('wrapMcpToolsWithIntake', () => {
     const { stored, deps } = recorder()
     const tools = wrapMcpToolsWithIntake(
       { get_source_file: toolReturning(resultWith(filePart('spec.pdf'))) } as unknown as ToolSet,
-      { imagesReachModel: false, deps },
+      { modelSeesImages: false, deps },
     )
 
     const output = await tools.get_source_file.execute?.({}, { toolCallId: 'c1', messages: [] })
@@ -160,12 +160,12 @@ describe('wrapMcpToolsWithIntake', () => {
     expect(stored).toHaveLength(1)
   })
 
-  it('counts an image in words where the path cannot carry one', async () => {
+  it('counts an image in words for a model that cannot read images', async () => {
     const { deps } = recorder()
     const tools = wrapMcpToolsWithIntake(
       { render_pages: toolReturning(resultWith(imagePart())) } as unknown as ToolSet,
       {
-        imagesReachModel: false,
+        modelSeesImages: false,
         deps,
       },
     )
@@ -176,25 +176,46 @@ describe('wrapMcpToolsWithIntake', () => {
     }
 
     expect(projected.value.every((part) => part.type === 'text')).toBe(true)
-    expect(projected.value.map((p) => p.text).join(' ')).toContain('cannot carry an image')
+    expect(projected.value.map((p) => p.text).join(' ')).toContain('you cannot read images')
   })
 
-  it('hands the image over where the path can carry one', async () => {
+  /*
+   * The projection is TEXT on every provider, including the ones whose path could carry an
+   * image inside a result. Whatever sits in a tool result is persisted with the message and
+   * replayed into every later request, so handing the bytes over here cost a dense page's
+   * 139-171 KB of base64 again on turn 2, turn 3 and so on. The picture rides the following
+   * `user` turn instead — ZeroClaw's own split.
+   */
+  it('never puts the image inside the result, even for a model that reads images', async () => {
     const { deps } = recorder()
     const tools = wrapMcpToolsWithIntake(
       { render_pages: toolReturning(resultWith(imagePart())) } as unknown as ToolSet,
-      {
-        imagesReachModel: true,
-        deps,
-      },
+      { modelSeesImages: true, deps },
     )
 
     const output = await tools.render_pages.execute?.({}, { toolCallId: 'c1', messages: [] })
     const projected = tools.render_pages.toModelOutput?.({ output } as never) as {
-      value: Array<{ type: string; mediaType?: string }>
+      value: Array<{ type: string; text?: string }>
     }
 
-    const image = projected.value.find((part) => part.type === 'image-data')
-    expect(image?.mediaType).toBe('image/png')
+    expect(projected.value.every((part) => part.type === 'text')).toBe(true)
+    expect(projected.value.map((part) => part.text).join(' ')).toContain('shown to you right after this')
+  })
+
+  /* And the stored output carries no base64 at all — that is what stops the replay. */
+  it('stores a reference, not the bytes, in the output the message keeps', async () => {
+    const { deps } = recorder()
+    const tools = wrapMcpToolsWithIntake(
+      { render_pages: toolReturning(resultWith(imagePart())) } as unknown as ToolSet,
+      { modelSeesImages: true, deps },
+    )
+
+    const output = (await tools.render_pages.execute?.({}, { toolCallId: 'c1', messages: [] })) as {
+      intake: { images: Array<Record<string, unknown>> }
+    }
+
+    expect(output.intake.images).toHaveLength(1)
+    expect(output.intake.images[0]).toHaveProperty('localFileId')
+    expect(JSON.stringify(output)).not.toContain(base64('png-bytes'))
   })
 })
