@@ -267,7 +267,9 @@ describe('prepareBuiltInConversation', () => {
         deps,
       )
 
-      expect(prepared.prompt.text).toBe(`Compare these\n${note}\n${notesText}`)
+      expect(prepared.prompt.text).toBe(
+        withAttachmentNote(`Compare these\n${note}\n${notesText}`, 'budget.xlsx', 'notes.txt'),
+      )
       expect(prepared.files).toEqual(files)
     })
 
@@ -556,7 +558,7 @@ describe('prepareBuiltInConversation', () => {
         '[Attachment: "review.pptx"]\n\n## Slide 1\nQuarterly review\nPrepared for the board\n\nSpeaker notes:\nWelcome everyone.',
       )
       expect(prepared.prompt.text).toContain('## Slide 2\nRegions\n')
-      expect(prepared.prompt.text).toEndWith('## Slide 3\nSummarize the deck')
+      expect(prepared.prompt.text).toEndWith(withAttachmentNote('## Slide 3\nSummarize the deck', 'review.pptx'))
     })
 
     it('writes each spreadsheet sheet as its own TSV', async () => {
