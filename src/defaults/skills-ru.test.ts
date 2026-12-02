@@ -14,8 +14,8 @@ import { defaultSkillsRu } from './skills-ru'
 describe('defaultSkillsRu', () => {
   const enById = new Map(defaultSkills.map((s) => [s.id, s]))
 
-  it('ships the nine non-voice built-in skills, all Cyrillic-slugged', () => {
-    expect(defaultSkillsRu).toHaveLength(9)
+  it('ships the twelve non-voice built-in skills, all Cyrillic-slugged', () => {
+    expect(defaultSkillsRu).toHaveLength(12)
     for (const skill of defaultSkillsRu) {
       expect(skill.name).toMatch(/[а-яё]/i) // Russian slug
       expect(skill.name).not.toMatch(/[a-z]/i) // no Latin leftover
