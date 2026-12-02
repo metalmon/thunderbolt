@@ -20,6 +20,7 @@
  */
 
 import { dynamicTool, jsonSchema, type Tool } from 'ai'
+import { intakeRecordOf, takeInMcpResult, textPartsOf, type OutboundBlobDeps } from '@/fork/mcp/resource-intake'
 import type { MiniAppTool } from '@shared/mini-app-protocol'
 import type { MiniAppApprovalOutcome } from './approval-outcome'
 import type { MiniAppDefinition } from './registry'
@@ -56,6 +57,11 @@ export type MiniAppToolDeps = {
    * different about each.
    */
   requestApproval: (tool: MiniAppTool, args: unknown) => Promise<MiniAppApprovalOutcome>
+  /** Fork: whether this model reads images at all. A model that does not is told in words
+   *  how many pages arrived rather than handed a picture it will silently ignore. */
+  modelSeesImages?: boolean
+  /** Fork: the attachment store, injected for tests. */
+  intakeDeps?: OutboundBlobDeps
 }
 
 /**
@@ -94,14 +100,21 @@ const refusalMessage = (outcome: Exclude<MiniAppApprovalOutcome, 'approved'>, to
  * Only the user can waive it, one tool at a time and until Thunderbolt reloads
  * (see `requestMiniAppApproval`).
  */
-export const createMiniAppTools = ({ app, tools, invoke, requestApproval }: MiniAppToolDeps): Record<string, Tool> => {
+export const createMiniAppTools = ({
+  app,
+  tools,
+  invoke,
+  requestApproval,
+  modelSeesImages = false,
+  intakeDeps,
+}: MiniAppToolDeps): Record<string, Tool> => {
   const entries = tools.map((declared) => {
     const description = `${declared.description} (Runs inside the ${app.name} app the user has open.)`
 
     const toolEntry = dynamicTool({
       description,
       inputSchema: jsonSchema(declared.inputSchema ?? noParameters),
-      execute: async (args: unknown) => {
+      execute: async (args: unknown, options) => {
         const outcome = await requestApproval(declared, args)
         if (outcome !== 'approved') {
           // Returned, not thrown: none of these is a failure the model should
@@ -110,8 +123,48 @@ export const createMiniAppTools = ({ app, tools, invoke, requestApproval }: Mini
           // saying nothing.
           return refusalMessage(outcome, declared.name)
         }
-        const { content, isError } = await invoke(declared.name, args)
-        return isError ? `${declared.name} failed: ${content}` : content
+        const { content, isError, images } = await invoke(declared.name, args)
+        if (isError) {
+          return `${declared.name} failed: ${content}`
+        }
+        if (!images?.length) {
+          // Fork: no images, nothing to take in — the string goes to the model exactly as
+          // it did before, with no `toModelOutput` of ours in the way.
+          return content
+        }
+        /*
+         * Fork: the pages go into the attachment store and the model is shown a reference,
+         * through the same intake an MCP server's files use. The shape handed over is the
+         * one the intake reads — `content` parts with `mimeType` — so there is one parser
+         * for both sources rather than a second one here.
+         */
+        return takeInMcpResult(
+          { content: [{ type: 'text', text: content }, ...images] },
+          declared.name,
+          options.toolCallId,
+          intakeDeps,
+        ).output
+      },
+      /*
+       * Fork: the projection exists only to speak the intake's notes. A result that
+       * carried no images has no record, so `textPartsOf` finds nothing and the model
+       * would be handed an EMPTY content array — which is why this is attached per call
+       * rather than to every tool: a plain string must keep reaching the model untouched.
+       */
+      toModelOutput: ({ output }) => {
+        const record = intakeRecordOf(output)
+        if (!record) {
+          return { type: 'text', value: typeof output === 'string' ? output : JSON.stringify(output) }
+        }
+        const spoken = [...textPartsOf(output), ...record.notes]
+        if (record.images.length > 0) {
+          spoken.push(
+            modelSeesImages
+              ? `${record.images.length} image(s) came with this result; they are saved to the chat and shown to you right after this, as a separate turn.`
+              : `${record.images.length} image(s) came with this result and are saved to the chat, but you cannot read images — you are not being shown them.`,
+          )
+        }
+        return { type: 'content', value: spoken.map((text) => ({ type: 'text' as const, text })) }
       },
     })
 
