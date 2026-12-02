@@ -21,6 +21,8 @@
 
 import { dynamicTool, jsonSchema, type Tool } from 'ai'
 import { intakeRecordOf, takeInMcpResult, textPartsOf, type OutboundBlobDeps } from '@/fork/mcp/resource-intake'
+import { imageNote } from '@/fork/mcp/wrap-mcp-tools'
+import type { ImageSupport } from '@shared/defaults/models'
 import type { MiniAppTool } from '@shared/mini-app-protocol'
 import type { MiniAppApprovalOutcome } from './approval-outcome'
 import type { MiniAppDefinition } from './registry'
@@ -57,9 +59,9 @@ export type MiniAppToolDeps = {
    * different about each.
    */
   requestApproval: (tool: MiniAppTool, args: unknown) => Promise<MiniAppApprovalOutcome>
-  /** Fork: whether this model reads images at all. A model that does not is told in words
-   *  how many pages arrived rather than handed a picture it will silently ignore. */
-  modelSeesImages?: boolean
+  /** Fork: what is KNOWN about this model reading images, including "nothing" — the note
+   *  says which of the three it was. See `imageNote`. */
+  modelSeesImages?: ImageSupport | undefined
   /** Fork: the attachment store, injected for tests. */
   intakeDeps?: OutboundBlobDeps
 }
@@ -105,7 +107,7 @@ export const createMiniAppTools = ({
   tools,
   invoke,
   requestApproval,
-  modelSeesImages = false,
+  modelSeesImages,
   intakeDeps,
 }: MiniAppToolDeps): Record<string, Tool> => {
   const entries = tools.map((declared) => {
@@ -158,11 +160,7 @@ export const createMiniAppTools = ({
         }
         const spoken = [...textPartsOf(output), ...record.notes]
         if (record.images.length > 0) {
-          spoken.push(
-            modelSeesImages
-              ? `${record.images.length} image(s) came with this result; they are saved to the chat and shown to you right after this, as a separate turn.`
-              : `${record.images.length} image(s) came with this result and are saved to the chat, but you cannot read images — you are not being shown them.`,
-          )
+          spoken.push(imageNote(record.images.length, modelSeesImages))
         }
         return { type: 'content', value: spoken.map((text) => ({ type: 'text' as const, text })) }
       },
