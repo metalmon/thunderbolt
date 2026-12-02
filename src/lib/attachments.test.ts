@@ -125,9 +125,11 @@ describe('hydrateAttachmentsAsFileParts — history reduction', () => {
       '[Attachment "doc.pdf" could not be read: The requested file could not be read]',
       '[Attachment "pic.png" could not be read: The requested file could not be read]',
     ])
+    // Fork: the current turn's note rides behind the marker — the chip is in the
+    // thread and the number must not move with the outcome of a disk read.
     expect(texts(result[2])).toEqual([
       'and this',
-      '[Attachment "data.csv" could not be read: The requested file could not be read]',
+      '[Attachment 1: "data.csv"] [Attachment "data.csv" could not be read: The requested file could not be read]',
     ])
   })
 
@@ -145,10 +147,13 @@ describe('hydrateAttachmentsAsFileParts — history reduction', () => {
     const result = await hydrateAttachmentsAsFileParts(conversation(), oneBadFile)
 
     // f3 (csv, latest turn) still extracts even though f1 could not be read.
+    // Fork: no markers here — this is an EARLIER turn, numbered when it ran, and its
+    // citations resolve from its own message. The reason the read failed is still
+    // said, which is upstream's behaviour and the fork's rule both.
     expect(texts(result[0])).toEqual([
       'summarize',
-      '[Attachment 1: "doc.pdf"] [Attachment "doc.pdf" could not be read: gone]',
-      '[Attachment 2: "pic.png"]',
+      '[Attachment "doc.pdf" could not be read: gone]',
+      '[Attachment: "pic.png"]',
     ])
     expect(texts(result[2])).toEqual(['and this', '[Attachment 1: "data.csv"]', 'EXTRACTED'])
   })
