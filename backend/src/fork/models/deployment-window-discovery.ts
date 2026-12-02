@@ -210,7 +210,15 @@ export const createDeploymentModelsPayload = ({
        * row that set does not contain. */
       defaultModelId: data[0]?.id ?? defaultModelId,
       data,
-      imageSupport: defaultModelImageSupport,
+      /*
+       * The deployment's own declarations LAST, so they win: the bundled map is keyed by
+       * the bundled rows' ids and says nothing about a published row, while an operator
+       * declaring `imageSupport` on a row is stating a fact about the endpoint they run.
+       * Before this the bundled map was published on both paths, so a deployment row
+       * could never be declared image-capable at all and the agent silently got a note
+       * instead of the page.
+       */
+      imageSupport: { ...defaultModelImageSupport, ...deployment.imageSupport },
     }
   }
 }
