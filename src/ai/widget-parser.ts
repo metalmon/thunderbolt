@@ -123,6 +123,19 @@ const stripBracketCitations = (text: string): string =>
   text.replace(/\s*【\d+†[^】]*】/g, '').replace(/\s*【\d+】/g, '')
 
 /**
+ * Fork: drop a closing widget tag the model wrote out of HTML habit.
+ *
+ * Every widget is self-closing — that is the only form the instructions show
+ * (`src/widgets/*\/instructions.ts`) and the only one `widgetTagRegex` below
+ * matches, which requires the namespace colon. So `</widget>` matches nothing,
+ * survives as ordinary text, and the chat shows a bare `</widget>` under the
+ * rendered card. A closing widget tag carries no meaning in any case, so there
+ * is nothing to lose by removing it — this is markup the model added, not
+ * content it wrote.
+ */
+const stripClosingWidgetTags = (text: string): string => text.replace(/\s*<\/\s*widget(?::[a-z][a-z0-9-]*)?\s*>/gi, '')
+
+/**
  * Parses custom widget tags from text and returns an ordered array of text and widget parts
  * This preserves the position where the LLM placed the widgets in the response
  *
@@ -130,7 +143,7 @@ const stripBracketCitations = (text: string): string =>
  * Example: <widget:weather-forecast location="Seattle" region="Washington" country="USA" />
  */
 export const parseContentParts = (rawText: string): ContentPart[] => {
-  const text = stripBracketCitations(rawText)
+  const text = stripClosingWidgetTags(stripBracketCitations(rawText))
   const parts: ContentPart[] = []
 
   // Match any self-closing namespaced tag like widget:link-preview
