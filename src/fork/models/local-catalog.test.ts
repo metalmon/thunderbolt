@@ -147,7 +147,7 @@ describe('createLocalWindowRefresh', () => {
 
     await createLocalWindowRefresh(withGet(seeing))(getDb())
 
-    expect(getCachedImageSupport({ provider: 'lmstudio', url: base, model: 'sees' })).toBe('supported')
+    expect(getCachedImageSupport({ provider: 'lmstudio', url: base, model: 'sees', vendor: null })).toBe('supported')
     expect((await getModel(getDb(), id))?.contextWindow).toBe(4096)
   })
 
@@ -157,7 +157,7 @@ describe('createLocalWindowRefresh', () => {
 
     await createLocalWindowRefresh(withGet(silent))(getDb())
 
-    expect(getCachedImageSupport({ provider: 'lmstudio', url: base, model: 'quiet' })).toBeUndefined()
+    expect(getCachedImageSupport({ provider: 'lmstudio', url: base, model: 'quiet', vendor: null })).toBeUndefined()
   })
 
   it('writes the discovered window onto a model added through a connection', async () => {
