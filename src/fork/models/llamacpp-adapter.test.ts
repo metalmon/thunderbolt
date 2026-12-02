@@ -171,6 +171,74 @@ describe('discoverLlamaCpp', () => {
   })
 })
 
+describe('router mode: many models behind one address', () => {
+  /*
+   * A router-mode server serves many models at one address and `/props` describes only the
+   * one the request routes to — by the `model` query parameter. Asking once and spreading
+   * that answer over the whole list put a sighted model's verdict on a blind one.
+   */
+  const twoModels = { object: 'list', data: [{ id: 'sighted' }, { id: 'blind' }] }
+
+  /** Each id gets the properties of the model with that id, by the routed query. */
+  const routed =
+    (perId: Record<string, unknown>): JsonGet =>
+    async (url) => {
+      if (!url.includes('/props')) {
+        return twoModels
+      }
+      const asked = new URL(url).searchParams.get('model') ?? ''
+      const props = perId[asked]
+      if (props === undefined) {
+        throw new Error('model not loaded')
+      }
+      return props
+    }
+
+  it('asks for each listed model by name, without loading it', async () => {
+    const asked: string[] = []
+    const probe = routed({
+      sighted: { ...upstreamProps, modalities: { vision: true } },
+      blind: { ...upstreamProps, modalities: { vision: false } },
+    })
+
+    const discovery = await discoverLlamaCpp(base, async (url) => {
+      asked.push(url)
+      return probe(url)
+    })
+
+    expect(asked).toContain('http://localhost:8080/props?model=sighted&autoload=false')
+    expect(asked).toContain('http://localhost:8080/props?model=blind&autoload=false')
+    expect(discovery.images('sighted')).toBe('supported')
+    expect(discovery.images('blind')).toBe('unsupported')
+  })
+
+  it("keeps each model's own window and reasoning, not the first answer for all", async () => {
+    const discovery = await discoverLlamaCpp(
+      base,
+      routed({
+        sighted: { ...upstreamProps, default_generation_settings: { n_ctx: 8192 } },
+        blind: { ...upstreamProps, default_generation_settings: { n_ctx: 262144 } },
+      }),
+    )
+
+    expect(discovery.contextWindow('sighted')).toBe(8192)
+    expect(discovery.contextWindow('blind')).toBe(262144)
+  })
+
+  it('leaves a model nobody has loaded unknown, and still answers for its neighbour', async () => {
+    // `autoload=false` declines to load a model just to be asked, so silence is normal here.
+    const discovery = await discoverLlamaCpp(
+      base,
+      routed({ sighted: { ...upstreamProps, modalities: { vision: true } } }),
+    )
+
+    expect(discovery.models.map(({ id }) => id)).toEqual(['sighted', 'blind'])
+    expect(discovery.images('sighted')).toBe('supported')
+    expect(discovery.images('blind')).toBe('unknown')
+    expect(discovery.contextWindow('blind')).toBe('unknown')
+  })
+})
+
 describe('image support, as /props reports it', () => {
   /*
    * Read, not probed and not declared: `/props` answers `modalities.vision` as a boolean,

@@ -29,6 +29,21 @@ const propsPath = '/props?autoload=false'
 const modelsPath = '/v1/models'
 
 /**
+ * `/props` for ONE id.
+ *
+ * A router-mode `llama-server` serves many models behind one address, and `/props`
+ * describes whichever one the request routes to — upstream routes it by the `model`
+ * query parameter. Asking once and spreading that answer over every id the list returns
+ * is what made a sighted model's verdict land on a blind one, and the window, the
+ * reasoning levels and tool support rode along with it.
+ *
+ * A single-model server has nothing to route and ignores the parameter, so it is asked
+ * the bare path it has always answered.
+ */
+const propsFor = (id: string | undefined): string =>
+  id === undefined ? propsPath : `/props?model=${encodeURIComponent(id)}&autoload=false`
+
+/**
  * Reasoning, read from `chat_template_caps`, which comes in two measured shapes.
  *
  * Upstream `b12849` carries the booleans *and* the arrays together
@@ -67,12 +82,11 @@ const readReasoning = (props: Record<string, unknown> | undefined): ReasoningAns
  * server reports no model maximum, because the window is what it was started with.
  */
 /**
- * Whether this server's model reads images, as `/props` reports it.
+ * Whether the model these properties describe reads images.
  *
- * `modalities: { vision, video, audio }` — a boolean, so the answer is definite. One
- * `llama-server` serves one model, so it applies to every id the list returns, exactly
- * like the window above. A build that reports no `modalities` leaves it unknown rather
- * than guessing from the model's name.
+ * `modalities: { vision, video, audio }` — a boolean, so the answer is definite for THAT
+ * model. A build that reports no `modalities` leaves it unknown rather than guessing from
+ * the model's name.
  */
 const readImages = (props: Record<string, unknown> | undefined): ImageSupport | 'unknown' => {
   const vision = asRecord(props?.modalities)?.vision
@@ -122,35 +136,61 @@ const required = async (fetchJson: JsonGet, url: string): Promise<unknown> => {
   return isErrorBody(body) ? undefined : body
 }
 
+/** Everything one `/props` body says about the one model it describes. */
+type ServerAnswers = {
+  window: number | 'unknown'
+  reasoning: ReasoningAnswer
+  tools: boolean | 'unknown'
+  images: ImageSupport | 'unknown'
+}
+
+const unknownAnswers: ServerAnswers = {
+  window: 'unknown',
+  reasoning: reasoningUnknown,
+  tools: 'unknown',
+  images: 'unknown',
+}
+
+const answersFrom = (props: unknown): ServerAnswers => {
+  const record = asRecord(props)
+  if (!record) {
+    return unknownAnswers
+  }
+  const tools = asRecord(record.chat_template_caps)?.supports_tools
+  return {
+    window: readWindow(record) ?? 'unknown',
+    reasoning: readReasoning(record),
+    tools: typeof tools === 'boolean' ? tools : 'unknown',
+    images: readImages(record),
+  }
+}
+
 /**
- * One `llama-server` serves one model, so whatever `/props` reports applies to every id
- * the list returns. The two calls are independent: a list that answers while `/props`
- * does not still yields models, with an unknown window rather than a zero.
+ * The list first, then `/props` for each id it returns.
+ *
+ * `/props` stays advisory: a list that answers while `/props` does not still yields
+ * models, with an unknown window rather than a zero. In router mode that is the normal
+ * answer for a model nobody has loaded yet — `autoload=false` declines to load one just
+ * to be asked, and "unknown" is the honest reading of silence.
  */
 export const discoverLlamaCpp = async (baseUrl: string, fetchJson: JsonGet): Promise<Discovery> => {
   const root = serverRoot(baseUrl)
-  const [props, listed] = await Promise.all([
-    optional(fetchJson, `${root}${propsPath}`),
-    required(fetchJson, `${root}${modelsPath}`),
-  ])
-
-  const ids = readIds(listed)
+  const ids = readIds(await required(fetchJson, `${root}${modelsPath}`))
   if (ids.length === 0) {
     return emptyDiscovery
   }
 
-  const propsRecord = asRecord(props)
-  const window = readWindow(propsRecord)
-  const reasoning = readReasoning(propsRecord)
-  const tools = asRecord(propsRecord?.chat_template_caps)?.supports_tools
-  const images = readImages(propsRecord)
-  const served = new Set(ids)
+  // One id is one model, routed or not, so it keeps the bare path.
+  const probes = ids.length === 1 ? [undefined] : ids
+  const bodies = await Promise.all(probes.map((id) => optional(fetchJson, `${root}${propsFor(id)}`)))
+  const answers = new Map(ids.map((id, index) => [id, answersFrom(bodies[index])]))
+  const answerFor = (id: string): ServerAnswers => answers.get(id) ?? unknownAnswers
 
   return {
     models: ids.map((id) => ({ id, kind: 'chat' }) satisfies DiscoveredModel),
-    contextWindow: (id) => (served.has(id) ? (window ?? 'unknown') : 'unknown'),
-    reasoning: (id) => (served.has(id) ? reasoning : reasoningUnknown),
-    tools: (id) => (served.has(id) && typeof tools === 'boolean' ? tools : 'unknown'),
-    images: (id) => (served.has(id) ? images : 'unknown'),
+    contextWindow: (id) => answerFor(id).window,
+    reasoning: (id) => answerFor(id).reasoning,
+    tools: (id) => answerFor(id).tools,
+    images: (id) => answerFor(id).images,
   }
 }
