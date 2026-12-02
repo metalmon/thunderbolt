@@ -6,7 +6,7 @@ import { describe, expect, it } from 'bun:test'
 import type { ToolSet } from 'ai'
 import type { StoredFile } from '@/lib/file-blob-storage'
 import { estimateDecodedBytes, intakeRecordOf, maxIntakeItems, takeInMcpResult } from './resource-intake'
-import { wrapMcpToolsWithIntake } from './wrap-mcp-tools'
+import { imageNote, wrapMcpToolsWithIntake } from './wrap-mcp-tools'
 
 /** The attachment store, handed in: `mock.module` is process-wide in bun and would silence
  *  the real one for every suite that runs afterwards. */
@@ -140,6 +140,24 @@ describe('takeInMcpResult', () => {
   })
 })
 
+describe('imageNote', () => {
+  /*
+   * Three answers, and the third is the common one in a closed perimeter. Saying "you
+   * cannot read images" about a model nobody declared asserts a measurement never taken,
+   * and sends whoever reads the transcript looking for a fault in the tool instead of for
+   * a missing declaration.
+   */
+  it('separates "declared as unable" from "nobody said"', () => {
+    expect(imageNote(1, 'unsupported')).toContain('you cannot read images')
+    expect(imageNote(1, undefined)).toContain('has not been declared')
+    expect(imageNote(1, undefined)).not.toContain('you cannot read images')
+  })
+
+  it('says the page is coming when the model is declared able', () => {
+    expect(imageNote(2, 'supported')).toContain('shown to you right after this')
+  })
+})
+
 describe('a record the server forged', () => {
   /*
    * The record names FILES IN THE USER'S STORE now, not the server's own bytes. So a
@@ -187,7 +205,7 @@ describe('wrapMcpToolsWithIntake', () => {
     const { stored, deps } = recorder()
     const tools = wrapMcpToolsWithIntake(
       { get_source_file: toolReturning(resultWith(filePart('spec.pdf'))) } as unknown as ToolSet,
-      { modelSeesImages: false, deps },
+      { modelSeesImages: 'unsupported', deps },
     )
 
     const output = await tools.get_source_file.execute?.({}, { toolCallId: 'c1', messages: [] })
@@ -201,7 +219,7 @@ describe('wrapMcpToolsWithIntake', () => {
     const tools = wrapMcpToolsWithIntake(
       { render_pages: toolReturning(resultWith(imagePart())) } as unknown as ToolSet,
       {
-        modelSeesImages: false,
+        modelSeesImages: 'unsupported',
         deps,
       },
     )
@@ -226,7 +244,7 @@ describe('wrapMcpToolsWithIntake', () => {
     const { deps } = recorder()
     const tools = wrapMcpToolsWithIntake(
       { render_pages: toolReturning(resultWith(imagePart())) } as unknown as ToolSet,
-      { modelSeesImages: true, deps },
+      { modelSeesImages: 'supported', deps },
     )
 
     const output = await tools.render_pages.execute?.({}, { toolCallId: 'c1', messages: [] })
@@ -243,7 +261,7 @@ describe('wrapMcpToolsWithIntake', () => {
     const { deps } = recorder()
     const tools = wrapMcpToolsWithIntake(
       { render_pages: toolReturning(resultWith(imagePart())) } as unknown as ToolSet,
-      { modelSeesImages: true, deps },
+      { modelSeesImages: 'supported', deps },
     )
 
     const output = (await tools.render_pages.execute?.({}, { toolCallId: 'c1', messages: [] })) as {
