@@ -43,6 +43,34 @@ describe('discoverLmStudio', () => {
     expect(asked).toEqual(['https://box.example/lms/api/v1/models'])
   })
 
+  /*
+   * The whole point of reading it rather than probing or asking an operator to declare
+   * it: LM Studio answers outright, per model, and a boolean is a definite answer. A
+   * local vision model used to resolve to "not declared", so the agent was handed a note
+   * about a page instead of the page.
+   */
+  it('reads image support from capabilities.vision, both ways', async () => {
+    const discovery = await discoverLmStudio(
+      base,
+      serving({
+        models: [
+          { key: 'sees', type: 'llm', capabilities: { vision: true } },
+          { key: 'blind', type: 'llm', capabilities: { vision: false } },
+        ],
+      }),
+    )
+
+    expect(discovery.images('sees')).toBe('supported')
+    expect(discovery.images('blind')).toBe('unsupported')
+  })
+
+  it('leaves image support unknown when the server does not say', async () => {
+    const discovery = await discoverLmStudio(base, serving({ models: [{ key: 'quiet', type: 'llm' }] }))
+
+    expect(discovery.images('quiet')).toBe('unknown')
+    expect(discovery.images('never-listed')).toBe('unknown')
+  })
+
   it('collapses entries identical in every field', async () => {
     // measured: a list may splice in models served over LM-Link from a neighbouring
     // machine, with no field marking which is which — the duplicate pair is byte-identical
