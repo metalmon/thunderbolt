@@ -106,7 +106,9 @@ export const createLocalWindowRefresh =
        */
       const images = discovery.images(row.model)
       if (images !== 'unknown') {
-        setCachedImageSupport({ provider: row.provider, url: row.url, model: row.model }, images)
+        // `vendor` is part of upstream's key type and only ever read for the managed
+        // provider; a local row carries whatever it carries.
+        setCachedImageSupport({ provider: row.provider, url: row.url, model: row.model, vendor: row.vendor }, images)
       }
       const window = discovery.contextWindow(row.model)
       if (window === 'unknown' || window === row.contextWindow) {
