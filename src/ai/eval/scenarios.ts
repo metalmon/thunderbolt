@@ -55,8 +55,12 @@ export const evalReferenceModels: ReadonlyArray<SharedModel> = [
   defaultModelOpus55,
   defaultModelDeepSeekV41Flash,
   defaultModelGlm53,
-  defaultModelKimiK31Pro,
 ]
+// Kimi K3.1 Pro is deliberately NOT here. It is served through Tinfoil — a confidential
+// cloud lane the closed perimeter does not have — so a bare `bun run eval`, which takes
+// the whole matrix, would spend every run reaching a provider that cannot answer. It
+// keeps its slug above and its judge in `judge.ts`, so upstream's "every shipped default
+// has a stable slug" guardrail still holds over it.
 
 export const evalModels = deriveEvalModelMatrix(evalReferenceModels, evalModelSlugs)
 
