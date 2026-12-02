@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import type { ImageSupport } from '@shared/defaults/models'
+
 /* Fork-owned (metalmon / Volt). Do not upstream. */
 
 import {
@@ -64,6 +66,19 @@ const readReasoning = (props: Record<string, unknown> | undefined): ReasoningAns
  * The live window. `default_generation_settings.n_ctx` is the only number there — this
  * server reports no model maximum, because the window is what it was started with.
  */
+/**
+ * Whether this server's model reads images, as `/props` reports it.
+ *
+ * `modalities: { vision, video, audio }` — a boolean, so the answer is definite. One
+ * `llama-server` serves one model, so it applies to every id the list returns, exactly
+ * like the window above. A build that reports no `modalities` leaves it unknown rather
+ * than guessing from the model's name.
+ */
+const readImages = (props: Record<string, unknown> | undefined): ImageSupport | 'unknown' => {
+  const vision = asRecord(props?.modalities)?.vision
+  return typeof vision === 'boolean' ? (vision ? 'supported' : 'unsupported') : 'unknown'
+}
+
 const readWindow = (props: Record<string, unknown> | undefined): number | undefined =>
   positiveInt(asRecord(props?.default_generation_settings)?.n_ctx)
 
@@ -128,6 +143,7 @@ export const discoverLlamaCpp = async (baseUrl: string, fetchJson: JsonGet): Pro
   const window = readWindow(propsRecord)
   const reasoning = readReasoning(propsRecord)
   const tools = asRecord(propsRecord?.chat_template_caps)?.supports_tools
+  const images = readImages(propsRecord)
   const served = new Set(ids)
 
   return {
@@ -135,5 +151,6 @@ export const discoverLlamaCpp = async (baseUrl: string, fetchJson: JsonGet): Pro
     contextWindow: (id) => (served.has(id) ? (window ?? 'unknown') : 'unknown'),
     reasoning: (id) => (served.has(id) ? reasoning : reasoningUnknown),
     tools: (id) => (served.has(id) && typeof tools === 'boolean' ? tools : 'unknown'),
+    images: (id) => (served.has(id) ? images : 'unknown'),
   }
 }

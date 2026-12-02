@@ -6,13 +6,14 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { getDb } from '@/db/database'
-import { getModel } from '@/dal/models'
+import { getModel, updateModel } from '@/dal/models'
 import { saveProviderConnection } from '@/dal/provider-connections'
 import { resetTestDatabase, setupTestDatabase, teardownTestDatabase } from '@/dal/test-utils'
 import { addProviderModels } from '@/providers/models'
 import measured from './fixtures/lmstudio-v1.json'
 import type { JsonGet } from './discovery'
 import { createLocalDiscovery } from './local-discovery'
+import { getCachedImageSupport } from '@/ai/image-support'
 import { createLocalModelCatalog, createLocalWindowRefresh } from './local-catalog'
 
 const base = 'http://localhost:1234/v1'
@@ -129,6 +130,35 @@ describe('createLocalWindowRefresh', () => {
     const [id] = await addProviderModels(db, connectionId, [{ id: modelId }])
     return id
   }
+
+  /*
+   * The pass that makes a local vision model work at all. The verdict goes into upstream's
+   * own image-support cache, which is what `getKnownImageSupport` reads — so the agent
+   * path finds it without anyone attaching an image by hand, and upstream's detection
+   * skips its probe. Recorded BEFORE the window's early returns on purpose: a row whose
+   * window is already right would otherwise never get it.
+   */
+  it('records the image support the server reported, even when the window needs no change', async () => {
+    const id = await connectWithModel('sees')
+    await updateModel(getDb(), id, { contextWindow: 4096 })
+    const seeing = serving({
+      models: [{ key: 'sees', type: 'llm', capabilities: { vision: true }, max_context_length: 4096 }],
+    })
+
+    await createLocalWindowRefresh(withGet(seeing))(getDb())
+
+    expect(getCachedImageSupport({ provider: 'lmstudio', url: base, model: 'sees' })).toBe('supported')
+    expect((await getModel(getDb(), id))?.contextWindow).toBe(4096)
+  })
+
+  it('records nothing when the server did not say', async () => {
+    await connectWithModel('quiet')
+    const silent = serving({ models: [{ key: 'quiet', type: 'llm' }] })
+
+    await createLocalWindowRefresh(withGet(silent))(getDb())
+
+    expect(getCachedImageSupport({ provider: 'lmstudio', url: base, model: 'quiet' })).toBeUndefined()
+  })
 
   it('writes the discovered window onto a model added through a connection', async () => {
     const id = await connectWithModel('zai-org/glm-4.7-flash')

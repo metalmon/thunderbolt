@@ -24,6 +24,10 @@ const serving =
 const upstream = serving(upstreamProps, upstreamModels)
 const lmBackend = serving(lmBackendProps, ollamaShapedModels)
 
+/** The same build with its reported modalities changed. */
+const withModalities = (modalities: Record<string, unknown> | undefined) =>
+  serving({ ...upstreamProps, modalities }, upstreamModels)
+
 /** The same build with one `chat_template_caps` field changed. */
 const withCaps = (caps: Record<string, unknown> | undefined) =>
   serving({ ...upstreamProps, chat_template_caps: caps }, upstreamModels)
@@ -164,5 +168,29 @@ describe('discoverLlamaCpp', () => {
     const discovery = await discoverLlamaCpp(base, serving({ error: 'nope' }, { error: 'nope' }))
 
     expect(discovery.models).toEqual([])
+  })
+})
+
+describe('image support, as /props reports it', () => {
+  /*
+   * Read, not probed and not declared: `/props` answers `modalities.vision` as a boolean,
+   * and one `llama-server` serves one model, so it applies to every id the list returns —
+   * the same reasoning the window already follows.
+   */
+  it('reads vision from modalities, both ways', async () => {
+    const sees = await discoverLlamaCpp(base, withModalities({ vision: true, video: false, audio: false }))
+    const blind = await discoverLlamaCpp(base, withModalities({ vision: false, video: false, audio: false }))
+    const [id] = sees.models.map((model) => model.id)
+
+    expect(sees.images(id)).toBe('supported')
+    expect(blind.images(id)).toBe('unsupported')
+  })
+
+  it('stays unknown when the build reports no modalities, rather than guessing', async () => {
+    const quiet = await discoverLlamaCpp(base, withModalities(undefined))
+    const [id] = quiet.models.map((model) => model.id)
+
+    expect(quiet.images(id)).toBe('unknown')
+    expect(quiet.images('never-served')).toBe('unknown')
   })
 })
