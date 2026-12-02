@@ -189,8 +189,9 @@ describe('mountMessageParts', () => {
       const result = mountMessageParts(parts, false, testMessageId, testReasoningTime)
 
       expect(result).toHaveLength(1)
-      const group = result[0] as { props: { files: unknown[] } }
-      expect(group.props.files).toHaveLength(1)
+      // `appendPart` wraps each element in a keyed div, so the group is the child.
+      const wrapper = result[0] as { props: { children: { props: { files: unknown[] } } } }
+      expect(wrapper.props.children.props.files).toHaveLength(1)
     })
 
     it('keeps separate rows when a text part interrupts the run', () => {
