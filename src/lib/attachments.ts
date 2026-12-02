@@ -217,19 +217,30 @@ export const hydrateAttachmentsAsFileParts = async (
           // Fork: it still OCCUPIES its number — the user sees its chip in the thread, and
           // a numbering that shifted with the outcome of a disk read would be
           // nondeterministic. So the note rides behind the marker instead of replacing it.
-          const undeliverable = (error?: unknown) =>
-            isCurrentTurn
-              ? [
-                  {
-                    type: 'text' as const,
-                    text: `${attachmentMarker(part.data.filename, citationIndexes.get(part) ?? 1)} ${
-                      error === undefined
-                        ? undeliverableAttachmentsNote([part.data.filename])
-                        : unreadableAttachmentNote(part.data.filename, error)
-                    }`,
-                  },
-                ]
-              : [part]
+          const undeliverable = (error?: unknown) => {
+            // An attachment missing from this device stays the reference part in
+            // history, exactly as upstream leaves it — `convertToModelMessages` drops
+            // it, and there is nothing to say that the earlier turn did not already.
+            if (error === undefined && !isCurrentTurn) {
+              return [part]
+            }
+            const note =
+              error === undefined
+                ? undeliverableAttachmentsNote([part.data.filename])
+                : unreadableAttachmentNote(part.data.filename, error)
+            // Fork: the citation marker rides ONLY on the current turn — earlier turns
+            // were numbered when they ran, and their citations resolve from their own
+            // message. The reason a read failed is said either way: a silent drop is
+            // how this fork once had a model report a page as empty.
+            return [
+              {
+                type: 'text' as const,
+                text: isCurrentTurn
+                  ? `${attachmentMarker(part.data.filename, citationIndexes.get(part) ?? 1)} ${note}`
+                  : note,
+              },
+            ]
+          }
           try {
             const file = await deps.getAttachment(part.data.localFileId)
             if (!file) {
