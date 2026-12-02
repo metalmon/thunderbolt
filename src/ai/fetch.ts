@@ -64,7 +64,7 @@ import { usesLocalProviders } from '@/lib/provider-mode'
 import { createManagedLaneModel } from '@/fork/ai/managed-lane'
 import { getKnownImageSupport } from '@/ai/image-support'
 import { withImageFollowUp } from '@/fork/mcp/image-follow-up'
-import { toolResultCarriesImages, wrapMcpToolsWithIntake, type WrapMcpToolsOptions } from '@/fork/mcp/wrap-mcp-tools'
+import { wrapMcpToolsWithIntake, type WrapMcpToolsOptions } from '@/fork/mcp/wrap-mcp-tools'
 import { attachmentCitationNote, attachmentSourcesOfTurn } from '@/fork/citations/attachment-sources'
 import { classifyErrorKind, createChatErrorResponse } from '@/lib/error-utils'
 import { fetch as baseFetch } from '@/lib/fetch'
@@ -874,7 +874,7 @@ export const prepareAiRequestConfig = async ({
         // reaches the model needs both facts — the model reads images, and the provider's
         // path carries one inside a tool result.
         intake: {
-          imagesReachModel: toolResultCarriesImages(model.provider) && getKnownImageSupport(model) === 'supported',
+          modelSeesImages: getKnownImageSupport(model) === 'supported',
         },
       })
     : { toolset: appToolset, summary: undefined, mcpTools: undefined, memoryTools: {} }
@@ -1168,7 +1168,7 @@ export const aiFetchStreamingResponse = async ({
         // (CJK, URLs, minified JSON) so they stream instead of buffering to the end.
         experimental_transform: smoothStream({ chunking: detectStreamChunk, delayInMs: smoothStreamWordDelayMs }),
 
-        prepareStep: ({ steps, stepNumber, messages: stepMessages }) => {
+        prepareStep: async ({ steps, stepNumber, messages: stepMessages }) => {
           if (isFinalStep(steps.length, maxSteps)) {
             console.info(`Final step ${stepNumber} - telling model to wrap it up...`)
           }
@@ -1182,14 +1182,12 @@ export const aiFetchStreamingResponse = async ({
             activeNudges,
             webBudgetProbe: webToolBudget?.probe,
           })
-          // Fork: where a tool result cannot carry an image, the page a tool just returned
-          // is handed to the model as a following user turn instead.
+          // Fork: the page a tool just returned is handed to the model as a following user
+          // turn — on every provider, because a tool result is persisted and replayed and
+          // must therefore carry a reference rather than the picture. The bytes are read
+          // from the attachment store here, at send time, which is why this is async.
           const base = overrides?.messages ?? stepMessages
-          const withPages = withImageFollowUp(
-            base,
-            steps,
-            toolResultCarriesImages(model.provider) && getKnownImageSupport(model) === 'supported',
-          )
+          const withPages = await withImageFollowUp(base, steps, getKnownImageSupport(model) === 'supported')
           if (withPages === base) {
             return overrides
           }
