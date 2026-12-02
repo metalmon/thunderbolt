@@ -347,7 +347,12 @@ export const createTranslator = (emit: (chunk: AiSdkChunk) => void, options: Tra
     const uiResource = extractUiResource(state.content)
     const forkOutput = uiResource
       ? { uiResource, text: typeof state.rawOutput === 'string' ? state.rawOutput : '' }
-      : enrichToolOutputWithDeliveredFiles(output, materializeOutboundResourceBlobs(state.content, state.title))
+      : // ⚠ The store write is NOT awaited here, and that is a known gap: this emits
+        // `tool-output-available` synchronously, so there is nothing to await in. A page
+        // ZeroClaw delivers can therefore still show its placeholder icon until the page
+        // is reloaded — the MCP and Mini App paths wait for the store, this one cannot
+        // without the emit becoming async. See `MaterializedBlobs.written`.
+        enrichToolOutputWithDeliveredFiles(output, materializeOutboundResourceBlobs(state.content, state.title).refs)
     emit(
       state.status === 'failed'
         ? {
