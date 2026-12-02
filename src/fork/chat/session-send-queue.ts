@@ -45,6 +45,14 @@ export type SessionSendQueueDeps = {
   /** Schedules `fn` after `ms`; returns a cancel function. Callers inject a
    *  fake in tests — this module never touches the real clock/timer. */
   setTimer: (fn: () => void, ms: number) => () => void
+  /** Consulted when the watchdog fires: true means the turn is still working,
+   *  so give it another window instead of aborting. Without it the watchdog
+   *  measures the turn's DURATION, which is a different question — an agent
+   *  running synchronous delegates is silent for minutes by design, and
+   *  aborting it sends `session/cancel`, which its log reports as the client
+   *  having interrupted. See `turn-liveness.ts`. */
+  isWorking?: () => boolean
+  /** How long a turn may go without producing anything before it is aborted. */
   watchdogMs: number
   maxQueued: number
 }
@@ -95,7 +103,15 @@ export const createSessionSendQueue = (deps: SessionSendQueueDeps): SessionSendQ
 
   const armWatchdog = (): void => {
     disarmWatchdog()
-    cancelWatchdog = deps.setTimer(() => deps.abort(), deps.watchdogMs)
+    cancelWatchdog = deps.setTimer(() => {
+      // Still producing — give it another window. The watchdog guards the lock
+      // against a turn that will never settle, not against a turn that is slow.
+      if (deps.isWorking?.()) {
+        armWatchdog()
+        return
+      }
+      deps.abort()
+    }, deps.watchdogMs)
   }
 
   /** A turn just ended (not via a scheduled retry) while `held` is still
