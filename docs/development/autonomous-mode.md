@@ -89,6 +89,11 @@ open-meteo напрямую и нашего бэкенда не касается
 `src/components/recovery-continuity/recovery-continuity-provider.tsx`,
 `src/components/share-debug-transcript/use-share-debug-transcript-state.ts`.
 
+0.1.175: `src/layout/sidebar/index.tsx` спрашивает сеанс ради подписи выгрузки
+одного чата в JSON (нововведение апстрима): в файл кладётся, кто его выгрузил. В
+автономном режиме сеанса нет, подпись выходит пустой (`id: ''`, `email: null`), а
+выгрузка всё равно пишется — спрашивать не о чем, отказывать незачем.
+
 0.1.167: `src/components/logout-modal.tsx` и `src/skills/telemetry.ts` больше не
 обращаются к серверу сами (выход переехал в `src/lib/sign-out.ts`), а
 `src/ai/inference-usage-receipt.ts` удалён апстримом — три строки сняты, одна
