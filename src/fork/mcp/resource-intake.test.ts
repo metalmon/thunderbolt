@@ -158,6 +158,57 @@ describe('imageNote', () => {
   })
 })
 
+describe('the store write a caller can wait for', () => {
+  /*
+   * The chip renders the moment the tool output does, and the card that draws an image
+   * reads the attachment store exactly once — `useLocalDocumentBlob` has no retry. With
+   * the write forgotten (`void putAttachment(...)`, as it was) the card read an empty
+   * store and kept its placeholder icon until the page was reloaded. Confirmed on a
+   * delivered page before this was changed.
+   */
+  it('resolves only after the bytes are in the store', async () => {
+    const stored: StoredFile[] = []
+    let release: () => void = () => {}
+    const slow = new Promise<void>((resolve) => (release = resolve))
+    const deps = {
+      putAttachment: async (f: StoredFile) => {
+        await slow
+        stored.push(f)
+      },
+      now: () => 1_700_000_000_000,
+    }
+
+    const { written } = takeInMcpResult(resultWith(imagePart()), 'render_pages', 'c1', deps)
+    let settled = false
+    void written.then(() => {
+      settled = true
+    })
+
+    // Microtask turns, NOT a timer: a lone `setTimeout` does not fire at all under bun on
+    // Windows and hangs the file. A `written` that was never wired to the store is already
+    // resolved after these, which is exactly the bug — the card then reads an empty store
+    // and keeps its placeholder until the page is reloaded.
+    for (let turn = 0; turn < 5; turn++) {
+      await Promise.resolve()
+    }
+    expect(settled).toBe(false)
+    expect(stored).toHaveLength(0)
+
+    release()
+    await written
+
+    expect(settled).toBe(true)
+    expect(stored).toHaveLength(1)
+  })
+
+  /* Nothing stored means nothing to wait for — a text-only result must not hang. */
+  it('is already resolved when the result carried no bytes', async () => {
+    const { written } = takeInMcpResult(resultWith({ type: 'text', text: 'hi' }), 'ask', 'c1')
+
+    await written
+  })
+})
+
 describe('a record the server forged', () => {
   /*
    * The record names FILES IN THE USER'S STORE now, not the server's own bytes. So a

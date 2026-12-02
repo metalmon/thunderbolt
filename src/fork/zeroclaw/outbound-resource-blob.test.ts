@@ -116,7 +116,7 @@ describe('materializeOutboundResourceBlobs', () => {
   test('stores the blob under the uri-derived id and returns a matching ref', () => {
     const putAttachment = vi.fn(async (_file: { id: string; blob: Blob }) => {})
     const uri = 'file:///a/doc.pdf'
-    const refs = materializeOutboundResourceBlobs([resourceContent(uri, btoa('hello'))], 'Quarterly Report', {
+    const { refs } = materializeOutboundResourceBlobs([resourceContent(uri, btoa('hello'))], 'Quarterly Report', {
       putAttachment,
       now: () => 123,
     })
@@ -139,7 +139,7 @@ describe('materializeOutboundResourceBlobs', () => {
 
   test('preserves delivery order across multiple blobs (drives [N] citations)', () => {
     const putAttachment = vi.fn(async (_file: { id: string; blob: Blob }) => {})
-    const refs = materializeOutboundResourceBlobs(
+    const { refs } = materializeOutboundResourceBlobs(
       [resourceContent('file:///a/first.pdf', btoa('one')), resourceContent('file:///b/second.pdf', btoa('two'))],
       undefined,
       { putAttachment, now: () => 123 },
@@ -155,7 +155,7 @@ describe('materializeOutboundResourceBlobs', () => {
 
   test('stores the tool_call_update title on the ref (prose caption)', () => {
     const putAttachment = vi.fn(async (_file: { id: string; blob: Blob }) => {})
-    const refs = materializeOutboundResourceBlobs(
+    const { refs } = materializeOutboundResourceBlobs(
       [resourceContent('file:///a/report.pdf', btoa('x'))],
       'Lease Agreement',
       {
@@ -168,7 +168,7 @@ describe('materializeOutboundResourceBlobs', () => {
 
   test('title falls back to the basename for the legacy "deliver_file" title', () => {
     const putAttachment = vi.fn(async (_file: { id: string; blob: Blob }) => {})
-    const refs = materializeOutboundResourceBlobs(
+    const { refs } = materializeOutboundResourceBlobs(
       [resourceContent('file:///a/report.pdf', btoa('x'))],
       'deliver_file',
       {
