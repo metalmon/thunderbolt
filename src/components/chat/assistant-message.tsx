@@ -67,9 +67,18 @@ const animationClasses = 'animate-in slide-in-from-bottom-2 fade-in duration-300
 /** `tool-<name>` and `dynamic-tool` parts are both tool calls; anything else is the type's first segment. */
 const partKind = (part: GroupedUIPart): string => (part.type === 'dynamic-tool' ? 'tool' : splitPartType(part.type)[0])
 
-/** A standalone ACP delivered-file tool part (lifted out of its group by groupMessageParts). */
+/**
+ * A standalone delivered-file tool part (lifted out of its group by groupMessageParts).
+ *
+ * ⚠ `splitPartType(part.type)[0] === 'tool'` was the test here, and it is FALSE for every
+ * dynamic tool: the splitter cuts at the first dash, so `'dynamic-tool'` gives
+ * `['dynamic', 'tool']`. MCP tools and Mini App tools are both `dynamicTool`s, so the run
+ * loop below collected nothing and `<DeliveredFilesGroup files={[]} />` rendered — the
+ * tool part vanished from the message instead of showing its file. `partKind` above
+ * already answers this correctly and was right there — it just was not used here.
+ */
 const isDeliveredToolPart = (part: GroupedUIPart): boolean =>
-  splitPartType(part.type)[0] === 'tool' && toolPartHasDeliveredFiles(part as ToolOrDynamicToolUIPart)
+  partKind(part) === 'tool' && toolPartHasDeliveredFiles(part as ToolOrDynamicToolUIPart)
 
 /** The delivered files a tool part carries, or [] when it carries none. */
 const deliveredFilesOfPart = (part: GroupedUIPart): DeliveredFileRef[] =>
