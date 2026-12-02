@@ -231,7 +231,9 @@ describe('prepareBuiltInConversation', () => {
 
   describe('with an attachment that cannot be read', () => {
     const tooBig = new Error('This spreadsheet unpacks to 180 MiB, over the 32 MiB limit for reading it.')
-    const note = `[Attachment "budget.xlsx" could not be read: ${tooBig.message}]`
+    // Fork: a current-turn attachment is numbered so the reply can cite it, and an
+    // unreadable one keeps its number — the chip is in the thread either way.
+    const note = `[Attachment 1: "budget.xlsx"] [Attachment "budget.xlsx" could not be read: ${tooBig.message}]`
     const rejectSpreadsheet = async (): Promise<never> => {
       throw tooBig
     }
@@ -252,11 +254,11 @@ describe('prepareBuiltInConversation', () => {
     }
 
     it.each([
-      ['off', inline, '[Attachment: "notes.txt"]\n\nnote contents', []],
+      ['off', inline, '[Attachment 2: "notes.txt"]\n\nnote contents', []],
       [
         'on',
         workspace,
-        '[Attachment: "notes.txt" — saved as attachments/notes/notes.txt]\n\nnote contents',
+        '[Attachment 2: "notes.txt" — saved as attachments/notes/notes.txt]\n\nnote contents',
         [{ path: 'attachments/notes/notes.txt', content: 'note contents' }],
       ],
     ])('inlines a note and keeps the rest of the message with tools %s', async (_tools, options, notesText, files) => {
@@ -555,7 +557,7 @@ describe('prepareBuiltInConversation', () => {
       )
 
       expect(prepared.prompt.text).toStartWith(
-        '[Attachment: "review.pptx"]\n\n## Slide 1\nQuarterly review\nPrepared for the board\n\nSpeaker notes:\nWelcome everyone.',
+        '[Attachment 1: "review.pptx"]\n\n## Slide 1\nQuarterly review\nPrepared for the board\n\nSpeaker notes:\nWelcome everyone.',
       )
       expect(prepared.prompt.text).toContain('## Slide 2\nRegions\n')
       expect(prepared.prompt.text).toEndWith(withAttachmentNote('## Slide 3\nSummarize the deck', 'review.pptx'))
