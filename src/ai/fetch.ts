@@ -64,7 +64,7 @@ import { usesLocalProviders } from '@/lib/provider-mode'
 import { createManagedLaneModel } from '@/fork/ai/managed-lane'
 import { getKnownImageSupport } from '@/ai/image-support'
 import { withImageFollowUp } from '@/fork/mcp/image-follow-up'
-import { createPageChannel } from '@/fork/mcp/page-channel'
+import { createPageChannel, type PageChannel } from '@/fork/mcp/page-channel'
 import { wrapMcpToolsWithIntake, type WrapMcpToolsOptions } from '@/fork/mcp/wrap-mcp-tools'
 import { attachmentCitationNote, attachmentSourcesOfTurn } from '@/fork/citations/attachment-sources'
 import { classifyErrorKind, createChatErrorResponse } from '@/lib/error-utils'
@@ -648,6 +648,9 @@ export type PreparedAiRequestConfig = {
   readonly volatileSystemPrompt: string
   /** Which embedded surface `get_app_context` describes this send, if any. */
   readonly embeddedSurface: EmbeddedSurfaceChoice
+  /** Fork: the pages this request's tools store, drained where the next step is
+   *  prepared. See src/fork/mcp/page-channel.ts. */
+  readonly pageChannel: PageChannel
 }
 
 export type PrepareAiRequestConfigOptions = {
@@ -1002,6 +1005,7 @@ export const prepareAiRequestConfig = async ({
       ? `${prompt.volatilePrompt}\n\n${miniAppContextNote}`
       : prompt.volatilePrompt,
     embeddedSurface: surface,
+    pageChannel,
   }
 }
 
@@ -1094,6 +1098,7 @@ export const aiFetchStreamingResponse = async ({
     stableSystemPrompt,
     volatileSystemPrompt,
     embeddedSurface,
+    pageChannel,
   } = await prepareAiRequestConfig({
     modelId,
     mcpClients,
