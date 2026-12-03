@@ -8,7 +8,7 @@ import type { StoredFile } from '@/lib/file-blob-storage'
 import { withImageFollowUp } from './image-follow-up'
 import { createPageChannel, type TakenPage } from './page-channel'
 import { takeInMcpResult } from './resource-intake'
-import { announceStoredPages } from './wrap-mcp-tools'
+import { announceStoredPages, pageMediaParts } from './wrap-mcp-tools'
 
 const messages: ModelMessage[] = [{ role: 'user', content: 'посмотри страницу' }]
 
@@ -17,6 +17,7 @@ const page = (over: Partial<TakenPage> = {}): TakenPage => ({
   filename: 'page-1.png',
   mimeType: 'image/png',
   toolName: 'app_inspect',
+  data: 'AAA',
   ...over,
 })
 
@@ -88,18 +89,55 @@ describe('announceStoredPages', () => {
     )
     await taken.written
 
-    announceStoredPages(channel, taken.files, 'app_inspect')
+    announceStoredPages(channel, taken.images, 'app_inspect', 'call-1')
 
     expect(channel.drain()).toEqual([
-      { localFileId: kept[0]!.id, filename: 'page-1.png', mimeType: 'image/png', toolName: 'app_inspect' },
+      {
+        localFileId: kept[0]!.id,
+        filename: 'page-1.png',
+        mimeType: 'image/png',
+        toolName: 'app_inspect',
+        data: Buffer.from('png-bytes').toString('base64'),
+      },
     ])
   })
 
   it('drains once: a page handed over is not handed over again', () => {
     const channel = createPageChannel()
-    channel.take([page()])
+    channel.take('call-1', [page()])
 
     expect(channel.drain()).toHaveLength(1)
     expect(channel.drain()).toEqual([])
+  })
+})
+
+describe('pageMediaParts', () => {
+  /*
+   * The hand-over on the path that runs the built-in agent: Pi reads a `media` part out
+   * of the projection and hoists it onto the wire itself. These pin the two gates — the
+   * declared verdict, and the bytes being THIS request's.
+   */
+  it('speaks the page as a media part when the model is declared to see images', () => {
+    const channel = createPageChannel()
+    channel.take('call-1', [page({ data: 'QUFB' })])
+
+    expect(pageMediaParts(channel, 'call-1', 'supported')).toEqual([
+      { type: 'media', data: 'QUFB', mediaType: 'image/png' },
+    ])
+  })
+
+  it.each([['unsupported' as const], [undefined]])('says nothing when image support is %s', (support) => {
+    const channel = createPageChannel()
+    channel.take('call-1', [page()])
+
+    expect(pageMediaParts(channel, 'call-1', support)).toEqual([])
+  })
+
+  it('says nothing for another call, and nothing without a channel', () => {
+    const channel = createPageChannel()
+    channel.take('call-1', [page()])
+
+    expect(pageMediaParts(channel, 'call-2', 'supported')).toEqual([])
+    expect(pageMediaParts(undefined, 'call-1', 'supported')).toEqual([])
   })
 })
