@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { afterEach, describe, expect, it, spyOn } from 'bun:test'
+import type { Platform } from '@tauri-apps/plugin-os'
 import { getClock } from '@/testing-library'
 import {
   deleteIndexedDbDatabase,
@@ -314,14 +315,13 @@ describe('getDeviceDisplayName', () => {
   // a non-Latin name makes `fetch` throw.
   const originalUserAgent = navigator.userAgent
 
-  const enterTauri = (platform: string) => {
-    Object.defineProperty(window, 'isTauri', { value: true, configurable: true })
-    Object.defineProperty(window, '__TAURI_OS_PLUGIN_INTERNALS__', { value: { platform }, configurable: true })
-  }
+  // The desktop it claims to run on, handed in rather than faked on `window`: the
+  // real readers go through `@tauri-apps/api/core`, which some other file's
+  // process-wide `mock.module` may already have replaced with one that answers
+  // "no Tauri" — and then this guard reads `Browser on Windows` and blames the brand.
+  const onDesktop = (platform: Platform) => ({ isTauri: () => true, getPlatform: () => platform })
 
   afterEach(() => {
-    Reflect.deleteProperty(window, 'isTauri')
-    Reflect.deleteProperty(window, '__TAURI_OS_PLUGIN_INTERNALS__')
     Object.defineProperty(navigator, 'userAgent', { value: originalUserAgent, configurable: true })
   })
 
@@ -329,8 +329,7 @@ describe('getDeviceDisplayName', () => {
     ['windows', 'Volt on Windows'],
     ['macos', 'Volt on macOS'],
   ])('names the fork on %s, not the upstream product', (platform, expected) => {
-    enterTauri(platform)
-    expect(getDeviceDisplayName()).toBe(expected)
+    expect(getDeviceDisplayName(onDesktop(platform as Platform))).toBe(expected)
   })
 
   it('names no product at all on the web, where the browser identifies the device', () => {
