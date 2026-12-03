@@ -269,7 +269,7 @@ export const TextPart = memo(
             {dedupedParts.map((part, index) => {
               if (part.type === 'text') {
                 return (
-                  <div key={`text-${index}`} className="p-4 my-2">
+                  <div key={`text-${index}`} className="px-4 py-1.5">
                     <MemoizedMarkdown
                       key={`${messageId}-text-${index}`}
                       id={`${messageId}-${index}`}
@@ -313,7 +313,7 @@ export const TextPart = memo(
         {dedupedParts.map((contentPart, index) => {
           if (contentPart.type === 'text') {
             return (
-              <div key={`text-${index}`} className="p-4 my-2">
+              <div key={`text-${index}`} className="px-4 py-1.5">
                 <MemoizedMarkdown
                   key={`${messageId}-text`}
                   id={messageId}

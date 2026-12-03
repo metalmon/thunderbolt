@@ -78,7 +78,7 @@ export const ReasoningGroup = ({
   })
 
   return (
-    <div className="mt-3">
+    <div className="mt-1.5">
       <Expandable
         className="shadow-none tool-invocation-card rounded-xl overflow-hidden transition-colors"
         icon={
