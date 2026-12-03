@@ -21,7 +21,8 @@
 
 import { dynamicTool, jsonSchema, type Tool } from 'ai'
 import { intakeRecordOf, takeInMcpResult, textPartsOf, type OutboundBlobDeps } from '@/fork/mcp/resource-intake'
-import { imageNote } from '@/fork/mcp/wrap-mcp-tools'
+import { announceStoredPages, imageNote } from '@/fork/mcp/wrap-mcp-tools'
+import type { PageChannel } from '@/fork/mcp/page-channel'
 import type { ImageSupport } from '@shared/defaults/models'
 import type { MiniAppTool } from '@shared/mini-app-protocol'
 import type { MiniAppApprovalOutcome } from './approval-outcome'
@@ -64,6 +65,8 @@ export type MiniAppToolDeps = {
   modelSeesImages?: ImageSupport | undefined
   /** Fork: the attachment store, injected for tests. */
   intakeDeps?: OutboundBlobDeps
+  /** Fork: where a stored page is announced for this request's hand-over. */
+  pages?: PageChannel
 }
 
 /**
@@ -109,6 +112,7 @@ export const createMiniAppTools = ({
   requestApproval,
   modelSeesImages,
   intakeDeps,
+  pages,
 }: MiniAppToolDeps): Record<string, Tool> => {
   const entries = tools.map((declared) => {
     const description = `${declared.description} (Runs inside the ${app.name} app the user has open.)`
@@ -157,6 +161,7 @@ export const createMiniAppTools = ({
         // Wait for the store: the chip renders as soon as this output does, and the card
         // that draws the page reads the store once, with no retry.
         await taken.written
+        announceStoredPages(pages, taken.files, declared.name)
         return taken.output
       },
       /*
