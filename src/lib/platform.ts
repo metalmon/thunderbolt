@@ -351,8 +351,25 @@ const platformDisplayNames: Record<string, string> = {
 
 const formatPlatformName = (p: string): string => platformDisplayNames[p] ?? p.charAt(0).toUpperCase() + p.slice(1)
 
-export const getDeviceDisplayName = (): string => {
-  if (isTauri()) {
+/**
+ * Fork: how the name finds out where it is running.
+ *
+ * ⚠ Injected because `mock.module` is process-wide in bun: any one of sixty test
+ * files standing in for `@tauri-apps/api/core` makes this module answer "no Tauri"
+ * for every file that runs after it, and `--randomize` decides whether that is the
+ * brand guard's file. The guard exists for the literal below, not for the wiring,
+ * so it hands in its own platform and stops depending on the run order.
+ */
+export type DeviceNameDeps = {
+  isTauri?: () => boolean
+  getPlatform?: () => 'web' | Platform
+}
+
+export const getDeviceDisplayName = ({
+  isTauri: onTauri = isTauri,
+  getPlatform: currentPlatform = getPlatform,
+}: DeviceNameDeps = {}): string => {
+  if (onTauri()) {
     // Fork: the desktop app introduces itself by name in every device list, on
     // every device — the one place upstream's brand outlived the rename, because
     // it is built here rather than read from a string catalogue. Reported from the
@@ -364,7 +381,7 @@ export const getDeviceDisplayName = (): string => {
     // reason `productName` stays ASCII. A deployment that rebrands through
     // `branding.appName` is NOT followed here: resolving it needs the fetched
     // config, and this runs synchronously from `getAuthenticatedHeaders`.
-    return `Volt on ${formatPlatformName(getPlatform())}`
+    return `Volt on ${formatPlatformName(currentPlatform())}`
   }
   const browser = getWebBrowser()
   const browserDisplay = browser === 'unknown' ? 'Browser' : browser.charAt(0).toUpperCase() + browser.slice(1)
