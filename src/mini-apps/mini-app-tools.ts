@@ -21,7 +21,7 @@
 
 import { dynamicTool, jsonSchema, type Tool } from 'ai'
 import { intakeRecordOf, takeInMcpResult, textPartsOf, type OutboundBlobDeps } from '@/fork/mcp/resource-intake'
-import { announceStoredPages, imageNote } from '@/fork/mcp/wrap-mcp-tools'
+import { announceStoredPages, imageNote, pageMediaParts } from '@/fork/mcp/wrap-mcp-tools'
 import type { PageChannel } from '@/fork/mcp/page-channel'
 import type { ImageSupport } from '@shared/defaults/models'
 import type { MiniAppTool } from '@shared/mini-app-protocol'
@@ -161,7 +161,7 @@ export const createMiniAppTools = ({
         // Wait for the store: the chip renders as soon as this output does, and the card
         // that draws the page reads the store once, with no retry.
         await taken.written
-        announceStoredPages(pages, taken.files, declared.name)
+        announceStoredPages(pages, taken.images, declared.name, options.toolCallId)
         return taken.output
       },
       /*
@@ -170,7 +170,7 @@ export const createMiniAppTools = ({
        * would be handed an EMPTY content array — which is why this is attached per call
        * rather than to every tool: a plain string must keep reaching the model untouched.
        */
-      toModelOutput: ({ output }) => {
+      toModelOutput: ({ output, toolCallId }) => {
         const record = intakeRecordOf(output)
         if (!record) {
           return { type: 'text', value: typeof output === 'string' ? output : JSON.stringify(output) }
@@ -179,7 +179,14 @@ export const createMiniAppTools = ({
         if (record.images.length > 0) {
           spoken.push(imageNote(record.images.length, modelSeesImages))
         }
-        return { type: 'content', value: spoken.map((text) => ({ type: 'text' as const, text })) }
+        return {
+          type: 'content',
+          value: [
+            ...spoken.map((text) => ({ type: 'text' as const, text })),
+            // The page itself, for the turn that asked for it. Pi puts it on the wire.
+            ...pageMediaParts(pages, toolCallId, modelSeesImages),
+          ],
+        }
       },
     })
 
