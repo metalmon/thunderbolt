@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'bun:test'
 import type { ModelMessage } from 'ai'
 import { imageFollowUpMessage, intakeImagesOfLastStep, withImageFollowUp } from './image-follow-up'
+import { takeInMcpResult } from './resource-intake'
+import type { StoredFile } from '@/lib/file-blob-storage'
 
 // A reference, not bytes: the record deliberately carries no base64 (see `IntakeImage`).
 const png = { localFileId: 'file-1', mimeType: 'image/png' }
@@ -126,5 +128,43 @@ describe('withImageFollowUp', () => {
     const next = await withImageFollowUp(messages, [{ toolResults: [{ output: {} }] }], 'supported', store)
 
     expect(next).toBe(messages)
+  })
+})
+
+describe('the shape a real call leaves behind', () => {
+  /*
+   * ⚠ Every other fixture here hands `intakeImagesOfLastStep` an output written by hand.
+   * That is the one thing it must not be: the record rides inside whatever
+   * `enrichToolOutputWithDeliveredFiles` produced, and a change there would leave these
+   * tests green while the model stopped being shown anything. This one runs the intake
+   * for real and feeds its OWN output to the follow-up.
+   */
+  it('carries a page from the intake into the next turn', async () => {
+    const stored: StoredFile[] = []
+    const taken = takeInMcpResult(
+      {
+        content: [
+          { type: 'text', text: 'Page 1 of 6' },
+          { type: 'image', data: Buffer.from('png-bytes').toString('base64'), mimeType: 'image/png' },
+        ],
+      },
+      'app_inspect',
+      'call-1',
+      { putAttachment: async (file: StoredFile) => void stored.push(file), now: () => 1 },
+    )
+    await taken.written
+
+    const steps = [{ toolResults: [{ toolName: 'app_inspect', output: taken.output }] }]
+    expect(intakeImagesOfLastStep(steps)).toEqual([
+      { localFileId: stored[0]!.id, mimeType: 'image/png', toolName: 'app_inspect' },
+    ])
+
+    const sent = await withImageFollowUp(messages, steps, 'supported', {
+      read: async (id) => (id === stored[0]!.id ? { blob: stored[0]!.blob } : null),
+      encode: async () => 'AAA',
+    })
+
+    expect(sent).toHaveLength(messages.length + 1)
+    expect(sent.at(-1)?.content).toContainEqual({ type: 'image', image: new URL('data:image/png;base64,AAA') })
   })
 })
