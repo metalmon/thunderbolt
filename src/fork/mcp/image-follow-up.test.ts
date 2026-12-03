@@ -45,12 +45,12 @@ describe('withImageFollowUp', () => {
       mimeType: 'image/png',
       size: 4,
       blob: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }),
-      createdAt: new Date().toISOString(),
-    } as StoredFile
+      createdAt: Date.now(),
+    } satisfies StoredFile
 
     const sent = await withImageFollowUp(messages, [page({ localFileId: stored.id })], 'supported', {
       getAttachment: async (id: string) => (id === stored.id ? stored : null),
-      getTransformer: async () => undefined,
+      getTransformer: async () => null,
     })
 
     expect(sent).toHaveLength(messages.length + 1)
