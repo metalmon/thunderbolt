@@ -649,8 +649,10 @@ export type PreparedAiRequestConfig = {
   /** Which embedded surface `get_app_context` describes this send, if any. */
   readonly embeddedSurface: EmbeddedSurfaceChoice
   /** Fork: the pages this request's tools store, drained where the next step is
-   *  prepared. See src/fork/mcp/page-channel.ts. */
-  readonly pageChannel: PageChannel
+   *  prepared. See src/fork/mcp/page-channel.ts. Optional because upstream's tests
+   *  build this config as a literal; a config without one simply has no page to hand
+   *  over, which is what those stubs mean. */
+  readonly pageChannel?: PageChannel
 }
 
 export type PrepareAiRequestConfigOptions = {
@@ -1207,7 +1209,7 @@ export const aiFetchStreamingResponse = async ({
           // must therefore carry a reference rather than the picture. The bytes are read
           // from the attachment store here, at send time, which is why this is async.
           const base = overrides?.messages ?? stepMessages
-          const withPages = await withImageFollowUp(base, pageChannel.drain(), getKnownImageSupport(model))
+          const withPages = await withImageFollowUp(base, pageChannel?.drain() ?? [], getKnownImageSupport(model))
           if (withPages === base) {
             return overrides
           }
