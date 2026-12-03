@@ -67,18 +67,51 @@ export type WrapMcpToolsOptions = {
  */
 export const announceStoredPages = (
   pages: PageChannel | undefined,
-  files: ReadonlyArray<{ localFileId: string; filename: string; mimeType: string }>,
+  images: ReadonlyArray<{ localFileId: string; filename: string; mimeType: string; data: string }>,
   toolName: string,
+  toolCallId: string,
 ): void => {
-  if (!pages) {
+  if (!pages || images.length === 0) {
     return
   }
   pages.take(
-    files
-      .filter((file) => file.mimeType.startsWith('image/'))
-      .map(({ localFileId, filename, mimeType }) => ({ localFileId, filename, mimeType, toolName })),
+    toolCallId,
+    images.map(({ localFileId, filename, mimeType, data }) => ({
+      localFileId,
+      filename,
+      mimeType,
+      data,
+      toolName,
+    })),
   )
 }
+
+/**
+ * The image parts a projection speaks for one call, or none.
+ *
+ * ⚠ This is the hand-over on the path that actually runs the built-in agent. Pi takes an
+ * image block in a tool result and, on the OpenAI-completions wire, hoists it into a
+ * following `user` message itself — text in the `tool` message, then
+ * "Attached image(s) from tool result:" with `image_url`
+ * (`@earendil-works/pi-ai/dist/api/openai-completions.js:972`), gated on the model
+ * declaring image input, which `built-in-adapter.ts` sets from the same verdict as the
+ * note below. `shared/agent-core/mcp-tools.ts` maps a `media` part to that block. So the
+ * delivery is Pi's, measured and maintained there, and ours is one part in a projection.
+ *
+ * The bytes come from the request's channel, so a projection built on a LATER request
+ * finds nothing and speaks only the note — the fork's "current turn in full, history as
+ * text" rule, falling out of where the bytes are kept.
+ */
+export const pageMediaParts = (
+  pages: PageChannel | undefined,
+  toolCallId: string,
+  support: ImageSupport | undefined,
+): Array<{ type: 'media'; data: string; mediaType: string }> =>
+  support === 'supported'
+    ? (pages?.of(toolCallId) ?? [])
+        .filter((page) => page.data.length > 0)
+        .map((page) => ({ type: 'media' as const, data: page.data, mediaType: page.mimeType }))
+    : []
 
 export const imageNote = (count: number, support: ImageSupport | undefined): string => {
   if (support === 'supported') {
@@ -110,7 +143,7 @@ export const wrapMcpToolsWithIntake = <T extends ToolSet>(
         // Wait for the store: the chip renders as soon as this output does, and the card
         // that draws an image reads the store exactly once, with no retry.
         await taken.written
-        announceStoredPages(pages, taken.files, name)
+        announceStoredPages(pages, taken.images, name, options.toolCallId)
         return taken.output
       },
       /*
@@ -128,14 +161,20 @@ export const wrapMcpToolsWithIntake = <T extends ToolSet>(
        * (`crates/zeroclaw-tools/src/embedded_resource.rs:666`) — and it leaves exactly one
        * delivery path to reason about rather than two.
        */
-      toModelOutput: ({ output }) => {
+      toModelOutput: ({ output, toolCallId }) => {
         const record = intakeRecordOf(output)
         const spoken = [...textPartsOf(output), ...(record?.notes ?? [])]
         const images = record?.images ?? []
         if (images.length > 0) {
           spoken.push(imageNote(images.length, modelSeesImages))
         }
-        return { type: 'content', value: spoken.map((text) => ({ type: 'text' as const, text })) }
+        return {
+          type: 'content',
+          value: [
+            ...spoken.map((text) => ({ type: 'text' as const, text })),
+            ...pageMediaParts(pages, toolCallId, modelSeesImages),
+          ],
+        }
       },
     } as Tool
   }

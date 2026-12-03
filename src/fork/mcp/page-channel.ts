@@ -23,23 +23,42 @@ export type TakenPage = {
   mimeType: string
   /** The tool that returned it, so the hand-over can name its provenance. */
   toolName: string
+  /**
+   * The bytes, base64, for THIS request only.
+   *
+   * ⚠ They live here and nowhere else: the stored tool output keeps a reference, so a
+   * page is never replayed as a wall of base64 on later turns. A projection built on a
+   * later request finds an empty channel and speaks the note instead — which is the
+   * fork's attachment rule (current turn in full, history as text) falling out of where
+   * the bytes are kept rather than from a second rule to maintain.
+   */
+  data: string
 }
 
+/** The pages one tool call took in, by call id — what `toModelOutput` needs to speak. */
+export type PagesByCall = ReadonlyMap<string, readonly TakenPage[]>
+
 export type PageChannel = {
-  /** Record pages a tool result just stored. */
-  take: (pages: readonly TakenPage[]) => void
+  /** Record pages a tool result just stored, under the call that returned them. */
+  take: (toolCallId: string, pages: readonly TakenPage[]) => void
+  /** What this call took in, for the projection that speaks its result. */
+  of: (toolCallId: string) => readonly TakenPage[]
   /** Everything taken since the last drain, emptied. */
   drain: () => TakenPage[]
 }
 
 export const createPageChannel = (): PageChannel => {
   let pending: TakenPage[] = []
+  const byCall = new Map<string, readonly TakenPage[]>()
   return {
-    take: (pages) => {
-      if (pages.length > 0) {
-        pending = [...pending, ...pages]
+    take: (toolCallId, pages) => {
+      if (pages.length === 0) {
+        return
       }
+      pending = [...pending, ...pages]
+      byCall.set(toolCallId, [...(byCall.get(toolCallId) ?? []), ...pages])
     },
+    of: (toolCallId) => byCall.get(toolCallId) ?? [],
     drain: () => {
       const taken = pending
       pending = []

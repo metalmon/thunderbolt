@@ -246,6 +246,10 @@ export type IntakeOutcome = {
    *  output on: the chip renders as soon as the result does, and the card that draws an
    *  image reads the store once, with no retry. */
   written: Promise<void>
+  /** The images among them, WITH their bytes — for this request's hand-over only.
+   *  Nothing persists them: `output` keeps the reference, and the bytes live in the
+   *  request's page channel until the turn is sent. */
+  images: Array<{ localFileId: string; filename: string; mimeType: string; data: string }>
 }
 
 /**
@@ -276,18 +280,19 @@ export const takeInMcpResult = (
   const result = withoutForgedRecord(raw)
   const content = isRecord(result) && Array.isArray(result.content) ? result.content : null
   if (!content) {
-    return { output: result, files: [], written: resolved }
+    return { output: result, files: [], written: resolved, images: [] }
   }
 
   const byteParts = byteCarryingParts(content)
   if (byteParts.length === 0) {
-    return { output: result, files: [], written: resolved }
+    return { output: result, files: [], written: resolved, images: [] }
   }
 
   const refuse = (note: string): IntakeOutcome => ({
     output: { ...(result as Record<string, unknown>), intake: { notes: [note], images: [] } },
     files: [],
     written: resolved,
+    images: [],
   })
 
   if (byteParts.length > maxIntakeItems) {
@@ -338,5 +343,19 @@ export const takeInMcpResult = (
     output: isRecord(enriched) ? { ...enriched, intake: record } : { value: enriched, intake: record },
     files,
     written,
+    // Matched by position: `materializeOutboundResourceBlobs` keeps the order it was
+    // handed, so file N is byte-part N. The images are picked out by mime, as the record is.
+    images: files.flatMap((file, position) =>
+      file.mimeType.startsWith('image/')
+        ? [
+            {
+              localFileId: file.localFileId,
+              filename: file.filename,
+              mimeType: file.mimeType,
+              data: byteParts[position]?.blob ?? '',
+            },
+          ]
+        : [],
+    ),
   }
 }
