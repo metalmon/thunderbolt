@@ -322,7 +322,7 @@ describe('parseToolsList', () => {
    * no tools at all. One long sentence must not disable an app.
    */
   it('truncates an over-long description instead of dropping the tool', () => {
-    const long = 'x'.repeat(500)
+    const long = 'x'.repeat(maxToolDescriptionChars + 200)
     const { tools, dropped } = parseToolsList({ tools: [tool({ description: long })] })
 
     expect(dropped).toBe(0)

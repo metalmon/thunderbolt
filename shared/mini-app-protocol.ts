@@ -664,8 +664,18 @@ export type MiniAppHighlightedElement = NonNullable<MiniAppElementAtResult['elem
 /**
  * Prompt budget for one tool's description. See {@link miniAppToolSchema}, and
  * {@link parseToolsList} for what happens when an app exceeds it.
+ *
+ * Fork: 1200, not upstream's 300. Measured against the office panel, whose
+ * twelve tools are calibrated on a 4B model: five descriptions were over 300 and
+ * the cut landed mid-sentence, so the one that renders a page as an image lost
+ * the clause naming that capability — the model then answered that it had no
+ * such tool, which is exactly what it had been told. Whole catalogue at full
+ * length is ~4.5k characters, around 1.1k tokens, against ~650 truncated; the
+ * difference buys back the author's calibration. The {@link maxToolsPerApp}
+ * ceiling still bounds a hostile app, and the user approves an app before any
+ * of this reaches a request.
  */
-export const maxToolDescriptionChars = 300
+export const maxToolDescriptionChars = 1_200
 
 /** Most tools one app can advertise. */
 export const maxToolsPerApp = 64
