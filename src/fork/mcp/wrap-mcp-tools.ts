@@ -5,6 +5,7 @@
 import type { Tool, ToolSet } from 'ai'
 import type { ImageSupport } from '@shared/defaults/models'
 import { intakeRecordOf, takeInMcpResult, textPartsOf, type OutboundBlobDeps } from './resource-intake'
+import type { PageChannel } from './page-channel'
 
 /**
  * Wrap an MCP server's discovered tools so a result that carries bytes becomes a file in
@@ -42,6 +43,8 @@ export type WrapMcpToolsOptions = {
   modelSeesImages: ImageSupport | undefined
   /** The attachment store and the clock; injected for tests. */
   deps?: OutboundBlobDeps
+  /** Where a stored page is announced for this request's hand-over. See `page-channel.ts`. */
+  pages?: PageChannel
 }
 
 // Generic in the toolset's own type: the caller hands over the map one MCP client
@@ -56,6 +59,27 @@ export type WrapMcpToolsOptions = {
  * was never taken, and sending whoever read the transcript looking for a fault in the
  * tool rather than for a missing declaration.
  */
+/**
+ * Tell the request's channel which stored files are pages the model may be shown.
+ *
+ * Images only: a spreadsheet saved from the same result is a chip in the thread, not
+ * something to put in front of a vision model.
+ */
+export const announceStoredPages = (
+  pages: PageChannel | undefined,
+  files: ReadonlyArray<{ localFileId: string; filename: string; mimeType: string }>,
+  toolName: string,
+): void => {
+  if (!pages) {
+    return
+  }
+  pages.take(
+    files
+      .filter((file) => file.mimeType.startsWith('image/'))
+      .map(({ localFileId, filename, mimeType }) => ({ localFileId, filename, mimeType, toolName })),
+  )
+}
+
 export const imageNote = (count: number, support: ImageSupport | undefined): string => {
   if (support === 'supported') {
     return `${count} image(s) came with this result; they are saved to the chat and shown to you right after this, as a separate turn.`
@@ -68,7 +92,7 @@ export const imageNote = (count: number, support: ImageSupport | undefined): str
 
 export const wrapMcpToolsWithIntake = <T extends ToolSet>(
   tools: T,
-  { modelSeesImages, deps }: WrapMcpToolsOptions,
+  { modelSeesImages, deps, pages }: WrapMcpToolsOptions,
 ): T => {
   const wrapped: Record<string, Tool> = {}
   for (const [name, mcpTool] of Object.entries(tools)) {
@@ -86,6 +110,7 @@ export const wrapMcpToolsWithIntake = <T extends ToolSet>(
         // Wait for the store: the chip renders as soon as this output does, and the card
         // that draws an image reads the store exactly once, with no retry.
         await taken.written
+        announceStoredPages(pages, taken.files, name)
         return taken.output
       },
       /*
