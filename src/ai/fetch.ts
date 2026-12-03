@@ -64,6 +64,7 @@ import { usesLocalProviders } from '@/lib/provider-mode'
 import { createManagedLaneModel } from '@/fork/ai/managed-lane'
 import { getKnownImageSupport } from '@/ai/image-support'
 import { withImageFollowUp } from '@/fork/mcp/image-follow-up'
+import { createPageChannel } from '@/fork/mcp/page-channel'
 import { wrapMcpToolsWithIntake, type WrapMcpToolsOptions } from '@/fork/mcp/wrap-mcp-tools'
 import { attachmentCitationNote, attachmentSourcesOfTurn } from '@/fork/citations/attachment-sources'
 import { classifyErrorKind, createChatErrorResponse } from '@/lib/error-utils'
@@ -839,6 +840,14 @@ export const prepareAiRequestConfig = async ({
   // `mini-app-context-note.ts`. Started here so the frame round trip overlaps
   // MCP discovery below instead of adding to it.
   const miniAppContextPromise = supportsTools && surface === 'mini-app' && miniApp ? readMiniAppContext() : null
+  /*
+   * Fork: the pages this request's tools store, announced as they are stored and drained
+   * where the next step is prepared. It belongs to the REQUEST rather than to a run of
+   * the model loop: an approval, a retry or a nudge starts another run, and a page taken
+   * in the first one must still reach the model. See src/fork/mcp/page-channel.ts.
+   */
+  const pageChannel = createPageChannel()
+
   // Tools the app declares over the bridge. Merged the same way MCP tools are
   // (prefixed, conflicts skipped) since both are externally-defined toolsets we
   // discover at runtime.
@@ -856,6 +865,7 @@ export const prepareAiRequestConfig = async ({
           // files use, and is shown to the model as a following turn — see
           // src/fork/mcp/resource-intake.ts.
           modelSeesImages: getKnownImageSupport(model),
+          pages: pageChannel,
         })
       : {}
   // Tracked, not just counted: a tool skipped for a name conflict is not
@@ -879,6 +889,7 @@ export const prepareAiRequestConfig = async ({
         // path carries one inside a tool result.
         intake: {
           modelSeesImages: getKnownImageSupport(model),
+          pages: pageChannel,
         },
       })
     : { toolset: appToolset, summary: undefined, mcpTools: undefined, memoryTools: {} }
@@ -1191,7 +1202,7 @@ export const aiFetchStreamingResponse = async ({
           // must therefore carry a reference rather than the picture. The bytes are read
           // from the attachment store here, at send time, which is why this is async.
           const base = overrides?.messages ?? stepMessages
-          const withPages = await withImageFollowUp(base, steps, getKnownImageSupport(model))
+          const withPages = await withImageFollowUp(base, pageChannel.drain(), getKnownImageSupport(model))
           if (withPages === base) {
             return overrides
           }
