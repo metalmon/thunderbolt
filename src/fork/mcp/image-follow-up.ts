@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { convertToModelMessages, type ModelMessage } from 'ai'
-import { attachmentPartType, hydrateAttachmentsAsFileParts } from '@/lib/attachments'
+import { attachmentPartType, hydrateAttachmentsAsFileParts, type HydrationDeps } from '@/lib/attachments'
 import type { ThunderboltUIMessage } from '@/types'
 import type { ImageSupport } from '@shared/defaults/models'
 import type { TakenPage } from './page-channel'
@@ -60,6 +60,9 @@ export const withImageFollowUp = async (
   messages: ModelMessage[],
   pages: readonly TakenPage[],
   modelSeesImages: ImageSupport | undefined,
+  /** The store and the transformers, forwarded to the attachment path; injected in tests,
+   *  where there is no IndexedDB and `mock.module` would silence it for every later file. */
+  deps?: HydrationDeps,
 ): Promise<ModelMessage[]> => {
   // Only a declared "yes" gets the picture. An undeclared model is not shown one on a
   // guess — the projection's note says it was not declared and how to declare it, which is
@@ -67,7 +70,7 @@ export const withImageFollowUp = async (
   if (modelSeesImages !== 'supported' || pages.length === 0) {
     return messages
   }
-  const hydrated = await hydrateAttachmentsAsFileParts([pageAttachmentTurn(pages)])
-  const carried = convertToModelMessages(hydrated)
+  const hydrated = await hydrateAttachmentsAsFileParts([pageAttachmentTurn(pages)], deps)
+  const carried = await convertToModelMessages(hydrated)
   return carried.length > 0 ? [...messages, ...carried] : messages
 }
