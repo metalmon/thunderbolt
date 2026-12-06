@@ -75,7 +75,7 @@ import { applyAcpSessionEvent, getAcpCompactions } from './acp-session-events'
 import { deriveToolKey, findAllowOption, useChatStore, type ChatSession } from './chat-store'
 import { applyEmittingAgentStamp } from '@/fork/zeroclaw/canvas-emitting-agent'
 import { createSessionSendQueue } from '@/fork/chat/session-send-queue'
-import { hasOpenToolCall } from '@/fork/chat/turn-liveness'
+import { hasOpenToolCall, turnWatchdogMs } from '@/fork/chat/turn-liveness'
 
 export const maxRetries = 3
 const baseRetryDelayMs = 2000
@@ -1072,7 +1072,7 @@ export const createChatInstance = (
     // synchronous delegates is silent for as long as they take. See
     // src/fork/chat/turn-liveness.ts.
     isWorking: () => hasOpenToolCall(instance.messages),
-    watchdogMs: 120_000,
+    watchdogMs: turnWatchdogMs,
     maxQueued: 3,
   })
 
