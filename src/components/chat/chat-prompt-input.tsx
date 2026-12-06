@@ -1190,7 +1190,7 @@ const ChatPromptInputComponent = forwardRef<ChatPromptInputRef, ChatPromptInputP
             // voice co-pilot is switched on.
             emptyStateAction={
               minimalMode || !configSettled || !experimentalFeatureVoice.value ? undefined : (
-                <VoiceModeButton onStart={voice.start} disabled={privateAutoRunBlocked} />
+                <VoiceModeButton onStart={voice.start} />
               )
             }
             // No overlay at all in minimal mode: its presence makes the textarea text transparent.

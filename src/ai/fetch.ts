@@ -48,7 +48,6 @@ import { extractLastUserText, loadSkillTokenInstructions } from '@/skills/resolv
 import { createSkillTool, selectEnabledSkillDefinitions, type RequestSkillDefinition } from '@/skills/skill-tool'
 import { loadPerSendNotes } from './per-send-notes'
 import { ensureToolResults } from '@/fork/ai/ensure-tool-results'
-import { isVoiceModeActive, voiceModeSystemNote } from '@/voice/voice-mode'
 import { getDb } from '@/db/database'
 import { getLocalSetting } from '@/stores/local-settings-store'
 import { hydrateAttachmentsAsFileParts } from '@/lib/attachments'
