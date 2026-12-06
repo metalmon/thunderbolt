@@ -55,10 +55,19 @@ describe('resolveSessionModel', () => {
 
   it('leaves the model alone for an agent that does not use it', () => {
     const hostedAgent: Agent = { ...builtInAgent, id: 'hosted-agent', type: 'managed-http', transport: 'http' }
-    expect(resolveSessionModel(hostedAgent, confidential, models).id).toBe(confidential.id)
+    expect(resolveSessionModel(hostedAgent, confidential, models)?.id).toBe(confidential.id)
+  })
+
+  // Fork: an autonomous install can have no model at all.
+  it('answers null while the installation has no model', () => {
+    expect(resolveSessionModel(builtInAgent, null, [])).toBeNull()
+  })
+
+  it('gives a chat with no model the first usable one', () => {
+    expect(resolveSessionModel(builtInAgent, null, models)).toBe(confidential)
   })
 
   it('retains the available selected model', () => {
-    expect(resolveSessionModel(builtInAgent, confidential, models).id).toBe(confidential.id)
+    expect(resolveSessionModel(builtInAgent, confidential, models)?.id).toBe(confidential.id)
   })
 })

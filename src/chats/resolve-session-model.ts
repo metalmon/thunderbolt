@@ -13,11 +13,16 @@ import type { Agent } from '@/types/acp'
  * Prefer the selected model when still usable, then the first available model. With none, retain a placeholder: the composer
  * and send guard independently reject selections absent from the usable list.
  * Other agents manage their own inference and keep their selection untouched.
+ *
+ * Fork: an installation can have no model at all — an autonomous install before
+ * anything is configured — so both the current selection and the result are
+ * nullable. `resolveThreadModel` answers null there, and the composer and the
+ * send guard already reject a session with no model.
  */
-export const resolveSessionModel = (agent: Agent, currentModel: Model, models: Model[]): Model => {
+export const resolveSessionModel = (agent: Agent, currentModel: Model | null, models: Model[]): Model | null => {
   if (!isBuiltInAgent(agent)) {
     return currentModel
   }
   const available = models.filter((model) => isModelReady(model))
-  return available.find((model) => model.id === currentModel.id) ?? available[0] ?? currentModel
+  return available.find((model) => model.id === currentModel?.id) ?? available[0] ?? currentModel
 }
