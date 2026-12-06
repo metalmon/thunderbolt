@@ -23,14 +23,14 @@ describe('getClientInfo', () => {
     env.VITE_APP_VERSION = saved
   })
 
-  it('identifies as thunderbolt with the build version', () => {
+  it('identifies as volt with the build version', () => {
     env.VITE_APP_VERSION = '1.2.3'
-    expect(getClientInfo()).toEqual({ name: 'thunderbolt', version: '1.2.3' })
+    expect(getClientInfo()).toEqual({ name: 'volt', version: '1.2.3' })
   })
 
   it('falls back to a dev version when the build has none', () => {
     delete env.VITE_APP_VERSION
-    expect(getClientInfo()).toEqual({ name: 'thunderbolt', version: '0.0.0-dev' })
+    expect(getClientInfo()).toEqual({ name: 'volt', version: '0.0.0-dev' })
   })
 
   it('treats a stringified undefined as no version', () => {

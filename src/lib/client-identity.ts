@@ -4,8 +4,10 @@
 
 import { getAppVersion } from './app-version'
 
-/** The name Thunderbolt introduces itself with to every protocol peer (ACP agents, MCP servers). */
-const clientName = 'thunderbolt'
+/** The name Thunderbolt introduces itself with to every protocol peer (ACP agents, MCP servers).
+ *  Fork: `volt` goes out over the wire and lands in somebody else's allowlist — voltd's
+ *  `interactive_clients` names it — so this is wire identity, not a visible string. */
+const clientName = 'volt'
 
 /** Reported when nothing injected `VITE_APP_VERSION`. Vite always does (build and dev server), so in
  *  practice only code run outside Vite, such as `bun test`, reaches this. */
