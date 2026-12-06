@@ -42,6 +42,10 @@ const savableTypes: Record<string, string> = {
   txt: 'text/plain',
   md: 'text/markdown',
   json: 'application/json',
+  // A drawing exchange file is plain text that opens a CAD application; it
+  // carries no script of its own, so it sits with csv and txt rather than with
+  // svg. Added for the drawings Mini App, which had nothing to save through.
+  dxf: 'image/vnd.dxf',
 }
 
 export type PreparedMiniAppDownload = { ok: true; download: DownloadRequest } | { ok: false; message: string }

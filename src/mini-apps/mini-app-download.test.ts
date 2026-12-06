@@ -28,6 +28,12 @@ describe('prepareMiniAppDownload', () => {
     expect(prepared).toEqual({ ok: true, download: { name: 'export.csv', contents: 'a,b\n1,2', mimeType: 'text/csv' } })
   })
 
+  it('saves a drawing under the DXF type', () => {
+    const prepared = prepareMiniAppDownload(params({ uri: 'file:///plan.dxf', text: '0 SECTION ENTITIES' }))
+
+    expect(prepared.ok && prepared.download.mimeType).toBe('image/vnd.dxf')
+  })
+
   /** The extension decides what opening the file does, so it decides the type too. */
   it('saves under the type the extension implies, not the one declared', () => {
     const prepared = prepareMiniAppDownload(params({ uri: 'file:///report.pdf', mimeType: 'text/html', text: 'x' }))
