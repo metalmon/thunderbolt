@@ -4,6 +4,10 @@
 
 // These modules are used by Tauri's command system through macros
 // The compiler can't see the usage, so we allow dead_code warnings
+// Fork: file search over the user's own folders (glossa linked in). Behind a feature
+// so the mobile targets, which have no folders to search, carry none of its tree.
+#[cfg(feature = "file-search")]
+pub mod file_search;
 pub mod cli_installer;
 #[allow(dead_code)]
 pub mod commands;

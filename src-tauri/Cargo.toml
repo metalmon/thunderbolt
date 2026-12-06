@@ -26,6 +26,11 @@ path = "src/main.rs"
 [build-dependencies]
 tauri-build = { version = "2.7.4", features = [] }
 
+[features]
+# Fork: file search over the user's folders. On for the desktop targets, off for
+# Android — there is no folder to index there, and the extractor tree is large.
+file-search = []
+
 [dependencies]
 tauri = { version = "2.12.5", features = [
     "tray-icon",
