@@ -54,6 +54,9 @@ export default function Page() {
     saveWidth: state.type === 'artifact' ? artifactViewWidth.setValue : contentViewWidth.setValue,
     viewType: state.type,
     artifactWidth: artifactViewWidth.value,
+    // Fork: the aside is not rendered on a route that hosts the view itself, and its
+    // appearing is itself a reason to reconcile the width. See panel-reconcile.ts.
+    drawsPanel: drawsDesktopPanel,
   })
 
   // Fork: the collapse-reasoning setting read once here, where the database is, rather
