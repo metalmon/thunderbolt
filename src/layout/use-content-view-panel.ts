@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { openTargetWidth } from '@/content-view/panel-width'
-import { panelNeedsResize } from '@/fork/content-view/panel-reconcile'
+import { panelNeedsResize, readPanelWidth } from '@/fork/content-view/panel-reconcile'
 import { animate } from 'framer-motion'
 import { useEffect, useEffectEvent, useRef, type RefObject } from 'react'
 import type { Layout, PanelImperativeHandle } from 'react-resizable-panels'
@@ -60,7 +60,13 @@ export const useContentViewPanel = ({
     // Fork: a chip-clicked artifact replacing an open document (or the reverse) keeps the
     // panel open, so only the type changes — it still has to re-animate to the new width.
     const typeChangedWhileOpen = isOpen && !openChanged && previousType.current !== viewType
-    const currentWidth = panel.getSize().asPercentage
+    const currentWidth = readPanelWidth(panel)
+    // Fork: the group has no layout for a panel it has not registered yet, and asking
+    // for the size there throws. Wait for the run that follows registration — the refs
+    // stay untouched, so whatever transition is pending is still pending.
+    if (currentWidth === null) {
+      return
+    }
     previousOpen.current = isOpen
     previousType.current = viewType
     if (!panelNeedsResize(isOpen, currentWidth, openChanged, typeChangedWhileOpen)) {
