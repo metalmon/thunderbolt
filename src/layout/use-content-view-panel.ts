@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { openTargetWidth } from '@/content-view/panel-width'
+import { panelNeedsResize } from '@/fork/content-view/panel-reconcile'
 import { animate } from 'framer-motion'
 import { useEffect, useEffectEvent, useRef, type RefObject } from 'react'
 import type { Layout, PanelImperativeHandle } from 'react-resizable-panels'
@@ -20,6 +21,9 @@ type ContentViewPanelOptions = {
   viewType: string | null
   /** Fork: the persisted `artifact_view_width`; `savedWidth` stays the document one. */
   artifactWidth: number | null
+  /** Fork: whether the aside is rendered at all — false on a route that hosts the view
+   *  itself. Optional so a caller that always draws it (upstream's tests) needs no change. */
+  drawsPanel?: boolean
 }
 
 /** Animate panel visibility while persisting only settled user layout changes. */
@@ -30,6 +34,7 @@ export const useContentViewPanel = ({
   saveWidth,
   viewType,
   artifactWidth,
+  drawsPanel = true,
 }: ContentViewPanelOptions) => {
   // Fork: seeded to `false`, not the current open state. The chat layout unmounts when
   // navigating to Settings and remounts on return, while the content-view state (held
@@ -44,17 +49,21 @@ export const useContentViewPanel = ({
   const pendingWidth = useRef<{ width: number } | null>(null)
 
   const startTransition = useEffectEvent(() => {
+    const panel = panelRef.current
+    // Fork: read the panel FIRST and leave the refs alone without one. `/apps/` hosts the
+    // view itself, so the aside is not rendered there and a close inside a Mini App would
+    // otherwise record itself as done while nothing moved. See panel-reconcile.ts.
+    if (!panel) {
+      return
+    }
     const openChanged = previousOpen.current !== isOpen
     // Fork: a chip-clicked artifact replacing an open document (or the reverse) keeps the
     // panel open, so only the type changes — it still has to re-animate to the new width.
     const typeChangedWhileOpen = isOpen && !openChanged && previousType.current !== viewType
+    const currentWidth = panel.getSize().asPercentage
     previousOpen.current = isOpen
     previousType.current = viewType
-    if (!openChanged && !typeChangedWhileOpen) {
-      return
-    }
-    const panel = panelRef.current
-    if (!panel) {
+    if (!panelNeedsResize(isOpen, currentWidth, openChanged, typeChangedWhileOpen)) {
       return
     }
 
@@ -90,7 +99,9 @@ export const useContentViewPanel = ({
     }
   })
 
-  useEffect(() => startTransition(), [isOpen, viewType])
+  // Fork: `drawsPanel` is in the list because mounting the aside is itself a reason to
+  // reconcile — the transition that was missed while it was unmounted has to land.
+  useEffect(() => startTransition(), [isOpen, viewType, drawsPanel])
 
   /** Release the temporary preference when a save settles, without clearing a newer resize. */
   const persistWidth = async (width: number) => {
