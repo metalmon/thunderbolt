@@ -24,6 +24,24 @@
  * why the better half of the fix belongs in ZeroClaw — see the pilot ledger.
  */
 
+/**
+ * How long a turn may produce nothing before the send queue aborts it.
+ *
+ * `hasOpenToolCall` only covers the span AFTER a tool call becomes visible. The
+ * span before it is unguarded, and that is the one that is long here: a gateway
+ * agent reasons, then runs synchronous delegates, and emits nothing in between —
+ * the pilot's own measurements put a single document step at 23 s and closing an
+ * editing session at another 23 s, and a local model answering over a document's
+ * context spends minutes in prefill before its first token. Two minutes stacked
+ * those up and aborted a turn that was working; the abort reads in the agent's
+ * log as the client having interrupted, so nothing on screen says what happened.
+ *
+ * Ten minutes is a lock-recovery bound, not a patience setting: the queue holds
+ * one turn per session, and the Stop button is the human-paced way out. A turn
+ * that will never settle only ties the session up until this fires.
+ */
+export const turnWatchdogMs = 600_000
+
 /** The non-terminal tool states: the call has been made and no result is in yet. */
 const openToolStates = new Set(['input-streaming', 'input-available'])
 
