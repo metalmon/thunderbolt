@@ -26,45 +26,45 @@ msgstr "«{filename}» — неподдерживаемый тип файла."
 #: src/components/xlsx-preview/left-out-banner.tsx
 msgid "# chart of a type the preview does not draw"
 msgid_plural "# charts of types the preview does not draw"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "# диаграмма типа, который предпросмотр не рисует"
+msgstr[1] "# диаграммы типов, которые предпросмотр не рисует"
+msgstr[2] "# диаграмм типов, которые предпросмотр не рисует"
 
 #. placeholder {0}: leftOut.chartSheets
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+chart+sheet%7D+other+%7B%23+chart+sheets%7D%7D&pluralize_on=0
 #: src/components/xlsx-preview/left-out-banner.tsx
 msgid "# chart sheet"
 msgid_plural "# chart sheets"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "# лист с диаграммой"
+msgstr[1] "# листа с диаграммами"
+msgstr[2] "# листов с диаграммами"
 
 #. placeholder {0}: earlier.length
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+earlier+version%7D+other+%7B%23+earlier+versions%7D%7D&pluralize_on=0
 #: src/components/chat/created-file-version-group.tsx
 msgid "# earlier version"
 msgid_plural "# earlier versions"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "# предыдущая версия"
+msgstr[1] "# предыдущие версии"
+msgstr[2] "# предыдущих версий"
 
 #. placeholder {0}: leftOut.missingResults
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+formula+with+no+saved+result%7D+other+%7B%23+formulas+with+no+saved+result%7D%7D&pluralize_on=0
 #: src/components/xlsx-preview/left-out-banner.tsx
 msgid "# formula with no saved result"
 msgid_plural "# formulas with no saved result"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "# формула без сохранённого результата"
+msgstr[1] "# формулы без сохранённого результата"
+msgstr[2] "# формул без сохранённого результата"
 
 #. placeholder {0}: leftOut.hiddenSheets
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+hidden+sheet%7D+other+%7B%23+hidden+sheets%7D%7D&pluralize_on=0
 #: src/components/xlsx-preview/left-out-banner.tsx
 msgid "# hidden sheet"
 msgid_plural "# hidden sheets"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "# скрытый лист"
+msgstr[1] "# скрытых листа"
+msgstr[2] "# скрытых листов"
 
 #. placeholder {0}: mcpServers.length
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+MCP+server%7D+other+%7B%23+MCP+servers%7D%7D&pluralize_on=0
@@ -89,9 +89,9 @@ msgstr[2] "# инструментов"
 #: src/settings/preferences.tsx
 msgid "This file contains the chat “{pendingChatTitle}” with # message."
 msgid_plural "This file contains the chat “{pendingChatTitle}” with # messages."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "В этом файле переписка «{pendingChatTitle}» с # сообщением."
+msgstr[1] "В этом файле переписка «{pendingChatTitle}» с # сообщениями."
+msgstr[2] "В этом файле переписка «{pendingChatTitle}» с # сообщениями."
 
 #. placeholder {0}: app.name
 #: src/mini-apps/mini-app-page.tsx
@@ -154,9 +154,9 @@ msgstr "{appName} будет использовать это во всём пр�
 #: src/settings/memory/memory-document-panel.tsx
 msgid "{formatted} byte of 6 KiB"
 msgid_plural "{formatted} bytes of 6 KiB"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{formatted} байт из 6 КиБ"
+msgstr[1] "{formatted} байта из 6 КиБ"
+msgstr[2] "{formatted} байт из 6 КиБ"
 
 #: src/widgets/ask/review.tsx
 msgid "{chosen}, and Other (in your message)"
@@ -222,9 +222,9 @@ msgstr "{kindLabel}: {title}"
 #: src/components/xlsx-preview/left-out-banner.tsx
 msgid "# chart or picture not shown in full"
 msgid_plural "# charts or pictures not shown in full"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "# диаграмма или изображение не в полном размере"
+msgstr[1] "# диаграммы или изображения не в полном размере"
+msgstr[2] "# диаграмм или изображений не в полном размере"
 
 #: src/components/chat/image-support-notice.tsx
 msgid "{modelName} can't read images. Switch to a model that can, or remove the image."
@@ -295,9 +295,9 @@ msgstr[2] "Импортировано # строк. Приложению мож�
 #: src/components/xlsx-preview/left-out-banner.tsx
 msgid "# picture the preview does not draw"
 msgid_plural "# pictures the preview does not draw"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "# изображение, которое предпросмотр не рисует"
+msgstr[1] "# изображения, которые предпросмотр не рисует"
+msgstr[2] "# изображений, которые предпросмотр не рисует"
 
 #: src/lib/tool-metadata.ts
 msgid "{verbPhrase}…"
@@ -926,7 +926,7 @@ msgstr "Устроен так, чтобы защищать ваши данные
 
 #: src/settings/memory-connections/built-in-memory-card.tsx
 msgid "Built-in"
-msgstr "Встроенная"
+msgstr "Встроенная память"
 
 #: src/components/create-item/context.tsx
 #: src/settings/memory/memory-document-panel.tsx
