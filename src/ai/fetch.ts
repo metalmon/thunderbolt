@@ -49,7 +49,6 @@ import { createSkillTool, selectEnabledSkillDefinitions, type RequestSkillDefini
 import { loadPerSendNotes } from './per-send-notes'
 import { getKnownImageSupport } from '@/ai/image-support'
 import { wrapMcpToolsWithIntake, type WrapMcpToolsOptions } from '@/fork/mcp/wrap-mcp-tools'
-import { isVoiceModeActive, voiceModeSystemNote } from '@/voice/voice-mode'
 import { collectAskEntriesFromCache, formatAskResponsesNote } from '@/widgets/ask/lib'
 import { getDb } from '@/db/database'
 import { getLocalSetting } from '@/stores/local-settings-store'
