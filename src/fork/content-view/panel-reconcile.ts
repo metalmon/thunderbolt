@@ -32,3 +32,21 @@ export const panelNeedsResize = (
   /** Did the view type change while staying open (a document replaced by an artifact)? */
   typeChangedWhileOpen: boolean,
 ): boolean => openChanged || typeChangedWhileOpen || (isOpen ? currentWidth === 0 : currentWidth > 0)
+
+/**
+ * The panel's width as a percentage, or null while the group does not know it.
+ *
+ * `getSize()` THROWS — `Layout not found for Panel content-view` — when the panel
+ * is not in the group's current layout, which is exactly the moment the aside
+ * comes back after a route that hosts the view itself: the element is mounted and
+ * the ref is set, but the group has not registered it yet. Reading it optimistically
+ * took the whole app down to the error screen on the first such render, so the
+ * one call sites make is the one that answers "not yet" instead of throwing.
+ */
+export const readPanelWidth = (panel: { getSize: () => { asPercentage: number } }): number | null => {
+  try {
+    return panel.getSize().asPercentage
+  } catch {
+    return null
+  }
+}

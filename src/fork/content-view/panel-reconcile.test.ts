@@ -5,7 +5,7 @@
 /* Fork-owned (metalmon / Volt). New file — do not upstream. */
 
 import { describe, expect, it } from 'bun:test'
-import { panelNeedsResize } from './panel-reconcile'
+import { panelNeedsResize, readPanelWidth } from './panel-reconcile'
 
 describe('panelNeedsResize', () => {
   it('drives the width on every transition, as upstream does', () => {
@@ -27,5 +27,24 @@ describe('panelNeedsResize', () => {
 
   it('opens a panel that mounted at zero while the view is open', () => {
     expect(panelNeedsResize(true, 0, false, false)).toBe(true)
+  })
+})
+
+describe('readPanelWidth', () => {
+  it('answers the width the group reports', () => {
+    expect(readPanelWidth({ getSize: () => ({ asPercentage: 42 }) })).toBe(42)
+  })
+
+  // The panel is mounted and its ref is set before the group registers it, and
+  // `getSize()` throws there. Reading it optimistically ended the render in the
+  // app's error screen: "Layout not found for Panel content-view".
+  it('answers null while the group has no layout for the panel', () => {
+    expect(
+      readPanelWidth({
+        getSize: () => {
+          throw new Error('Layout not found for Panel content-view')
+        },
+      }),
+    ).toBeNull()
   })
 })
