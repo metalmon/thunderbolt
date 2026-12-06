@@ -22,13 +22,13 @@ COPY public ./public
 # `webview-recovery.html` is the SECOND rollup input (see `build.rollupOptions.input`).
 COPY index.html webview-recovery.html ./
 COPY vite.config.ts lingui.config.ts tsconfig.json tsconfig.node.json ./
-# `vite.config.ts` imports these scripts, so the config cannot even be parsed without
+# `vite.config.ts` imports from `scripts/`, so the config cannot even be parsed without
 # them — the build dies with UNRESOLVED_IMPORT at `bunx vite build`, naming the config
-# rather than the missing file. ⚠ This is a WHITELIST: every import upstream adds to
-# `vite.config.ts` has to arrive here too, and nothing in CI builds this image, so the
-# break is silent until someone runs it. 0.1.167 added the Exa and Tinfoil search
-# relays. Keep the line identical to upstream's `deploy/docker/frontend.Dockerfile`.
-COPY scripts/copy-powersync-assets.ts scripts/webkit-compat.ts scripts/tinfoil-search-relay.ts scripts/exa-relay.ts ./scripts/
+# rather than the missing file. The whole directory, not the four files the config
+# imported in 0.1.167: upstream adds an import to `vite.config.ts` whenever it likes
+# (0.1.176 arrived with three more), nothing in CI builds this image, and a whitelist
+# that drifts behind breaks it silently. The tree is a handful of TypeScript files.
+COPY scripts ./scripts
 COPY components.json ./
 COPY .storybook ./.storybook
 
