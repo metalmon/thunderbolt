@@ -570,6 +570,17 @@ describe('chat-store', () => {
         expect(agentOf('persisted')).toBe(builtInAgent.id)
       })
 
+      // Fork: a mini app's tools only reach the built-in agent, so a chat opened
+      // beside an app is pinned to it — see src/fork/mini-apps/mini-app-chat-agent.ts.
+      it("leaves a mini app's unstarted chat on the built-in agent", () => {
+        hydrateNewChat('in-app')
+        useChatStore.getState().updateSession('in-app', { miniAppId: 'office' })
+
+        useChatStore.getState().applyDiscoveredDefaultAgent(hostedDefault, [builtInAgent, hostedDefault], {})
+
+        expect(agentOf('in-app')).toBe(builtInAgent.id)
+      })
+
       it("leaves an unstarted chat on the user's last-used agent", () => {
         hydrateNewChat('last-used')
 
