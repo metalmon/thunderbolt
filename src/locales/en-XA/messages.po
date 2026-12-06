@@ -566,6 +566,10 @@ msgstr ""
 msgid "Add Your First Task"
 msgstr ""
 
+#: src/voice/ui/use-voice-session.ts
+msgid "Add your Gemini API key in Settings → Voice to use voice on this device."
+msgstr ""
+
 #: src/settings/models/provider-model-option.tsx
 msgid "Added"
 msgstr ""
@@ -7176,15 +7180,13 @@ msgstr ""
 msgid "This preview leaves out"
 msgstr ""
 
-#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "This private chat won't run on {agentName}."
-#~ msgstr ""
+msgid "This private chat won't run on {agentName}."
+msgstr ""
 
-#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
-#~ msgstr ""
+msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
+msgstr ""
 
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
@@ -7993,6 +7995,14 @@ msgstr ""
 
 #: src/voice/ui/voice-mode-composer.tsx
 msgid "Voice mode: {status}"
+msgstr ""
+
+#: src/voice/ui/use-voice-session.ts
+msgid "Voice needs your own speech server. Add its address in Settings → Voice."
+msgstr ""
+
+#: src/voice/ui/use-voice-session.ts
+msgid "Voice service error. Try again, or switch the provider in Settings → Voice."
 msgstr ""
 
 #: src/components/context-usage/context-usage-indicator.tsx

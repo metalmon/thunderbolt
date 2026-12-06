@@ -566,6 +566,10 @@ msgstr ""
 msgid "Add Your First Task"
 msgstr "Erste Aufgabe hinzufügen"
 
+#: src/voice/ui/use-voice-session.ts
+msgid "Add your Gemini API key in Settings → Voice to use voice on this device."
+msgstr ""
+
 #: src/settings/models/provider-model-option.tsx
 msgid "Added"
 msgstr ""
@@ -7176,15 +7180,13 @@ msgstr "Diese Präsentation ist zu groß für eine Vorschau"
 msgid "This preview leaves out"
 msgstr "Nicht in dieser Vorschau enthalten"
 
-#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "This private chat won't run on {agentName}."
-#~ msgstr "Dieser private Chat wird nicht mit {agentName} ausgeführt."
+msgid "This private chat won't run on {agentName}."
+msgstr "Dieser private Chat wird nicht mit {agentName} ausgeführt."
 
-#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
-#~ msgstr "Dieser private Chat wird nicht mit {agentName} ausgeführt. Wechseln Sie zu {builtInAgentName}, um ihn auszuführen."
+msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
+msgstr "Dieser private Chat wird nicht mit {agentName} ausgeführt. Wechseln Sie zu {builtInAgentName}, um ihn auszuführen."
 
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
@@ -7994,6 +7996,14 @@ msgstr "Sprach-Engine"
 #: src/voice/ui/voice-mode-composer.tsx
 msgid "Voice mode: {status}"
 msgstr "Sprachmodus: {status}"
+
+#: src/voice/ui/use-voice-session.ts
+msgid "Voice needs your own speech server. Add its address in Settings → Voice."
+msgstr ""
+
+#: src/voice/ui/use-voice-session.ts
+msgid "Voice service error. Try again, or switch the provider in Settings → Voice."
+msgstr ""
 
 #: src/components/context-usage/context-usage-indicator.tsx
 msgid "Wait for the current response to finish before compacting."

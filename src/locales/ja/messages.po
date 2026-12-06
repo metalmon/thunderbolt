@@ -547,6 +547,10 @@ msgstr ""
 msgid "Add Your First Task"
 msgstr "最初のタスクを追加"
 
+#: src/voice/ui/use-voice-session.ts
+msgid "Add your Gemini API key in Settings → Voice to use voice on this device."
+msgstr ""
+
 #: src/settings/models/provider-model-option.tsx
 msgid "Added"
 msgstr ""
@@ -7157,15 +7161,13 @@ msgstr "このプレゼンテーションは大きすぎるためプレビュー
 msgid "This preview leaves out"
 msgstr "このプレビューに含まれないもの"
 
-#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "This private chat won't run on {agentName}."
-#~ msgstr "この非公開チャットは{agentName}では実行されません。"
+msgid "This private chat won't run on {agentName}."
+msgstr "この非公開チャットは{agentName}では実行されません。"
 
-#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
-#~ msgstr "この非公開チャットは{agentName}では実行されません。実行するには{builtInAgentName}に切り替えてください。"
+msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
+msgstr "この非公開チャットは{agentName}では実行されません。実行するには{builtInAgentName}に切り替えてください。"
 
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
@@ -7975,6 +7977,14 @@ msgstr "音声エンジン"
 #: src/voice/ui/voice-mode-composer.tsx
 msgid "Voice mode: {status}"
 msgstr "音声モード: {status}"
+
+#: src/voice/ui/use-voice-session.ts
+msgid "Voice needs your own speech server. Add its address in Settings → Voice."
+msgstr ""
+
+#: src/voice/ui/use-voice-session.ts
+msgid "Voice service error. Try again, or switch the provider in Settings → Voice."
+msgstr ""
 
 #: src/components/context-usage/context-usage-indicator.tsx
 msgid "Wait for the current response to finish before compacting."
