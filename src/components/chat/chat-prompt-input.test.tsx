@@ -1144,7 +1144,7 @@ describe('ChatPromptInput', () => {
       })
 
       expect(screen.queryByRole('alert')).toBeNull()
-      expect(useChatStore.getState().sessions.get('thread-1')?.selectedModel.id).toBe(confidentialModel.id)
+      expect(useChatStore.getState().sessions.get('thread-1')?.selectedModel?.id).toBe(confidentialModel.id)
     })
 
     it('sends with a standard model', async () => {
