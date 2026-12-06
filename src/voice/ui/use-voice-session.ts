@@ -7,6 +7,8 @@
  * from the current chat's `Chat` instance so a voice turn is a real chat turn,
  * and exposes the state/transcripts the overlay renders.
  */
+import { i18n, type MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { useCurrentChatSession } from '@/chats/chat-store'
 import { useDatabase } from '@/contexts'
 import { getSettings } from '@/dal'
