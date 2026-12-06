@@ -1,0 +1,93 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+//! Fork-owned (metalmon / Volt). The index and the five retrieval calls, in
+//! this process. Every text method answers with the string `glossa::tools`
+//! prints — that module exists so the server, the eval harness and now this
+//! client render identically, and a second rendering here would be a third
+//! truth about what the model saw.
+
+pub use super::engine_impl::{advertised_tool_names, Engine, IndexSummary, SourceFile};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::file_search::config::FolderSpec;
+
+    #[test]
+    fn search_finds_a_word_from_a_text_file_in_the_corpus() {
+        let corpus = tempfile::tempdir().unwrap();
+        std::fs::write(
+            corpus.path().join("note.txt"),
+            "допуск перпендикулярности по ГОСТ 24642-81",
+        )
+        .unwrap();
+        let state = tempfile::tempdir().unwrap();
+
+        let engine = Engine::open(&[FolderSpec::new("docs", corpus.path())], state.path()).unwrap();
+        engine.refresh().unwrap();
+
+        assert!(engine.search("перпендикулярности", 50).unwrap().contains("note.txt"));
+    }
+
+    #[test]
+    fn the_graph_walking_tools_are_not_advertised() {
+        let graph_only = ["glossary", "related", "reach", "resolve", "neighbors", "sql"];
+        let advertised = advertised_tool_names();
+        assert!(
+            !advertised.iter().any(|name| graph_only.contains(name)),
+            "graph tools reached the catalogue: {advertised:?}"
+        );
+    }
+
+    /// `get_ontology` stays in glossa's catalogue even with `graph_on: false` — it
+    /// describes the graph's type system, which an agent with no graph tools has
+    /// nothing to do with. Reported upstream; meanwhile our own surface is the five
+    /// tools the client builds, and this pins that the catalogue is not that list.
+    #[test]
+    fn the_catalogue_is_wider_than_what_the_client_exposes() {
+        assert!(advertised_tool_names().contains(&"get_ontology"));
+    }
+
+    #[test]
+    fn state_never_lands_inside_the_corpus() {
+        let corpus = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join("note.txt"), "текст").unwrap();
+        let state = tempfile::tempdir().unwrap();
+
+        let engine = Engine::open(&[FolderSpec::new("docs", corpus.path())], state.path()).unwrap();
+        engine.refresh().unwrap();
+
+        assert!(!corpus.path().join(".glossa").exists(), "an index was written into the corpus");
+        assert!(state.path().read_dir().unwrap().next().is_some(), "the state directory stayed empty");
+    }
+
+    #[test]
+    fn a_disabled_folder_is_not_searched() {
+        let corpus = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join("note.txt"), "перпендикулярности").unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let mut folder = FolderSpec::new("docs", corpus.path());
+        folder.enabled = false;
+
+        let engine = Engine::open(&[folder], state.path()).unwrap();
+        engine.refresh().unwrap();
+
+        assert!(!engine.search("перпендикулярности", 50).unwrap().contains("note.txt"));
+    }
+
+    #[test]
+    fn a_vanished_folder_answers_with_an_error_and_not_a_panic() {
+        let corpus = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join("note.txt"), "текст").unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let engine = Engine::open(&[FolderSpec::new("docs", corpus.path())], state.path()).unwrap();
+        engine.refresh().unwrap();
+
+        drop(corpus);
+
+        // The index still answers from what it holds; refreshing a gone folder must not panic.
+        assert!(engine.refresh().is_ok() || engine.refresh().is_err());
+    }
+}

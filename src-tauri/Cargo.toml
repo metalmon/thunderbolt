@@ -29,9 +29,15 @@ tauri-build = { version = "2.7.4", features = [] }
 [features]
 # Fork: file search over the user's folders. On for the desktop targets, off for
 # Android — there is no folder to index there, and the extractor tree is large.
-file-search = []
+file-search = ["dep:glossa"]
 
 [dependencies]
+# Fork: file search runs glossa IN this process — no second binary, no port. The server
+# half stays out: `default-features = false` drops `server` (and with it rmcp, tokio,
+# axum, tower), which glossa made optional for exactly this consumer. Never enable
+# `tls`: it pulls `tokio-rustls`, and tokio comes back with it.
+glossa = { git = "https://github.com/metalmon/glossa.git", rev = "604479aa70f2d631668e6bf91fbfbd2b9a1c091e", default-features = false, optional = true }
+
 tauri = { version = "2.12.5", features = [
     "tray-icon",
     "devtools",
@@ -95,3 +101,13 @@ lto = true        # Enables link-time-optimizations.
 opt-level = "s"   # Prioritizes small binary size. Use `3` if you prefer speed.
 panic = "abort"   # Higher performance by disabling panic handlers.
 strip = true      # Ensures debug symbols are removed.
+
+[dev-dependencies]
+# Fork: corpora for the file-search tests are built on disk and thrown away.
+tempfile = "3"
+
+# Fork: glossa pins a patched pdf_oxide, and Cargo does NOT inherit a dependency's
+# `[patch]` — without this line we resolve the upstream package instead, which its
+# own comment measures at 319 MB. Keep the revision identical to glossa's.
+[patch.crates-io]
+pdf_oxide = { git = "https://github.com/metalmon/pdf_oxide-patched", rev = "83156619902d559dd6fd7e388176ab214ee3322a" }
