@@ -7,7 +7,7 @@
  * from the current chat's `Chat` instance so a voice turn is a real chat turn,
  * and exposes the state/transcripts the overlay renders.
  */
-import { i18n, type MessageDescriptor } from '@lingui/core'
+import { i18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { useCurrentChatSession } from '@/chats/chat-store'
 import { useDatabase } from '@/contexts'
@@ -32,23 +32,6 @@ import { useEffect, useMemo, useReducer, useRef } from 'react'
 /** Fork: what an install with no speech server is told, instead of a raw engine failure. */
 const voiceEngineMissingMessage = msg`Voice needs your own speech server. Add its address in Settings → Voice.`
 
-/** Thrown by a voice send the private auto-run hold refuses; `toVoiceOverlayError` translates it. */
-class PrivateChatHeldError extends Error {
-  readonly agentName: string
-
-  constructor(agentName: string) {
-    super(`This private chat won't run on ${agentName}`)
-    this.name = 'PrivateChatHeldError'
-    this.agentName = agentName
-  }
-}
-
-// The composer notice's copy, so the overlay and the notice read alike in every locale.
-const privateChatHeldMessage = (agentName: string, builtInAgentName: string | null): MessageDescriptor =>
-  builtInAgentName
-    ? msg`This private chat won't run on ${agentName}. Switch to ${builtInAgentName} to run it.`
-    : msg`This private chat won't run on ${agentName}.`
-
 /** The overlay's line for any error that is not a held private chat. Fork: upstream
  *  renders the thrown error, which for the pipeline engine is a raw English string
  *  straight from the backend; the cause is already on the console next to it. */
@@ -57,18 +40,9 @@ const voiceServiceErrorMessage = msg`Voice service error. Try again, or switch t
 /** Fork: the direct (BYOK) lane has no key on this device. */
 const geminiKeyMissingMessage = msg`Add your Gemini API key in Settings → Voice to use voice on this device.`
 
-/**
- * The line the voice overlay shows for a session error. A held private chat gets
- * the composer notice's translated copy, resolved now because the overlay stores
- * a string; anything else gets the generic localized line.
- */
-export const toVoiceOverlayError = (error: unknown): string => {
-  if (!(error instanceof PrivateChatHeldError)) {
-    return i18n._(voiceServiceErrorMessage)
-  }
-  const builtInAgentName = selectBuiltInAgentEnabled(useConfigStore.getState().config) ? builtInAgent.name : null
-  return i18n._(privateChatHeldMessage(error.agentName, builtInAgentName))
-}
+/** The line the voice overlay shows for a session error: one localized sentence,
+ *  because the overlay stores a string and the cause is on the console beside it. */
+export const toVoiceOverlayError = (): string => i18n._(voiceServiceErrorMessage)
 
 /** Most recent chat messages to carry into the voice system instruction as
  *  conversational context (see `buildSystemInstruction`'s `contextMessages`).
@@ -176,9 +150,7 @@ export const useVoiceSession = () => {
           // unlike its untranslated siblings in `voice-error.ts`.
           const message = isVoiceEngineUnavailable(error)
             ? i18n._(voiceEngineMissingMessage)
-            : error instanceof PrivateChatHeldError
-              ? toVoiceOverlayError(error)
-              : toVoiceErrorMessage(error)
+            : toVoiceErrorMessage(error)
           dispatch({ type: terminal ? 'START_FAILED' : 'ERROR', error: message })
         },
         onLevel: (level) => {
@@ -268,7 +240,7 @@ export const useVoiceSession = () => {
         // time (see `engine/router.ts`) rather than passed here.
         return createRealtimeSession({
           engine: engineResult.engine,
-          chat: toReplyChat(session.chatInstance, session.id),
+          chat: toReplyChat(session.chatInstance),
           hasChatHistory: session.chatInstance.messages.length > 0,
           lang: voiceLang,
           ...callbacks,
