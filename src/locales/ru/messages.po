@@ -150,6 +150,18 @@ msgstr "{appName} будет работать только на этом уст�
 msgid "{appName} will use it across the app. You can change it later in Preferences."
 msgstr "{appName} будет использовать это во всём приложении. Позже можно изменить в настройках."
 
+#. js-lingui:icu=%7Bbytes%2C+plural%2C+one+%7B%7Bformatted%7D+byte+of+6+KiB%7D+other+%7B%7Bformatted%7D+bytes+of+6+KiB%7D%7D&pluralize_on=bytes
+#: src/settings/memory/memory-document-panel.tsx
+msgid "{formatted} byte of 6 KiB"
+msgid_plural "{formatted} bytes of 6 KiB"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: src/widgets/ask/review.tsx
+msgid "{chosen}, and Other (in your message)"
+msgstr "{chosen} и «Другое» (в вашем сообщении)"
+
 #. js-lingui:icu=%7Bcount%2C+plural%2C+one+%7B%23+chat%7D+other+%7B%23+chats%7D%7D&pluralize_on=count
 #: src/projects/index.tsx
 #~ msgid "# chat"
@@ -320,6 +332,10 @@ msgstr "Код только что отправлен. Подождите нем
 msgid "A device wants to sign in to your account as the Thunderbolt CLI. Only approve if you just started this from your own terminal."
 msgstr "Устройство пытается войти в ваш аккаунт как Вольт CLI. Подтверждайте, только если вы сами запустили это из своего терминала."
 
+#: src/components/onboarding/onboarding-memory-step.tsx
+msgid "A little continuity"
+msgstr "Немного преемственности"
+
 #: src/settings/encryption/change-recovery-key-section.tsx
 msgid "A new 24-word recovery phrase will be generated and shown to you once. Your current phrase will stop working immediately. Your synced data is unaffected. To continue, we’ll email you a verification code."
 msgstr "Будет создана новая фраза восстановления из 24 слов и показана только один раз. Текущая фраза перестанет работать сразу. Синхронизированные данные не затрагиваются. Чтобы продолжить, мы отправим код подтверждения на почту аккаунта."
@@ -451,6 +467,7 @@ msgstr "Добавить ещё один экземпляр по API-ключу"
 
 #: src/components/chat/chat-model-setup.tsx
 #: src/settings/connections/connections-list.tsx
+#: src/settings/memory-connections/memory-connections.tsx
 #: src/settings/search/index.tsx
 msgid "Add connection"
 msgstr "Добавить подключение"
@@ -491,6 +508,10 @@ msgstr "Указания к выжимке (необязательно)"
 msgid "Add the CLI to your PATH?"
 msgstr "Добавить CLI в переменную PATH?"
 
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Add things you want your agent to remember."
+msgstr "Добавьте то, что агент должен запомнить."
+
 #: src/components/chat/chat-add-menu.tsx
 #: src/skills/suggestion-chip.tsx
 msgid "Add to chat"
@@ -513,8 +534,8 @@ msgid "Add Your First Task"
 msgstr "Добавить первую задачу"
 
 #: src/voice/ui/use-voice-session.ts
-msgid "Add your Gemini API key in Settings → Voice to use voice on this device."
-msgstr "Добавьте ключ Gemini API в Настройках → Голос, чтобы пользоваться голосом на этом устройстве."
+#~ msgid "Add your Gemini API key in Settings → Voice to use voice on this device."
+#~ msgstr "Добавьте ключ Gemini API в Настройках → Голос, чтобы пользоваться голосом на этом устройстве."
 
 #: src/settings/models/provider-model-option.tsx
 msgid "Added"
@@ -573,6 +594,14 @@ msgstr "Все навыки закреплены"
 #: src/settings/connections/provider-connection-summary.tsx
 msgid "Allow access to your ChatGPT plan to use its models. You can also add an API-key connection."
 msgstr "Разрешите доступ к своей подписке ChatGPT, чтобы пользоваться её моделями. Можно вместо этого добавить подключение по API-ключу."
+
+#: src/settings/memory/index.tsx
+msgid "Allow agents to recall and share info across sessions."
+msgstr "Разрешить агентам вспоминать и переносить сведения между сеансами."
+
+#: src/settings/memory/index.tsx
+msgid "Allow agents to view previous chat sessions."
+msgstr "Разрешить агентам просматривать прошлые переписки."
 
 #: src/components/chat/permission-dialog.tsx
 msgid "Allow once"
@@ -696,6 +725,10 @@ msgstr "Версия приложения"
 #: src/projects/project-form.tsx
 #~ msgid "Applied to every chat in this project."
 #~ msgstr "Применяются к каждому чату в этом проекте."
+
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Apply"
+msgstr "Применить"
 
 #: src/components/sync-setup/approval-waiting-step.tsx
 msgid "Approval code"
@@ -891,6 +924,15 @@ msgstr "Или соберите из исходников (нужен Bun):"
 msgid "Built to protect your data."
 msgstr "Устроен так, чтобы защищать ваши данные."
 
+#: src/settings/memory-connections/built-in-memory-card.tsx
+msgid "Built-in"
+msgstr "Встроенная"
+
+#: src/components/create-item/context.tsx
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Built-in memory"
+msgstr "Встроенная память"
+
 #: src/settings/models/model-detail.tsx
 msgid "Built-in models can't be edited or removed"
 msgstr "Встроенные модели нельзя изменить или удалить"
@@ -936,6 +978,7 @@ msgstr "Сервер недоступен"
 #: src/settings/connections/mcp-server-form.tsx
 #: src/settings/connections/provider-connection-form.tsx
 #: src/settings/encryption/passkey-section.tsx
+#: src/settings/memory/memory-document-panel.tsx
 #: src/settings/models/add-provider-models.tsx
 #: src/settings/models/index.tsx
 #: src/settings/preferences.tsx
@@ -981,6 +1024,10 @@ msgstr "Сменить фразу восстановления?"
 #: src/settings/connections/use-mcp-server-form-controller.ts
 msgid "Changes were saved, but reconnecting failed. Please retry."
 msgstr "Изменения сохранены, но переподключиться не удалось. Повторите попытку."
+
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Characters like angle brackets take extra space."
+msgstr "Такие символы, как угловые скобки, занимают больше места."
 
 #: src/components/xlsx-preview/chart-labels.ts
 msgid "Chart"
@@ -1150,12 +1197,16 @@ msgid "Choose model"
 msgstr "Выберите модель"
 
 #: src/widgets/ask/display.tsx
-#~ msgid "Choose one"
-#~ msgstr "Выберите один вариант"
+msgid "Choose one"
+msgstr "Выберите один вариант"
 
 #: src/projects/project-badge.tsx
 msgid "Choose project"
 msgstr "Выбрать проект"
+
+#: src/components/onboarding/onboarding-memory-step.tsx
+msgid "Choose what your built-in agents can remember. You can change these choices anytime in Settings → Memory."
+msgstr "Выберите, что могут запоминать встроенные агенты. Этот выбор можно изменить в любой момент в разделе «Настройки → Память»."
 
 #: src/components/onboarding/onboarding-privacy-step.tsx
 msgid "Choose your agents, models, and tools."
@@ -1318,6 +1369,10 @@ msgstr "Палитра команд"
 msgid "Command result"
 msgstr "Результат команды"
 
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Compact"
+msgstr "Сжать"
+
 #: src/components/context-usage/context-usage-indicator.tsx
 msgid "Compact now"
 msgstr "Уплотнить сейчас"
@@ -1330,7 +1385,12 @@ msgstr "Уплотнено"
 msgid "Compacting context…"
 msgstr "Уплотнение истории…"
 
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Compacting memory. This can take a few minutes."
+msgstr "Память сжимается. Это может занять несколько минут."
+
 #: src/components/context-usage/compaction-notice.tsx
+#: src/settings/memory/memory-document-panel.tsx
 msgid "Compacting…"
 msgstr "Уплотнение…"
 
@@ -1411,6 +1471,12 @@ msgstr "Убедитесь, что код совпадает с тем, что �
 msgid "Connect"
 msgstr "Подключить"
 
+#. placeholder {0}: provider.name
+#: src/settings/memory-connections/memory-connection-status.tsx
+#: src/settings/memory-connections/memory-provider-form.tsx
+msgid "Connect {0}"
+msgstr "Подключить {0}"
+
 #: src/settings/connections/provider-connection-form.tsx
 msgid "Connect {name}"
 msgstr "Подключить {name}"
@@ -1434,6 +1500,10 @@ msgstr "Подключите удалённого агента по Agent Client
 msgid "Connect a search provider to let your agents search the web."
 msgstr "Подключите провайдера поиска, чтобы агенты могли искать в интернете."
 
+#: src/settings/memory-connections/memory-connections.tsx
+msgid "Connect and enable this provider to use memory."
+msgstr "Подключите и включите этого провайдера, чтобы пользоваться памятью."
+
 #: src/fork/local-mode/server-section.tsx
 #~ msgid "Connect and keep local data"
 #~ msgstr "Подключить и сохранить локальные данные"
@@ -1451,6 +1521,7 @@ msgid "Connect Microsoft"
 msgstr "Подключить Microsoft"
 
 #: src/settings/connections/provider-connection-detail.tsx
+#: src/settings/memory-connections/memory-connection-status.tsx
 msgid "Connect on this device"
 msgstr "Подключить на этом устройстве"
 
@@ -1533,6 +1604,7 @@ msgstr "Подключите свой ИИ"
 #: src/components/search-provider-setup/search-provider-setup.tsx
 #: src/components/sidebar-footer.tsx
 #: src/settings/connections/mcp-server-detail.tsx
+#: src/settings/memory-connections/memory-connections.tsx
 #: src/widgets/connect-integration/widget.tsx
 msgid "Connected"
 msgstr "Подключён"
@@ -1544,6 +1616,11 @@ msgstr "Подключено — синтез успешен."
 #: src/components/settings/agents/agent-provenance.ts
 msgid "Connected agent · {endpoint}"
 msgstr "Подключённый агент · {endpoint}"
+
+#. placeholder {0}: provider.name
+#: src/settings/memory-connections/memory-connection-status.tsx
+msgid "Connected to {0}"
+msgstr "Подключено к {0}"
 
 #: src/widgets/connect-integration/widget.tsx
 msgid "Connected to {connectedProviderName} Calendar"
@@ -1712,6 +1789,7 @@ msgstr "Превышен контекст модели"
 #: src/components/sync-setup/sync-setup-modal.tsx
 #: src/settings/connections/connection-setup-footer.tsx
 #: src/settings/connections/provider-connection-form.tsx
+#: src/settings/memory-connections/memory-provider-form.tsx
 #: src/waitlist/waitlist-content.tsx
 msgid "Continue"
 msgstr "Продолжить"
@@ -1747,10 +1825,12 @@ msgstr "Продолжить без сервера"
 
 #: src/components/sync-setup/approval-waiting-step.tsx
 #: src/components/sync-setup/recovery-key-display-step.tsx
+#: src/settings/memory/memory-document-panel.tsx
 msgid "Copied"
 msgstr "Скопировано"
 
 #: src/components/chat/mobile-user-message.tsx
+#: src/settings/memory/memory-document-panel.tsx
 msgid "Copy"
 msgstr "Копировать"
 
@@ -1851,6 +1931,10 @@ msgstr "Не удалось подключиться к Tinfoil. Попробу�
 msgid "Could not connect. Check your API key and connection, then try again."
 msgstr "Не удалось подключиться. Проверьте API-ключ и подключение, затем попробуйте снова."
 
+#: src/settings/memory/use-memory-settings-state.ts
+msgid "Could not copy memory. Select the text and copy it manually."
+msgstr "Не удалось скопировать память. Выделите текст и скопируйте вручную."
+
 #: src/projects/use-project-create-state.ts
 msgid "Could not create the project."
 msgstr "Не удалось создать проект."
@@ -1880,8 +1964,8 @@ msgid "Could not finish connecting or revoke the unused session. You can remove 
 msgstr "Не удалось ни завершить подключение, ни отозвать неиспользованный сеанс. Доступ Вольта можно убрать в настройках ChatGPT."
 
 #: src/components/onboarding/onboarding-dialog.tsx
-msgid "Could not finish setup. Please try again."
-msgstr "Не удалось завершить настройку. Попробуйте снова."
+#~ msgid "Could not finish setup. Please try again."
+#~ msgstr "Не удалось завершить настройку. Попробуйте снова."
 
 #: src/components/onboarding/provider-setup-error.ts
 msgid "Could not load the provider's model list. Please try again."
@@ -1920,6 +2004,10 @@ msgstr "Не удалось отрисовать код сопряжения."
 msgid "Could not restart the app. Quit Thunderbolt and open it again."
 msgstr "Не удалось перезапустить приложение. Закройте Вольт и откройте его заново."
 
+#: src/components/onboarding/onboarding-dialog.tsx
+msgid "Could not save setup. Please try again."
+msgstr "Не удалось сохранить настройку. Попробуйте снова."
+
 #: src/settings/connections/use-provider-connection-form.ts
 msgid "Could not save the connection. Try again."
 msgstr "Не удалось сохранить подключение. Попробуйте снова."
@@ -1939,6 +2027,10 @@ msgstr "Не удалось сохранить выбор. Попробуйте 
 #: src/hooks/use-mcp-server-oauth.ts
 msgid "Could not start authorization. Please try again."
 msgstr "Не удалось начать авторизацию. Попробуйте снова."
+
+#: src/settings/memory/use-memory-settings-state.ts
+msgid "Could not update memory. Please try again."
+msgstr "Не удалось обновить память. Попробуйте снова."
 
 #: src/settings/connections/use-ai-provider-connections.ts
 msgid "Could not update the connection. Try again."
@@ -2184,6 +2276,10 @@ msgstr "Учётные данные остаются на этом устрой�
 #: src/settings/preferences.tsx
 msgid "Currency"
 msgstr "Валюта"
+
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Current memory"
+msgstr "Текущая память"
 
 #: src/settings/app-version-section.tsx
 msgid "Current version"
@@ -2504,6 +2600,7 @@ msgstr "Отключить телеметрию"
 
 #: src/components/settings/agents/agent-row.tsx
 #: src/settings/connections/mcp-server-detail.tsx
+#: src/settings/memory-connections/memory-connections.tsx
 #: src/skills/skills-list.tsx
 msgid "Disabled"
 msgstr "Отключён"
@@ -2563,6 +2660,11 @@ msgstr "Единица расстояния"
 #: src/widgets/connect-integration/widget.tsx
 msgid "Do not ask again"
 msgstr "Больше не спрашивать"
+
+#: src/widgets/ask/display.tsx
+#: src/widgets/ask/review.tsx
+msgid "Doesn't match the answer"
+msgstr "Не совпадает с ответом"
 
 #: src/components/onboarding/onboarding-celebration-step.tsx
 msgid "Donate anonymous usage data"
@@ -2679,6 +2781,8 @@ msgstr "Вход по раннему доступу"
 #: src/projects/project-action-menu-items.tsx
 #: src/projects/project-actions.tsx
 #: src/settings/connections/provider-connection-detail.tsx
+#: src/settings/memory-connections/built-in-memory-card.tsx
+#: src/settings/memory/memory-document-panel.tsx
 msgid "Edit"
 msgstr "Изменить"
 
@@ -2759,6 +2863,7 @@ msgid "Enable cloud sync"
 msgstr "Включить облачную синхронизацию"
 
 #: src/components/onboarding/onboarding-search-step.tsx
+#: src/settings/memory-connections/memory-connection-status.tsx
 msgid "Enable connection"
 msgstr "Включить подключение"
 
@@ -2947,6 +3052,10 @@ msgstr "Очень высокая"
 msgid "Fahrenheit"
 msgstr "Фаренгейт"
 
+#: src/settings/connections/index.tsx
+msgid "Failed to add MCP server"
+msgstr "Не удалось добавить сервер MCP"
+
 #: src/settings/encryption/use-change-recovery-key.ts
 msgid "Failed to change the recovery phrase"
 msgstr "Не удалось сменить фразу восстановления"
@@ -3042,6 +3151,7 @@ msgstr "Не удалось настроить шифрование"
 msgid "Failed to update integration"
 msgstr "Не удалось обновить интеграцию"
 
+#: src/settings/connections/index.tsx
 #: src/settings/connections/use-mcp-server-form-controller.ts
 msgid "Failed to update MCP server"
 msgstr "Не удалось обновить MCP-сервер"
@@ -3065,6 +3175,10 @@ msgstr "Завершить защиту"
 #: src/settings/devices.tsx
 msgid "Finish securing after revoking {deviceName}"
 msgstr "Завершить защиту после отзыва {deviceName}"
+
+#: src/widgets/ask/display.tsx
+msgid "Finish your answer in the message box."
+msgstr "Допишите ответ в поле сообщения."
 
 #: src/components/sync-setup/sync-setup-modal.tsx
 msgid "First device setup"
@@ -3520,6 +3634,10 @@ msgstr "Оставить сохранённый API-ключ"
 msgid "Keep saved credential"
 msgstr "Оставить сохранённые учётные данные"
 
+#: src/components/onboarding/onboarding-memory-step.tsx
+msgid "Keep short facts and preferences for future chats. You can review, edit, or clear them in Settings → Memory."
+msgstr "Короткие факты и предпочтения сохраняются для будущих переписок. Их можно просмотреть, изменить или удалить в разделе «Настройки → Память»."
+
 #: src/components/approve-device/approve-device-dialog.tsx
 msgid "Keep the new device on its approval screen, or tap New code there, then try again."
 msgstr "Оставьте новое устройство на экране подтверждения или нажмите там «Новый код», затем попробуйте снова."
@@ -3578,6 +3696,10 @@ msgstr "Уйти без создания?"
 msgid "Leave without saving?"
 msgstr "Уйти без сохранения?"
 
+#: src/components/onboarding/onboarding-memory-step.tsx
+msgid "Let agents search and read relevant parts of your other chats when useful."
+msgstr "Разрешить агентам искать и читать подходящие места из ваших других переписок, когда это полезно."
+
 #: src/settings/models/supports-tools-switch.tsx
 msgid "Lets the model call tools like web search and integrations. Turn this off if the model rejects tool requests."
 msgstr "Позволяет модели вызывать инструменты — поиск в интернете, интеграции. Выключите, если модель отклоняет запросы инструментов."
@@ -3629,6 +3751,11 @@ msgstr "Загрузка устройств…"
 #: src/projects/emoji-picker.tsx
 msgid "Loading emoji…"
 msgstr "Загрузка эмодзи…"
+
+#: src/settings/memory-connections/built-in-memory-card.tsx
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Loading memory…"
+msgstr "Загрузка памяти…"
 
 #: src/settings/models/connection-test-section.tsx
 msgid "Loading model…"
@@ -3704,6 +3831,14 @@ msgstr "Низкая"
 msgid "Mainly clear"
 msgstr "Преимущественно ясно"
 
+#: src/settings/memory-connections/memory-provider-option.tsx
+msgid "Manage"
+msgstr "Настроить"
+
+#: src/settings/memory-connections/memory-provider-option.tsx
+msgid "Manage {name}"
+msgstr "Настроить {name}"
+
 #: src/settings/connections/provider-connection-detail.tsx
 msgid "Manage account"
 msgstr "Управление учётной записью"
@@ -3742,6 +3877,11 @@ msgstr "Картограмма"
 msgid "Maps can’t be displayed here — WebGL is disabled or unavailable in this browser."
 msgstr "Карту нельзя показать — WebGL отключён или недоступен в этом браузере."
 
+#: src/widgets/ask/display.tsx
+#: src/widgets/ask/review.tsx
+msgid "Matches the answer"
+msgstr "Совпадает с ответом"
+
 #: src/components/chat/attestation/attestation-details.tsx
 msgid "Matching measurements"
 msgstr "Измерения совпадают"
@@ -3770,6 +3910,49 @@ msgstr "Средняя"
 msgctxt "font size"
 msgid "Medium"
 msgstr "Средний"
+
+#: src/layout/sidebar/settings-sidebar.tsx
+#: src/settings/connections/new-connection-picker.tsx
+#: src/settings/memory/index.tsx
+msgid "Memory"
+msgstr "Память"
+
+#: src/settings/memory-connections/memory-provider-form.tsx
+msgid "Memory bank ID"
+msgstr "Идентификатор банка памяти"
+
+#: src/settings/memory/use-memory-settings-state.ts
+msgid "Memory changed while you were editing. Copy your changes, cancel, and edit the latest version."
+msgstr "Память изменилась, пока вы её правили. Скопируйте свои изменения, отмените правку и правьте свежую версию."
+
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Memory is over the limit."
+msgstr "Память превышает предел."
+
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Memory is over the limit. Use Compact or Edit to shorten it."
+msgstr "Память превышает предел. Сократите её через «Сжать» или «Изменить»."
+
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Memory is over the limit. Use Edit to shorten it."
+msgstr "Память превышает предел. Сократите её через «Изменить»."
+
+#: src/settings/preferences.tsx
+msgid "Memory is over the limit. You can shorten it in Settings → Memory."
+msgstr "Память превышает предел. Сократить её можно в разделе «Настройки → Память»."
+
+#: src/settings/memory/memory-document-panel.tsx
+#: src/settings/memory/use-memory-settings-state.ts
+msgid "Memory is too long. Shorten it before saving."
+msgstr "Память слишком длинная. Сократите её перед сохранением."
+
+#: src/settings/memory-connections/memory-connections.tsx
+msgid "Memory provider"
+msgstr "Провайдер памяти"
+
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Memory text"
+msgstr "Текст памяти"
 
 #: src/components/sidebar-footer.tsx
 #: src/search/commands/navigation.ts
@@ -4016,6 +4199,14 @@ msgstr "Новая вкладка"
 msgid "New Task"
 msgstr "Новая задача"
 
+#: src/widgets/ask/display.tsx
+msgid "Next"
+msgstr "Далее"
+
+#: src/widgets/ask/step-control.tsx
+msgid "Next question"
+msgstr "Следующий вопрос"
+
 #: src/components/ui/agent-selector/agent-selector.tsx
 msgid "No agents found"
 msgstr "Агенты не найдены"
@@ -4103,6 +4294,11 @@ msgstr "Нет подходящих навыков"
 msgid "No matching skills."
 msgstr "Подходящих навыков нет."
 
+#: src/settings/memory-connections/built-in-memory-card.tsx
+#: src/settings/memory/memory-document-panel.tsx
+msgid "No memory yet. Click Edit or ask your agent to remember something."
+msgstr "Память пока пуста. Нажмите «Изменить» или попросите агента что-нибудь запомнить."
+
 #: src/settings/models/add-provider-models.tsx
 msgid "No model providers connected."
 msgstr "Провайдеры моделей не подключены."
@@ -4171,16 +4367,16 @@ msgid "None of these match"
 msgstr "Ни один не совпадает"
 
 #: src/components/chat/chat-prompt-input.tsx
-msgid "None of your models can be used in this chat. Choose another agent to send."
-msgstr "Ни одна из ваших моделей не подходит для этого чата. Выберите другого агента, чтобы отправить."
+#~ msgid "None of your models can be used in this chat. Choose another agent to send."
+#~ msgstr "Ни одна из ваших моделей не подходит для этого чата. Выберите другого агента, чтобы отправить."
 
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Not approved yet"
 msgstr "Пока не разрешено"
 
 #: src/components/ui/model-selector/model-selector.tsx
-msgid "Not available in private chats."
-msgstr "Недоступны в конфиденциальных чатах."
+#~ msgid "Not available in private chats."
+#~ msgstr "Недоступны в конфиденциальных чатах."
 
 #: src/components/chat/created-file-card.tsx
 msgid "Not available on this device"
@@ -4189,6 +4385,10 @@ msgstr "Недоступно на этом устройстве"
 #: src/settings/devices.tsx
 msgid "Not configured"
 msgstr "Не настроено"
+
+#: src/settings/memory-connections/memory-connections.tsx
+msgid "Not connected"
+msgstr "Не подключено"
 
 #: src/components/not-found.tsx
 msgid "Not Found"
@@ -4297,8 +4497,8 @@ msgid "OneDrive Access"
 msgstr "Доступ к OneDrive"
 
 #: src/components/ui/model-selector/model-selector.tsx
-msgid "Only available in private chats."
-msgstr "Доступны только в конфиденциальных чатах."
+#~ msgid "Only available in private chats."
+#~ msgstr "Доступны только в конфиденциальных чатах."
 
 #: src/fork/local-mode/server-section.tsx
 #~ msgid "Only https is allowed, or http for an address on this machine."
@@ -4489,9 +4689,17 @@ msgstr "Поиск в интернете через Otari недоступен. 
 msgid "Otari web search isn’t available. Configure a search provider in Otari to use it here."
 msgstr "Поиск в интернете через Otari недоступен. Настройте провайдера поиска в Otari, чтобы пользоваться им здесь."
 
+#: src/widgets/ask/review.tsx
+msgid "Other (in your message)"
+msgstr "Другое (в вашем сообщении)"
+
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Other provider"
 msgstr "Другой провайдер"
+
+#: src/widgets/ask/display.tsx
+msgid "Other…"
+msgstr "Другое…"
 
 #: src/widgets/connect-integration/widget.tsx
 msgid "Outlook & Calendar"
@@ -4674,6 +4882,10 @@ msgstr "Предпросмотр недоступен для этого типа
 msgid "Preview webview is only available in the desktop app"
 msgstr "Предпросмотр веб-страниц доступен только в десктоп-приложении"
 
+#: src/widgets/ask/step-control.tsx
+msgid "Previous question"
+msgstr "Предыдущий вопрос"
+
 #: src/settings/models/model-detail.tsx
 msgid "Privacy"
 msgstr "Конфиденциальность"
@@ -4713,6 +4925,10 @@ msgstr "Настройки проекта"
 msgid "Projects"
 msgstr "Проекты"
 
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Proposed memory"
+msgstr "Предлагаемая память"
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Protected"
 msgstr "Защищено"
@@ -4730,6 +4946,10 @@ msgstr "В веб-приложении прокси обязателен, что
 msgid "Q3 planning"
 msgstr "Планы на 3-й квартал"
 
+#: src/widgets/ask/step-control.tsx
+msgid "Question {currentStep} of {totalSteps}"
+msgstr "Вопрос {currentStep} из {totalSteps}"
+
 #: src/lib/tray.ts
 msgid "Quit"
 msgstr "Выйти"
@@ -4739,6 +4959,7 @@ msgid "Radar chart"
 msgstr "Лепестковая диаграмма"
 
 #: src/settings/connections/mcp-server-detail.tsx
+#: src/settings/memory-connections/memory-connection-status.tsx
 msgid "Re-authorize"
 msgstr "Повторить авторизацию"
 
@@ -4777,6 +4998,10 @@ msgstr "Чтение {fileName}…"
 #: src/components/sync-setup/recovery-key-entry-step.tsx
 msgid "Ready to submit"
 msgstr "Можно отправить"
+
+#: src/settings/memory-connections/memory-connection-status.tsx
+msgid "Ready to use as your memory provider."
+msgstr "Готов к работе в качестве вашего провайдера памяти."
 
 #: src/settings/voice.tsx
 msgid "Real-time voice conversation via Google Gemini Live. Add your own API key below — or leave it empty to use the workspace key if the operator configured one."
@@ -4844,6 +5069,11 @@ msgstr "Фраза восстановления обновлена"
 #: src/components/recovery-continuity/recovery-continuity-banner.tsx
 msgid "Recovery phrase updated."
 msgstr "Фраза восстановления обновлена."
+
+#: src/components/onboarding/onboarding-memory-step.tsx
+#: src/settings/memory/index.tsx
+msgid "Reference earlier chats"
+msgstr "Обращаться к прошлым перепискам"
 
 #: src/settings/devices.tsx
 msgid "Refresh keys and retry"
@@ -5045,6 +5275,7 @@ msgid "Retry"
 msgstr "Повторить"
 
 #: src/settings/connections/mcp-server-detail.tsx
+#: src/settings/memory-connections/memory-connection-status.tsx
 msgid "Retry connection"
 msgstr "Повторить подключение"
 
@@ -5059,6 +5290,10 @@ msgstr "Повтор…"
 #: src/components/provider-authorization-result.tsx
 msgid "Return to Thunderbolt"
 msgstr "Вернуться в Вольт"
+
+#: src/settings/memory/memory-document-panel.tsx
+msgid "Review compacted memory"
+msgstr "Просмотрите сжатую память"
 
 #: src/components/recovery-continuity/recovery-continuity-banner.tsx
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
@@ -5118,6 +5353,7 @@ msgstr "Выполните это на машине с мостом, затем 
 #: src/components/settings/agents/editable-field.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/mini-apps/mini-app-download-prompt.tsx
+#: src/settings/memory/memory-document-panel.tsx
 #: src/settings/models/edit-model-form.tsx
 #: src/settings/voice.tsx
 #: src/skills/skill-form.tsx
@@ -5167,6 +5403,11 @@ msgstr "Файл {name} сохранён в папку «Загрузки»."
 #: src/components/saved-file-notice/saved-file-notice.tsx
 msgid "Saved {name} to the Files app."
 msgstr "Файл {name} сохранён в приложение «Файлы»."
+
+#: src/components/onboarding/onboarding-memory-step.tsx
+#: src/settings/memory/index.tsx
+msgid "Saved memories"
+msgstr "Сохранённые записи памяти"
 
 #: src/lib/download.ts
 msgid "Saving files needs Android 10 or later."
@@ -5316,6 +5557,10 @@ msgstr "Защищаем…"
 msgid "Security notice"
 msgstr "Предупреждение безопасности"
 
+#: src/widgets/ask/display.tsx
+msgid "See all answers"
+msgstr "Показать все ответы"
+
 #: src/voice/speakable.ts
 msgid "See the document on screen."
 msgstr "Смотрите документ на экране."
@@ -5330,8 +5575,8 @@ msgid "Select"
 msgstr "Выбрать"
 
 #: src/widgets/ask/display.tsx
-#~ msgid "Select all that apply"
-#~ msgstr "Выберите все подходящие варианты"
+msgid "Select all that apply"
+msgstr "Выберите все подходящие варианты"
 
 #: src/components/location-search-combobox.tsx
 msgid "Select location…"
@@ -5374,8 +5619,8 @@ msgid "Send message"
 msgstr "Отправить сообщение"
 
 #: src/components/ui/header.tsx
-msgid "Send this private chat to {agentName}?"
-msgstr "Отправить этот приватный чат агенту {agentName}?"
+#~ msgid "Send this private chat to {agentName}?"
+#~ msgstr "Отправить этот приватный чат агенту {agentName}?"
 
 #: src/components/share-debug-transcript/share-debug-transcript-dialog.tsx
 msgid "Send to the {recipient} team"
@@ -5504,6 +5749,11 @@ msgstr "Настройки"
 msgid "Settings, action needed"
 msgstr "Настройки, требуется действие"
 
+#: src/settings/memory-connections/memory-connection-status.tsx
+#: src/settings/memory-connections/memory-provider-form.tsx
+msgid "Setup instructions"
+msgstr "Инструкции по настройке"
+
 #: src/components/xlsx-preview/left-out-banner.tsx
 msgid "Shapes and text boxes"
 msgstr "Фигуры и надписи"
@@ -5605,6 +5855,11 @@ msgstr "Войти"
 #: src/components/sync-setup/passkey-enroll-step.tsx
 msgid "Sign in faster next time"
 msgstr "В следующий раз входите быстрее"
+
+#. placeholder {0}: provider.name
+#: src/settings/memory-connections/memory-provider-form.tsx
+msgid "Sign in to {0} to let your agent use the memories you authorize there. These memories are stored by the provider."
+msgstr "Войдите в {0}, чтобы агент мог пользоваться записями памяти, которые вы там разрешите. Эти записи хранит провайдер."
 
 #: src/components/sign-in-modal.tsx
 msgid "Sign in to {appName}"
@@ -5742,8 +5997,18 @@ msgid "Skills are reusable instruction templates you summon in chat with <0>/nam
 msgstr "Навыки — это переиспользуемые шаблоны инструкций, вызываемые в чате через <0>/name</0>."
 
 #: src/components/onboarding/onboarding-action-buttons.tsx
+#: src/widgets/ask/display.tsx
 msgid "Skip"
 msgstr "Пропустить"
+
+#: src/widgets/ask/use-ask-sequence-state.ts
+msgid "skipped"
+msgstr "пропущено"
+
+#: src/widgets/ask/display.tsx
+#: src/widgets/ask/review.tsx
+msgid "Skipped"
+msgstr "Пропущено"
 
 #: src/skills/slash-popup.tsx
 msgid "Slash commands"
@@ -5911,8 +6176,8 @@ msgid "Surface chart"
 msgstr "Поверхностная диаграмма"
 
 #: src/components/ui/header.tsx
-msgid "Switch Agent"
-msgstr "Сменить агента"
+#~ msgid "Switch Agent"
+#~ msgstr "Сменить агента"
 
 #: src/settings/preferences.tsx
 msgid "Switch to {suggestedLanguageLabel}"
@@ -5937,6 +6202,10 @@ msgstr "Синхронизировать это устройство с обла
 #: src/components/sidebar-footer.tsx
 msgid "Synced {relative}"
 msgstr "Синхронизировано {relative}"
+
+#: src/settings/memory-connections/built-in-memory-card.tsx
+msgid "Synced across your devices"
+msgstr "Синхронизируется между вашими устройствами"
 
 #: src/components/theme-toggle-group.tsx
 msgid "System"
@@ -6135,6 +6404,10 @@ msgstr "Коды не совпали"
 msgid "The codes didn't match, so the device was not approved."
 msgstr "Коды не совпали, поэтому устройство не разрешено."
 
+#: src/settings/memory/use-memory-settings-state.ts
+msgid "The compacted memory was still over the limit, so memory was not changed. Use Edit to shorten it yourself."
+msgstr "Сжатая память всё равно превысила предел, поэтому память не изменилась. Сократите её сами через «Изменить»."
+
 #: src/components/chat/attestation/use-attestation-display.ts
 msgid "The connection could not be verified. A verified connection is required before sending to this provider."
 msgstr "Подключение не удалось подтвердить. Отправка этому провайдеру возможна только по подтверждённому подключению."
@@ -6203,9 +6476,25 @@ msgstr "Не удалось загрузить карту."
 msgid "The model connection test timed out. Please try again."
 msgstr "Проверка подключения к модели не уложилась в отведённое время. Попробуйте снова."
 
+#: src/settings/memory/use-memory-settings-state.ts
+msgid "The model could not make memory shorter. You can edit it directly."
+msgstr "Модель не смогла сократить память. Её можно изменить вручную."
+
 #: src/components/chat/error-message.tsx
 msgid "The model ran out of room before it could answer. Try again, or ask for something smaller."
 msgstr "Модели не хватило места, чтобы ответить. Повторите запрос или попросите что-нибудь покороче."
+
+#: src/settings/memory/use-memory-settings-state.ts
+msgid "The model request failed. Try again or choose another model."
+msgstr "Запрос к модели не удался. Попробуйте снова или выберите другую модель."
+
+#: src/settings/memory/use-memory-settings-state.ts
+msgid "The model stopped before it finished. Try again or choose another model."
+msgstr "Модель остановилась, не закончив. Попробуйте снова или выберите другую модель."
+
+#: src/settings/memory/use-memory-settings-state.ts
+msgid "The model took too long to answer. Try again or choose another model."
+msgstr "Модель отвечала слишком долго. Попробуйте снова или выберите другую модель."
 
 #: src/components/onboarding/provider-setup-error.ts
 msgid "The model verification request failed. Please try again."
@@ -6252,6 +6541,10 @@ msgstr "Сохранённая авторизация действует тол�
 #: src/settings/connections/mcp-server-form.tsx
 msgid "The saved credential is only sent to the URL it was saved for. Enter it again to use this URL."
 msgstr "Сохранённые учётные данные отправляются только на тот адрес, для которого они сохранены. Введите их заново, чтобы пользоваться этим адресом."
+
+#: src/settings/memory-connections/memory-connections.tsx
+msgid "The selected provider is not connected on this device. Add it with + to use memory here."
+msgstr "Выбранный провайдер не подключён на этом устройстве. Добавьте его кнопкой «+», чтобы пользоваться памятью здесь."
 
 #: src/settings/connections/mcp-server-form.tsx
 msgid "The server rejected the credential. Check your bearer token or API key."
@@ -6353,9 +6646,21 @@ msgstr "Срок действия кода истёк."
 msgid "This code has expired. Please request a new one."
 msgstr "Срок действия кода истёк. Запросите новый."
 
+#: src/hooks/use-mcp-server-oauth.ts
+msgid "This connection changed during authorization. Please try again."
+msgstr "Подключение изменилось во время авторизации. Попробуйте снова."
+
+#: src/settings/connections/index.tsx
+msgid "This connection changed. Please open it again."
+msgstr "Подключение изменилось. Откройте его заново."
+
 #: src/lib/otari-browser-auth.ts
 msgid "This connection expired. Please connect to Otari again."
 msgstr "Срок действия подключения истёк. Подключитесь к Otari заново."
+
+#: src/settings/memory-connections/memory-connection-status.tsx
+msgid "This connection is disabled."
+msgstr "Это подключение отключено."
 
 #: src/components/provider-authorization-result.tsx
 msgid "This connection link is no longer valid. Return to Thunderbolt and start a new connection."
@@ -6366,8 +6671,8 @@ msgid "This conversation is too large for the model's context window. Start a ne
 msgstr "Разговор слишком большой для окна контекста модели. Начните новый чат, удалите часть вложений или выберите модель с большим контекстом."
 
 #: src/components/ui/header.tsx
-msgid "This conversation will be sent to {agentName} unencrypted and will no longer be private."
-msgstr "Эта переписка будет отправлена агенту {agentName} без шифрования и перестанет быть приватной."
+#~ msgid "This conversation will be sent to {agentName} unencrypted and will no longer be private."
+#~ msgstr "Эта переписка будет отправлена агенту {agentName} без шифрования и перестанет быть приватной."
 
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 #: src/settings/devices.tsx
@@ -6499,8 +6804,8 @@ msgid "This model is marked private, but this device cannot verify its provider 
 msgstr "Модель помечена как приватная, но это устройство пока не может проверить её провайдера."
 
 #: src/chats/chat-instance.ts
-msgid "This model no longer matches the conversation’s privacy setting."
-msgstr "Эта модель больше не соответствует настройке приватности переписки."
+#~ msgid "This model no longer matches the conversation’s privacy setting."
+#~ msgstr "Эта модель больше не соответствует настройке приватности переписки."
 
 #: src/components/context-usage/context-usage-indicator.tsx
 msgid "This model or agent does not offer context compaction."
@@ -6548,13 +6853,13 @@ msgstr "Предпросмотр не показывает"
 
 #: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-msgid "This private chat won't run on {agentName}."
-msgstr "Этот приватный чат не выполнится на агенте {agentName}."
+#~ msgid "This private chat won't run on {agentName}."
+#~ msgstr "Этот приватный чат не выполнится на агенте {agentName}."
 
 #: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
-msgstr "Этот приватный чат не выполнится на агенте {agentName}. Переключитесь на {builtInAgentName}, чтобы выполнить его."
+#~ msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
+#~ msgstr "Этот приватный чат не выполнится на агенте {agentName}. Переключитесь на {builtInAgentName}, чтобы выполнить его."
 
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
@@ -6811,6 +7116,10 @@ msgstr "Поиск в интернете через Tinfoil не удался. �
 msgid "To continue, we’ll email you a verification code."
 msgstr "Чтобы продолжить, мы отправим вам код подтверждения на почту."
 
+#: src/settings/memory-connections/use-memory-providers-unavailable.ts
+msgid "To use a memory provider in the browser, sign in to a Thunderbolt account or use the desktop or mobile app."
+msgstr "Чтобы пользоваться провайдером памяти в браузере, войдите в учётную запись Вольта или откройте настольное либо мобильное приложение."
+
 #: src/lib/encrypted-sync-support.ts
 msgid "To use encrypted sync, open this app over HTTPS and use an up-to-date browser or operating system."
 msgstr "Чтобы пользоваться шифрованной синхронизацией, откройте приложение по HTTPS и работайте в современном браузере или операционной системе."
@@ -6849,7 +7158,12 @@ msgstr "Сегодня на этом устройстве слишком мно�
 msgid "Too many files with this name are already in the folder. Rename or move some of them, then try again."
 msgstr "В папке уже слишком много файлов с таким именем. Переименуйте или перенесите часть из них и повторите."
 
+#: src/components/device-approval.tsx
+msgid "Too many requests"
+msgstr "Слишком много запросов"
+
 #: src/components/chat/error-message.tsx
+#: src/lib/device-grant.ts
 msgid "Too many requests. Please try again in a moment."
 msgstr "Слишком много запросов. Подождите немного и попробуйте снова."
 
@@ -6888,6 +7202,7 @@ msgstr "Доверенные устройства"
 #: src/components/approve-device/approve-device-dialog.tsx
 #: src/components/auth-gate/browser-check.tsx
 #: src/components/chat/attestation/attestation-panel.tsx
+#: src/components/device-approval.tsx
 #: src/components/embedded/surface-status.tsx
 #: src/components/recovery-phrase-change-dialogs.tsx
 #: src/components/sso-error.tsx
@@ -6896,6 +7211,7 @@ msgstr "Доверенные устройства"
 #: src/content-view/viewer-load-failure.tsx
 #: src/fork/local-mode/server-unavailable-screen.tsx
 #: src/webview-recovery/index.ts
+#: src/widgets/ask/display.tsx
 msgid "Try again"
 msgstr "Попробовать снова"
 
@@ -7143,6 +7459,10 @@ msgstr "Вместо этого войти"
 msgid "Use System"
 msgstr "Как в системе"
 
+#: src/settings/memory-connections/memory-provider-form.tsx
+msgid "Use the bank ID from Hindsight Cloud's Connect page. Only that bank will be connected."
+msgstr "Возьмите идентификатор банка со страницы подключения Hindsight Cloud. Подключён будет только этот банк."
+
 #: src/voice/speakable.ts
 msgid "Use the connection prompt on screen to continue."
 msgstr "Используйте запрос подключения на экране, чтобы продолжить."
@@ -7262,6 +7582,10 @@ msgstr "Просматривайте и управляйте расписани�
 msgid "View devices"
 msgstr "Посмотреть устройства"
 
+#: src/settings/memory-connections/built-in-memory-card.tsx
+msgid "View full memory"
+msgstr "Показать память полностью"
+
 #: src/components/chat/markdown-utils.tsx
 msgid "View image"
 msgstr "Посмотреть изображение"
@@ -7302,12 +7626,12 @@ msgid "Voice mode: {status}"
 msgstr "Голосовой режим: {status}"
 
 #: src/voice/ui/use-voice-session.ts
-msgid "Voice needs your own speech server. Add its address in Settings → Voice."
-msgstr "Для голоса нужен свой сервер распознавания и синтеза речи. Укажите его адрес в разделе «Настройки → Голос»."
+#~ msgid "Voice needs your own speech server. Add its address in Settings → Voice."
+#~ msgstr "Для голоса нужен свой сервер распознавания и синтеза речи. Укажите его адрес в разделе «Настройки → Голос»."
 
 #: src/voice/ui/use-voice-session.ts
-msgid "Voice service error. Try again, or switch the provider in Settings → Voice."
-msgstr "Ошибка голосового сервиса. Попробуйте ещё раз или смените провайдера в Настройках → Голос."
+#~ msgid "Voice service error. Try again, or switch the provider in Settings → Voice."
+#~ msgstr "Ошибка голосового сервиса. Попробуйте ещё раз или смените провайдера в Настройках → Голос."
 
 #: src/components/context-usage/context-usage-indicator.tsx
 msgid "Wait for the current response to finish before compacting."
@@ -7649,6 +7973,14 @@ msgstr "Ваши агенты"
 msgid "Your AI assistant will use this name to address you personally."
 msgstr "ИИ-помощник будет использовать это имя в общении с вами."
 
+#: src/widgets/ask/review.tsx
+msgid "Your answers"
+msgstr "Ваши ответы"
+
+#: src/widgets/ask/display.tsx
+msgid "Your answers couldn’t be sent."
+msgstr "Ваши ответы не удалось отправить."
+
 #: src/components/search-provider-setup/search-provider-setup.tsx
 msgid "Your API key stays on this device."
 msgstr "Ваш API-ключ остаётся на этом устройстве."
@@ -7666,8 +7998,8 @@ msgid "Your browser will download {fileName}."
 msgstr "Браузер скачает {fileName}."
 
 #: src/widgets/ask/display.tsx
-#~ msgid "Your call"
-#~ msgstr "На ваше усмотрение"
+msgid "Your call"
+msgstr "На ваше усмотрение"
 
 #: src/components/create-item/create-skill-panel.tsx
 #: src/skills/skills-view.tsx
@@ -7703,6 +8035,10 @@ msgstr "Передача данных помогает нам понять, ка
 msgid "Your encryption was upgraded and a new 24-word recovery phrase was generated. Write it down in order and store it somewhere safe. This phrase won't be shown again."
 msgstr "Шифрование обновлено, создана новая фраза восстановления из 24 слов. Запишите её по порядку и храните в надёжном месте. Повторно фраза показана не будет."
 
+#: src/settings/memory-connections/memory-provider-form.tsx
+msgid "Your Hindsight bank ID"
+msgstr "Ваш идентификатор банка Hindsight"
+
 #: src/components/onboarding/onboarding-server-step.tsx
 msgid "Your local data stays on this device until you enable sync."
 msgstr "Ваши локальные данные остаются на этом устройстве, пока вы не включите синхронизацию."
@@ -7723,6 +8059,10 @@ msgstr "Теперь действует только новая фраза. Хр
 #: src/components/recovery-phrase-change-dialogs.tsx
 msgid "Your old recovery phrase no longer works. Write down these 24 words in order and store them somewhere safe. This phrase won't be shown again."
 msgstr "Старая фраза восстановления больше не работает. Запишите эти 24 слова по порядку и храните в надёжном месте. Повторно фраза показана не будет."
+
+#: src/settings/memory-connections/memory-provider-form.tsx
+msgid "Your organization must enable Zep MCP access before you can connect."
+msgstr "Чтобы подключиться, ваша организация должна включить доступ к Zep MCP."
 
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Your passkey was added before a security update. Check it once so unlocking with it can confirm your encryption keys are yours."
