@@ -10,6 +10,9 @@ import type { Layout, PanelImperativeHandle } from 'react-resizable-panels'
 
 export const contentViewPanelId = 'content-view'
 
+/** Fork: how many frames a reconcile waits for the group to register the panel. */
+const maxRegistrationFrames = 20
+
 type ContentViewPanelOptions = {
   isOpen: boolean
   panelRef: RefObject<Pick<PanelImperativeHandle, 'getSize' | 'resize'> | null>
@@ -54,7 +57,7 @@ export const useContentViewPanel = ({
     // view itself, so the aside is not rendered there and a close inside a Mini App would
     // otherwise record itself as done while nothing moved. See panel-reconcile.ts.
     if (!panel) {
-      return
+      return 'pending'
     }
     const openChanged = previousOpen.current !== isOpen
     // Fork: a chip-clicked artifact replacing an open document (or the reverse) keeps the
@@ -65,7 +68,7 @@ export const useContentViewPanel = ({
     // for the size there throws. Wait for the run that follows registration — the refs
     // stay untouched, so whatever transition is pending is still pending.
     if (currentWidth === null) {
-      return
+      return 'pending'
     }
     previousOpen.current = isOpen
     previousType.current = viewType
@@ -105,9 +108,43 @@ export const useContentViewPanel = ({
     }
   })
 
-  // Fork: `drawsPanel` is in the list because mounting the aside is itself a reason to
-  // reconcile — the transition that was missed while it was unmounted has to land.
-  useEffect(() => startTransition(), [isOpen, viewType, drawsPanel])
+  /*
+   * Fork: three departures from upstream's one-line effect, all for the same bug —
+   * the aside kept half the window with no view in it after a Mini App.
+   *
+   * `drawsPanel` is in the list because mounting the aside is itself a reason to
+   * reconcile: the transition missed while it was unmounted still has to land.
+   *
+   * A run that cannot reach the panel answers `'pending'` rather than recording
+   * itself as done, and the next frame tries again — on the render where the aside
+   * returns, the element is mounted but the panel group has not registered it yet,
+   * and that is the one run that matters. The attempts are bounded so a panel that
+   * never registers costs a few frames, not a live loop.
+   */
+  useEffect(() => {
+    let cancelled = false
+    let frame = 0
+    let attempts = 0
+    let cleanup: (() => void) | undefined
+    const run = () => {
+      const result = startTransition()
+      if (result !== 'pending') {
+        cleanup = result
+        return
+      }
+      if (cancelled || attempts >= maxRegistrationFrames) {
+        return
+      }
+      attempts += 1
+      frame = requestAnimationFrame(run)
+    }
+    run()
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+      cleanup?.()
+    }
+  }, [isOpen, viewType, drawsPanel])
 
   /** Release the temporary preference when a save settles, without clearing a newer resize. */
   const persistWidth = async (width: number) => {
