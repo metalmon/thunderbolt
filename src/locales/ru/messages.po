@@ -534,8 +534,8 @@ msgid "Add Your First Task"
 msgstr "Добавить первую задачу"
 
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "Add your Gemini API key in Settings → Voice to use voice on this device."
-#~ msgstr "Добавьте ключ Gemini API в Настройках → Голос, чтобы пользоваться голосом на этом устройстве."
+msgid "Add your Gemini API key in Settings → Voice to use voice on this device."
+msgstr "Добавьте ключ Gemini API в Настройках → Голос, чтобы пользоваться голосом на этом устройстве."
 
 #: src/settings/models/provider-model-option.tsx
 msgid "Added"
@@ -6851,15 +6851,13 @@ msgstr "Презентация слишком велика для предпро
 msgid "This preview leaves out"
 msgstr "Предпросмотр не показывает"
 
-#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "This private chat won't run on {agentName}."
-#~ msgstr "Этот приватный чат не выполнится на агенте {agentName}."
+msgid "This private chat won't run on {agentName}."
+msgstr "Этот приватный чат не выполнится на агенте {agentName}."
 
-#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
-#~ msgstr "Этот приватный чат не выполнится на агенте {agentName}. Переключитесь на {builtInAgentName}, чтобы выполнить его."
+msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
+msgstr "Этот приватный чат не выполнится на агенте {agentName}. Переключитесь на {builtInAgentName}, чтобы выполнить его."
 
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
@@ -7626,12 +7624,12 @@ msgid "Voice mode: {status}"
 msgstr "Голосовой режим: {status}"
 
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "Voice needs your own speech server. Add its address in Settings → Voice."
-#~ msgstr "Для голоса нужен свой сервер распознавания и синтеза речи. Укажите его адрес в разделе «Настройки → Голос»."
+msgid "Voice needs your own speech server. Add its address in Settings → Voice."
+msgstr "Для голоса нужен свой сервер распознавания и синтеза речи. Укажите его адрес в разделе «Настройки → Голос»."
 
 #: src/voice/ui/use-voice-session.ts
-#~ msgid "Voice service error. Try again, or switch the provider in Settings → Voice."
-#~ msgstr "Ошибка голосового сервиса. Попробуйте ещё раз или смените провайдера в Настройках → Голос."
+msgid "Voice service error. Try again, or switch the provider in Settings → Voice."
+msgstr "Ошибка голосового сервиса. Попробуйте ещё раз или смените провайдера в Настройках → Голос."
 
 #: src/components/context-usage/context-usage-indicator.tsx
 msgid "Wait for the current response to finish before compacting."
