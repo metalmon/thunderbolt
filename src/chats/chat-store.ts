@@ -323,7 +323,10 @@ export const useChatStore = create<ChatStore>()((set, get) => ({
     const nextSessions = new Map(get().sessions)
     for (const session of get().sessions.values()) {
       const isUnstartedNewChat = !session.chatThread && session.chatInstance.messages.length === 0
-      if (!isUnstartedNewChat || session.agentChosenByUser) {
+      // Fork: a chat that belongs to a mini app is pinned to the built-in agent,
+      // so a discovered default must not take it. See
+      // src/fork/mini-apps/mini-app-chat-agent.ts.
+      if (!isUnstartedNewChat || session.agentChosenByUser || session.miniAppId !== null) {
         continue
       }
       const selectedAgent = resolveSessionAgent(agents, {

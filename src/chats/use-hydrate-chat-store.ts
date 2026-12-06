@@ -44,6 +44,7 @@ import { useNavigate } from 'react-router'
 import { type ChatSession, useChatStore } from './chat-store'
 import { withChatThreadWrite } from './chat-thread-write'
 import { createChatInstance } from './chat-instance'
+import { agentForMiniAppChat } from '@/fork/mini-apps/mini-app-chat-agent'
 import { resolveSessionAgent } from './resolve-session-agent'
 import { resolveSessionModel } from './resolve-session-model'
 import { prewarmTinfoilModel } from '@/ai/prewarm-tinfoil-model'
@@ -348,19 +349,22 @@ export const useHydrateChatStore = ({
       agentDiscovery.status === 'done'
         ? [...allAgents, ...agentDiscovery.agents.filter((agent) => !allAgents.some(({ id }) => id === agent.id))]
         : allAgents
-    const selectedAgent = resolveSessionAgent(knownAgents, {
-      threadAgentId: chatThread?.agentId,
-      lastUsedAgentId: settings.selectedAgent,
-      hasModelPick: !!settings.selectedModel,
-      discoveredDefaultAgent,
-    })
-    const selectedModel = resolveSessionModel(selectedAgent, defaultModel, models)
-
     // A persisted thread owns its project; a brand-new chat started from a
     // project carries it in the URL (`/chats/new?projectId=…`), which is the only
     // moment that intent exists — nothing has been written yet.
     const projectId = chatThread?.projectId ?? (isNew ? newChatProjectId : null)
     const miniAppId = chatThread?.miniAppId ?? (isNew ? newChatMiniAppId : null)
+    // Fork: only the built-in agent can see a mini app's tools.
+    // See src/fork/mini-apps/mini-app-chat-agent.ts.
+    const selectedAgent =
+      agentForMiniAppChat(knownAgents, miniAppId) ??
+      resolveSessionAgent(knownAgents, {
+        threadAgentId: chatThread?.agentId,
+        lastUsedAgentId: settings.selectedAgent,
+        hasModelPick: !!settings.selectedModel,
+        discoveredDefaultAgent,
+      })
+    const selectedModel = resolveSessionModel(selectedAgent, defaultModel, models)
 
     // If chat doesn't exist and this isn't a new chat, redirect to 404
     if (!chatThread && !isNew) {
