@@ -23,6 +23,7 @@ import { Outlet, useLocation } from 'react-router'
 import { PageFallback } from '@/loading'
 import { RecoveryContinuityColumn } from '@/components/recovery-continuity'
 import { routeHostsContentView } from './content-view-host'
+import { useCloseViewLeavingHost } from '@/fork/mini-apps/leaving-the-app-route'
 import { sharedHeaderHasControls } from './shared-header'
 import { contentViewPanelId, useContentViewPanel } from './use-content-view-panel'
 
@@ -41,7 +42,10 @@ export default function Page() {
   const showsSharedHeader = sharedHeaderHasControls({ pathname, isMobile, isDesktopApp: isTauriDesktop() })
   const isOpen = state.type !== null
   // A route that hosts the view itself (`/apps/`) leaves this aside collapsed.
-  const drawsDesktopPanel = !isMobile && !routeHostsContentView(pathname)
+  const hostsView = routeHostsContentView(pathname)
+  // Fork: the panel's own view does not follow the user out of the panel.
+  useCloseViewLeavingHost(hostsView, isOpen, close)
+  const drawsDesktopPanel = !isMobile && !hostsView
   const isDesktopPanelOpen = isOpen && drawsDesktopPanel
   const { handleLayoutChanged } = useContentViewPanel({
     isOpen: isDesktopPanelOpen,
