@@ -6852,12 +6852,12 @@ msgid "This preview leaves out"
 msgstr "Предпросмотр не показывает"
 
 #: src/voice/ui/use-voice-session.ts
-msgid "This private chat won't run on {agentName}."
-msgstr "Этот приватный чат не выполнится на агенте {agentName}."
+#~ msgid "This private chat won't run on {agentName}."
+#~ msgstr "Этот приватный чат не выполнится на агенте {agentName}."
 
 #: src/voice/ui/use-voice-session.ts
-msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
-msgstr "Этот приватный чат не выполнится на агенте {agentName}. Переключитесь на {builtInAgentName}, чтобы выполнить его."
+#~ msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
+#~ msgstr "Этот приватный чат не выполнится на агенте {agentName}. Переключитесь на {builtInAgentName}, чтобы выполнить его."
 
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx

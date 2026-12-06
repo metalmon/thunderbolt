@@ -7200,12 +7200,12 @@ msgid "This preview leaves out"
 msgstr "Cet aperçu n'inclut pas"
 
 #: src/voice/ui/use-voice-session.ts
-msgid "This private chat won't run on {agentName}."
-msgstr "Cette conversation privée ne sera pas exécutée avec {agentName}."
+#~ msgid "This private chat won't run on {agentName}."
+#~ msgstr "Cette conversation privée ne sera pas exécutée avec {agentName}."
 
 #: src/voice/ui/use-voice-session.ts
-msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
-msgstr "Cette conversation privée ne sera pas exécutée avec {agentName}. Passez à {builtInAgentName} pour l'exécuter."
+#~ msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
+#~ msgstr "Cette conversation privée ne sera pas exécutée avec {agentName}. Passez à {builtInAgentName} pour l'exécuter."
 
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
