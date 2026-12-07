@@ -279,6 +279,36 @@ describe('ReasoningItem', () => {
     })
   })
 
+  // ⚠ A Mini App's tools reach the step list as TYPED `tool-app_<name>` parts, and
+  // the typed branch read only the curated metadata table — which has no entry for
+  // an app's tool, so it fell through to the English title-caser and the customer
+  // read "App Look At Drawing" in a Russian conversation. The app DOES name its
+  // tools (`annotations.title`, shown in the approval prompt), and the AI SDK puts
+  // that name on the part as `title` for typed and dynamic calls alike: see
+  // `parseToolCall`, which sets `title: tool.title` in BOTH branches. Only this
+  // reader was not asking for it.
+  describe('a tool that names itself', () => {
+    it('prefers the part title over the prettified wire name', () => {
+      const toolPart = createMockToolPart('app_look_at_drawing')
+      ;(toolPart as ToolUIPart & { title?: string }).title = 'Осмотреть чертёж'
+      const part: ReasoningGroupItem = { type: 'tool', content: toolPart, id: toolPart.toolCallId }
+
+      const { container } = render(<ReasoningItem part={part} onClick={mock()} isGroupReasoning={false} />)
+
+      expect(container.textContent).toContain('Осмотреть чертёж')
+      expect(container.textContent).not.toContain('App Look At Drawing')
+    })
+
+    it('still prettifies the wire name when the tool named nothing', () => {
+      const toolPart = createMockToolPart('app_look_at_drawing')
+      const part: ReasoningGroupItem = { type: 'tool', content: toolPart, id: toolPart.toolCallId }
+
+      const { container } = render(<ReasoningItem part={part} onClick={mock()} isGroupReasoning={false} />)
+
+      expect(container.textContent).toContain('App Look At Drawing')
+    })
+  })
+
   describe('mcp dynamic-tool type', () => {
     const mcpTools: UIMessageMetadata['mcpTools'] = {
       render_list_services: { name: 'Render', url: 'https://render.com', toolName: 'list_services' },
