@@ -334,7 +334,9 @@ describe('OpenRouter manual authorization and exchange', () => {
     expect(Object.fromEntries(new URL(result.authorizationUrl).searchParams)).toEqual({
       code_challenge: 'hashed-challenge',
       code_challenge_method: 'S256',
-      key_label: 'Thunderbolt',
+      // Our name, not upstream's — this is what OpenRouter shows on its consent
+      // screen and stores on the key. Defaults to the fork's displayed name.
+      key_label: 'Вольт',
     })
     expect(result.authorizationUrl).not.toContain('secret-verifier')
     expect(harness.requests).toHaveLength(0)
