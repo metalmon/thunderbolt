@@ -1,0 +1,80 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+import * as core from '@tauri-apps/api/core'
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import { createFileSearchTools } from './tools'
+
+afterEach(() => mock.restore())
+
+const byName = (name: string) => {
+  const tool = createFileSearchTools().find((config) => config.name === name)
+  if (!tool) {
+    throw new Error(`нет инструмента ${name}`)
+  }
+  return tool
+}
+
+describe('createFileSearchTools', () => {
+  it('объявляет ровно пять инструментов и ни одного графового', () => {
+    expect(createFileSearchTools().map((tool) => tool.name)).toEqual([
+      'files_search',
+      'files_read',
+      'files_grep',
+      'files_glob',
+      'files_source',
+    ])
+  })
+
+  it('описания читает модель, поэтому они по-русски', () => {
+    for (const tool of createFileSearchTools()) {
+      expect(tool.description).toMatch(/[а-яё]/i)
+    }
+  })
+
+  it('не даёт модели поля, которым она подняла бы предел выдачи', () => {
+    const fields = Object.keys(byName('files_search').parameters.shape)
+
+    expect(fields).toEqual(['query'])
+  })
+
+  it('не даёт модели поля, которым она подняла бы число совпадений grep', () => {
+    expect(Object.keys(byName('files_grep').parameters.shape)).toEqual(['pattern'])
+  })
+
+  it('не даёт модели снять ограничение сырого чтения', () => {
+    expect(Object.keys(byName('files_read').parameters.shape)).toEqual(['path'])
+  })
+
+  it('зовёт одну нативную команду, называя инструмент', async () => {
+    const invoke = spyOn(core, 'invoke').mockResolvedValue('нашлось')
+
+    const answer = await byName('files_search').execute({ query: 'перпендикулярность' })
+
+    expect(invoke).toHaveBeenCalledWith('file_search_query', {
+      kind: 'search',
+      argument: 'перпендикулярность',
+    })
+    expect(answer).toBe('нашлось')
+  })
+
+  it('читает кусок по рефу путь#номер как есть, не разбирая его', async () => {
+    const invoke = spyOn(core, 'invoke').mockResolvedValue('текст куска')
+
+    await byName('files_read').execute({ path: 'Документы/записка.docx#3' })
+
+    expect(invoke).toHaveBeenCalledWith('file_search_query', {
+      kind: 'read',
+      argument: 'Документы/записка.docx#3',
+    })
+  })
+
+  it('отказ нативной стороны доходит до модели текстом, а не падением хода', async () => {
+    spyOn(core, 'invoke').mockRejectedValue(new Error('no folder labelled docs'))
+
+    const answer = await byName('files_grep').execute({ pattern: 'ГОСТ 2.307' })
+
+    expect(answer).toContain('no folder labelled docs')
+  })
+})

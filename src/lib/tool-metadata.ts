@@ -8,7 +8,20 @@ import { msg } from '@lingui/core/macro'
 import type { ToolConfig } from '@/types'
 import { http } from './http'
 import { memoize } from './memoize'
-import { Calendar, CloudSun, Globe, Inbox, Mail, MailSearch, Search } from 'lucide-react'
+import {
+  Calendar,
+  CloudSun,
+  FileDown,
+  FileText,
+  Files,
+  FolderSearch,
+  Globe,
+  Inbox,
+  Mail,
+  MailSearch,
+  Search,
+  TextSearch,
+} from 'lucide-react'
 
 export type ToolCategory = 'search' | 'data' | 'action' | 'analysis' | 'communication' | 'weather' | 'unknown'
 
@@ -135,6 +148,46 @@ const actionMessage = (name: string): MessageDescriptor => {
   return msg`Processing…`
 }
 
+/**
+ * Fork: the chat's line for each file-search tool. Descriptors, not strings, for
+ * the reason the table above gives — and named per tool rather than per category,
+ * because five tools that all read "Searching…" tell the reader nothing.
+ */
+const fileSearchLoadingMessage = (
+  toolName: string,
+  input: Record<string, unknown> | undefined,
+): MessageDescriptor | null => {
+  switch (toolName) {
+    case 'files_search': {
+      if (typeof input?.query !== 'string') {
+        return msg`Searching files…`
+      }
+      const query = truncate(input.query, 20)
+      return msg`Searching files for "${query}"…`
+    }
+    case 'files_read': {
+      if (typeof input?.path !== 'string') {
+        return msg`Reading the document…`
+      }
+      const document = truncate(input.path, 24)
+      return msg`Reading ${document}…`
+    }
+    case 'files_grep': {
+      if (typeof input?.pattern !== 'string') {
+        return msg`Searching the text…`
+      }
+      const pattern = truncate(input.pattern, 20)
+      return msg`Searching the text for "${pattern}"…`
+    }
+    case 'files_glob':
+      return msg`Looking for documents…`
+    case 'files_source':
+      return msg`Fetching the document…`
+    default:
+      return null
+  }
+}
+
 const categoryMessage = (category: ToolCategory, name: string): MessageDescriptor => {
   switch (category) {
     case 'search':
@@ -163,6 +216,14 @@ const generateLoadingMessage = (
   verb?: string,
 ): MessageDescriptor => {
   const inputObject = input as Record<string, unknown>
+
+  // Fork: the file-search tools carry a verb like every built-in, but theirs is
+  // read by the model's side of the house. Their line in the chat is copy, so it
+  // comes from the catalog and is matched before the verb is consulted.
+  const fileSearchMessage = fileSearchLoadingMessage(toolName, inputObject)
+  if (fileSearchMessage) {
+    return fileSearchMessage
+  }
 
   // A tool-supplied verb is data, not copy — there is no catalog entry to look up,
   // so it rides through as a value with only the ellipsis around it.
@@ -220,6 +281,23 @@ const getToolIcon = (toolName: string) => {
 
     case 'fetch_content':
       return Globe
+
+    // Fork: the file-search toolset. Each gets its own icon, as the web search
+    // providers do, so a glance at the chat says which one the agent reached for.
+    case 'files_search':
+      return FolderSearch
+
+    case 'files_read':
+      return FileText
+
+    case 'files_grep':
+      return TextSearch
+
+    case 'files_glob':
+      return Files
+
+    case 'files_source':
+      return FileDown
 
     default:
       return null

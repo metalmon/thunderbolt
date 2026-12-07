@@ -22,6 +22,9 @@ import { loadThreadFiles } from '@/office/thread-files'
 import { useSearchProviderStore } from '@/stores/search-provider-store'
 import { toolCallKey } from '@/lib/stable-stringify'
 import type { WebToolBudget } from '@/ai/web-tool-budget'
+import { hasSearchableFolder, readFileSearchFolders } from '@/fork/file-search/folders-store'
+import { isTauri } from './platform'
+import { createFileSearchTools } from '@/fork/file-search/tools'
 import type { ToolConfig } from '@/types'
 import type { SourceMetadata } from '@/types/source'
 import { tool, type Tool } from 'ai'
@@ -128,6 +131,11 @@ export const getAvailableTools = async (
         },
       })),
     )
+  }
+  // Fork: the folders the user opened for file search, desktop only — the
+  // commands exist only in a build carrying the `file-search` feature.
+  if (isTauri() && hasSearchableFolder(await readFileSearchFolders())) {
+    baseTools.push(...createFileSearchTools())
   }
   if (integrationStatus.googleEnabled) {
     baseTools.push(...createGoogleConfigs(httpClient))

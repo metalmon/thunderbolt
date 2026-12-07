@@ -48,11 +48,9 @@ export const useFileSearchFoldersStore = create<FileSearchFoldersState>((set, ge
   folders: [],
   status: idle,
   reload: async () => {
-    // Absent on a platform built without the feature, where the settings
-    // section is not shown at all: an empty list is the honest answer.
     try {
       const [folders, status] = await Promise.all([
-        invoke<FolderView[]>('file_search_folders'),
+        readFileSearchFolders(),
         invoke<IndexingStatus>('file_search_status'),
       ])
       set({ folders, status })
@@ -73,6 +71,20 @@ export const useFileSearchFoldersStore = create<FileSearchFoldersState>((set, ge
     await get().reload()
   },
 }))
+
+/**
+ * The folders as the native side has them. Read straight from there rather than
+ * from the store, because the agent's toolset is assembled on every send — the
+ * user may never have opened the settings page this session. Absent on a
+ * platform built without the feature: an empty list is the honest answer.
+ */
+export const readFileSearchFolders = async (): Promise<FolderView[]> => {
+  try {
+    return await invoke<FolderView[]>('file_search_folders')
+  } catch {
+    return []
+  }
+}
 
 /** True when at least one folder can answer a search right now. */
 export const hasSearchableFolder = (folders: FolderView[]): boolean => folders.some((folder) => folder.enabled)
