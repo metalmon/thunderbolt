@@ -26,6 +26,7 @@ import {
   defaultSkillResearch,
   defaultSkills,
   defaultSkillSearch,
+  defaultSkillFileSearch,
   defaultSkillsVersion,
   defaultSkillWeather,
   hashSkill,
@@ -54,8 +55,8 @@ const computeSnapshotHash = () =>
   defaultSkills.map((skill, index) => `${index}:${skill.id}:${hashSkill(skill)}`).join('|')
 
 const expectedSnapshot = {
-  version: 13,
-  hash: '0:01996330-0000-7000-8000-000000000001:mfmi05|1:01996330-0000-7000-8000-000000000002:-669lkj|2:01996330-0000-7000-8000-000000000003:-30vmih|3:01996330-0000-7000-8000-000000000004:-ypyizk|4:01996330-0000-7000-8000-000000000005:-hc6mv3|5:01996330-0000-7000-8000-000000000006:-o0c0ul|6:01996330-0000-7000-8000-000000000007:atrnpq|7:01996330-0000-7000-8000-000000000008:fhisla|8:01996330-0000-7000-8000-000000000009:-owct6t|9:01996330-0000-7000-8000-000000000010:oywjh5|10:01996330-0000-7000-8000-000000000011:l7i1mb|11:01996330-0000-7000-8000-000000000012:-v6vndz',
+  version: 14,
+  hash: '0:01996330-0000-7000-8000-000000000001:mfmi05|1:01996330-0000-7000-8000-000000000002:-669lkj|2:01996330-0000-7000-8000-000000000003:-30vmih|3:01996330-0000-7000-8000-000000000004:-ypyizk|4:01996330-0000-7000-8000-000000000005:-hc6mv3|5:01996330-0000-7000-8000-000000000006:-o0c0ul|6:01996330-0000-7000-8000-000000000007:atrnpq|7:01996330-0000-7000-8000-000000000008:fhisla|8:01996330-0000-7000-8000-000000000009:-owct6t|9:01996330-0000-7000-8000-000000000010:oywjh5|10:01996330-0000-7000-8000-000000000011:l7i1mb|11:01996330-0000-7000-8000-000000000012:-v6vndz|12:01996330-0000-7000-8000-000000000013:-xd7tbk',
 }
 
 describe('defaultSkills version snapshot', () => {
@@ -191,6 +192,14 @@ describe('defaultSkills', () => {
     ])
     // Rows stay whole: a disabled Office row is kept, and still owns its name.
     expect(selectOfferedSkillRows([clash, disabledOffice, other], true)).toEqual([disabledOffice, other])
+  })
+
+  it('навык поиска по файлам — договорный: его нельзя удалить и править', () => {
+    expect(isContractSkillId(defaultSkillFileSearch.id)).toBe(true)
+  })
+
+  it('навык поставляется включённым, иначе инструмент есть, а правил нет', () => {
+    expect(defaultSkillFileSearch.enabled).toBe(1)
   })
 
   it('excludes user-controlled state from contract hashes only', () => {

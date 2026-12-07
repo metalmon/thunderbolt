@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use tauri::State;
 
-pub use super::state::{FileSearch, FolderView, IndexingStatus, UnreadableFile};
+pub use super::state::{DeliveredSource, FileSearch, FolderView, IndexingStatus, UnreadableFile};
 
 /// Managed as an `Arc` so a command can hand the state to a blocking task: both
 /// indexing and retrieval open the index on disk, which must not run on the
@@ -83,6 +83,20 @@ pub async fn file_search_query(
 ) -> Result<String, String> {
     let state = search.inner().clone();
     tauri::async_runtime::spawn_blocking(move || state.query(&kind, &argument))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// One cited document, for the chip the human opens. Separate from
+/// `file_search_query` because this answer carries bytes, and they never reach
+/// the model: only the note does.
+#[tauri::command]
+pub async fn file_search_source(
+    search: State<'_, FileSearchState>,
+    reference: String,
+) -> Result<DeliveredSource, String> {
+    let state = search.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || state.source_for_delivery(&reference))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -189,6 +203,31 @@ mod tests {
         assert!(
             search.folders()[0].updated_at.is_some(),
             "после прохода карточке нечего показать"
+        );
+    }
+
+    #[test]
+    fn a_delivered_document_carries_its_bytes_and_a_note_the_model_may_read() {
+        let corpus = corpus_with("note.txt", "перпендикулярности");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+        let view = search.add(corpus.path()).unwrap();
+        search.refresh_now().unwrap();
+
+        // The reference is the document key the search prints, `<label>/<path>`.
+        let delivered = search
+            .source_for_delivery(&format!("{}/note.txt", view.label))
+            .unwrap();
+
+        assert!(!delivered.base64.is_empty(), "байты документа не доехали");
+        assert!(
+            !delivered.note.is_empty(),
+            "модели нечего процитировать о выдаче"
+        );
+        assert!(
+            delivered.name.contains("note"),
+            "имя файла потеряно: {}",
+            delivered.name
         );
     }
 

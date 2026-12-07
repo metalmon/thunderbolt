@@ -7,6 +7,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine as _;
 use serde::Serialize;
 
 use super::config::{label_for, reject_overlap, state_dir, FolderSpec};
@@ -46,6 +48,23 @@ pub struct UnreadableFile {
 pub struct IndexingStatus {
     pub running: bool,
 }
+
+/// What one document's delivery carries to the webview.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeliveredSource {
+    /// glossa's own line saying what was delivered, so the model cites honestly.
+    pub note: String,
+    pub name: String,
+    pub mime: String,
+    /// The document's bytes, base64. Never shown to the model.
+    pub base64: String,
+}
+
+/// As much of one document as is worth sending through the IPC. glossa cuts a
+/// large PDF down to the cited page itself, so this is a backstop, not the
+/// normal path.
+const MAX_SOURCE_BYTES: u64 = 24 * 1024 * 1024;
 
 /// The folders, their index, and the rules about both.
 pub struct FileSearch {
@@ -197,6 +216,19 @@ impl FileSearch {
                 other => return Err(format!("unknown file-search tool: {other}")),
             };
             answer.map_err(|error| error.to_string())
+        })
+    }
+
+    /// The cited document itself, for the chip the human can open. Base64 is the
+    /// webview's only way to receive bytes over the IPC, and the limit is the
+    /// client's: a document the attachment store would refuse is cut here.
+    pub fn source_for_delivery(&self, reference: &str) -> Result<DeliveredSource, String> {
+        let file = self.source(reference, MAX_SOURCE_BYTES)?;
+        Ok(DeliveredSource {
+            note: file.note,
+            name: file.name,
+            mime: file.mime,
+            base64: BASE64.encode(&file.bytes),
         })
     }
 
