@@ -53,7 +53,17 @@ markBundleEvaluated()
 // reflects (index.html ships the static `lang="en"` as the pre-boot value).
 const bootLocale = getActiveLocale()
 document.documentElement.lang = bootLocale
-void activateLocale(bootLocale)
+// ⚠ Fork: the first paint WAITS for this catalog. Lingui activates the SOURCE
+// locale synchronously and loads the real one as a chunk, so any screen that
+// paints before it lands is ENGLISH. Invisible on screens that wait for a
+// round-trip; plainly visible on the ones that do not — the SSO error screen
+// renders in milliseconds when the identity provider refuses a connection, and
+// the customer photographed it in English with the string sitting translated
+// in the catalog all along.
+//
+// The cost is reading one local asset before mount. `finally`, not `then`: a
+// catalog that fails to load must still mount the app, not leave a blank window.
+const catalogReady = activateLocale(bootLocale)
 
 // Fork: the OS language can only be had over IPC, so it cannot take part in the
 // synchronous resolution above — re-resolve once it lands. Without it the
@@ -84,8 +94,10 @@ if (!redirecting) {
   // transitions animate normally thereafter.
   const html = document.documentElement
   html.classList.add('no-transitions')
-  ReactDOM.createRoot(root).render(<App />)
-  requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove('no-transitions')))
+  void catalogReady.finally(() => {
+    ReactDOM.createRoot(root).render(<App />)
+    requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove('no-transitions')))
+  })
 
   // Freeze the app box while the window is minimized. Minimizing the desktop
   // window shrinks the WebView2 client to ~146×20px, which reflows the entire
