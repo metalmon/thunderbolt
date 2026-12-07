@@ -3212,8 +3212,20 @@ msgid "Filter by type"
 msgstr "Отбор по типу"
 
 #: src/fork/integrations/tool-display-descriptions.ts
+msgid "Find by name"
+msgstr "Найти по имени"
+
+#: src/fork/integrations/tool-display-descriptions.ts
 msgid "Find documents"
 msgstr "Найти документы"
+
+#: src/lib/tool-metadata.ts
+msgid "Finding documents named \"{name}\"…"
+msgstr "Ищу документы с именем «{name}»…"
+
+#: src/lib/tool-metadata.ts
+msgid "Finding documents…"
+msgstr "Ищу документы…"
 
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Finish connecting in your browser, then paste the authorization code here."
