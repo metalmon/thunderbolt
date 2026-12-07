@@ -39,6 +39,12 @@ export const forkToolDisplayDescription = (name: string, i18n: I18n): string | u
 /**
  * Fork: display-only, localizable NAMES for the built-in tools.
  *
+ * They are read in the step list, where they name what the agent is DOING, so
+ * the Russian reads first person — "Ищу в файлах", not "Поиск по файлам". Two
+ * of them carry their own source string for that reason: `File search` and
+ * `Web search` are also the names of settings sections, which must stay nouns,
+ * and one msgid cannot be both.
+ *
  * Same split as the descriptions above, one level up: the tool is called
  * `fetch_content` on the wire and must stay so — the model's contract names it —
  * but the step list showed the raw name title-cased ("Fetch Content") in the
@@ -50,7 +56,7 @@ export const forkToolDisplayDescription = (name: string, i18n: I18n): string | u
  * from someone else's catalogue and we have nothing to translate them from.
  */
 const displayNames: Record<string, ReturnType<typeof msg>> = {
-  search: msg`Web search`,
+  search: msg`Search the web`,
   fetch_content: msg`Read page`,
   render_html: msg`Render page`,
   skill: msg`Skill`,
@@ -58,7 +64,7 @@ const displayNames: Record<string, ReturnType<typeof msg>> = {
   // The file-search toolset (fork/file-search). Named per tool rather than
   // title-cased, for the reason above: "Files Search" in the middle of a
   // Russian conversation is the raw wire name showing through.
-  files_search: msg`File search`,
+  files_search: msg`Search in files`,
   files_read: msg`Read document`,
   files_grep: msg`Search text`,
   files_glob: msg`Find documents`,
