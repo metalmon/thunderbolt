@@ -28,12 +28,22 @@ mod tests {
         let engine = Engine::open(&[FolderSpec::new("docs", corpus.path())], state.path()).unwrap();
         engine.refresh().unwrap();
 
-        assert!(engine.search("перпендикулярности", 50).unwrap().contains("note.txt"));
+        assert!(engine
+            .search("перпендикулярности", 50)
+            .unwrap()
+            .contains("note.txt"));
     }
 
     #[test]
     fn the_graph_walking_tools_are_not_advertised() {
-        let graph_only = ["glossary", "related", "reach", "resolve", "neighbors", "sql"];
+        let graph_only = [
+            "glossary",
+            "related",
+            "reach",
+            "resolve",
+            "neighbors",
+            "sql",
+        ];
         let advertised = advertised_tool_names();
         assert!(
             !advertised.iter().any(|name| graph_only.contains(name)),
@@ -59,8 +69,14 @@ mod tests {
         let engine = Engine::open(&[FolderSpec::new("docs", corpus.path())], state.path()).unwrap();
         engine.refresh().unwrap();
 
-        assert!(!corpus.path().join(".glossa").exists(), "an index was written into the corpus");
-        assert!(state.path().read_dir().unwrap().next().is_some(), "the state directory stayed empty");
+        assert!(
+            !corpus.path().join(".glossa").exists(),
+            "an index was written into the corpus"
+        );
+        assert!(
+            state.path().read_dir().unwrap().next().is_some(),
+            "the state directory stayed empty"
+        );
     }
 
     #[test]
@@ -74,7 +90,10 @@ mod tests {
         let engine = Engine::open(&[folder], state.path()).unwrap();
         engine.refresh().unwrap();
 
-        assert!(!engine.search("перпендикулярности", 50).unwrap().contains("note.txt"));
+        assert!(!engine
+            .search("перпендикулярности", 50)
+            .unwrap()
+            .contains("note.txt"));
     }
 
     #[test]

@@ -6,11 +6,11 @@
 // The compiler can't see the usage, so we allow dead_code warnings
 // Fork: file search over the user's own folders (glossa linked in). Behind a feature
 // so the mobile targets, which have no folders to search, carry none of its tree.
-#[cfg(feature = "file-search")]
-pub mod file_search;
 pub mod cli_installer;
 #[allow(dead_code)]
 pub mod commands;
+#[cfg(feature = "file-search")]
+pub mod file_search;
 pub mod oauth_server;
 pub mod platform_utils;
 #[cfg(any(target_os = "linux", test))]
@@ -20,7 +20,12 @@ mod tray;
 #[cfg(any(target_os = "macos", target_os = "ios", test))]
 mod webview_recovery;
 
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "ios"))]
+#[cfg(any(
+    target_os = "windows",
+    target_os = "linux",
+    target_os = "ios",
+    feature = "file-search"
+))]
 use tauri::Manager;
 
 // Shared app builder function
@@ -67,6 +72,18 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             commands::install_thunderbolt_cli,
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             webview_recovery::native::retry_webview_after_crash,
+            #[cfg(feature = "file-search")]
+            file_search::commands::file_search_folders,
+            #[cfg(feature = "file-search")]
+            file_search::commands::file_search_status,
+            #[cfg(feature = "file-search")]
+            file_search::commands::file_search_add,
+            #[cfg(feature = "file-search")]
+            file_search::commands::file_search_remove,
+            #[cfg(feature = "file-search")]
+            file_search::commands::file_search_set_enabled,
+            #[cfg(feature = "file-search")]
+            file_search::commands::file_search_query,
         ]);
 
     #[cfg(debug_assertions)]
@@ -102,15 +119,46 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
     // tauri.macos.conf.json instead — setting `decorations: false` there would
     // strip the native traffic lights, so the borderless flag is scoped to the
     // custom-controls platforms.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
-    {
-        builder = builder.setup(|app| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_decorations(false);
-            }
-            Ok(())
-        });
-    }
+    // The app's ONE setup closure. `Builder::setup` assigns rather than appends, so
+    // a second call would discard this one — every platform's and every feature's
+    // startup work is cfg'd inside this single closure, and
+    // `the_app_is_built_with_exactly_one_setup_closure` holds that line.
+    builder = builder.setup(|_app| {
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        if let Some(window) = _app.get_webview_window("main") {
+            let _ = window.set_decorations(false);
+        }
+
+        // Fork: the file search's folders and the index beside the installation.
+        #[cfg(feature = "file-search")]
+        {
+            let app_data = _app.path().app_data_dir()?;
+            _app.manage(file_search::commands::state_for(app_data));
+            // One pass at boot, so a folder changed while the app was closed is
+            // searchable without the user having to touch anything.
+            let state = _app
+                .state::<file_search::commands::FileSearchState>()
+                .inner()
+                .clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let _ = state.refresh_now();
+            });
+        }
+
+        #[cfg(target_os = "ios")]
+        if let Some(window) = _app.get_webview_window("main") {
+            let _ = window.with_webview(|webview| {
+                use objc2_ui_kit::UIView;
+                // SAFETY: on iOS `inner()` returns the WKWebView, a UIView subclass.
+                unsafe {
+                    let view = &*(webview.inner() as *const UIView);
+                    view.setOpaque(true);
+                }
+            });
+        }
+
+        Ok(())
+    });
 
     // WebKitGTK's WASM optimizing JIT tier (OMG) leaks native memory when repeatedly
     // recompiling wa-sqlite's WASM module (used via IDBBatchAtomicVFS, PowerSync's OPFS
@@ -131,24 +179,27 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
     // bleed through the status-bar and home-indicator safe areas, so the status
     // bar reads as white on the light theme. Forcing opaque makes those regions
     // paint the web canvas (the themed --color-background) instead.
-    #[cfg(target_os = "ios")]
-    {
-        builder = builder.setup(|app| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.with_webview(|webview| {
-                    use objc2_ui_kit::UIView;
-                    // SAFETY: on iOS `inner()` returns the WKWebView, a UIView subclass.
-                    unsafe {
-                        let view = &*(webview.inner() as *const UIView);
-                        view.setOpaque(true);
-                    }
-                });
-            }
-            Ok(())
-        });
-    }
+    // (The opaque-webview call itself lives in the single setup closure above.)
 
     builder
+}
+
+#[cfg(test)]
+mod tests {
+    /// `Builder::setup` ASSIGNS its closure (`self.setup = Box::new(setup)`), so a
+    /// second call silently discards the first — and the loss type-checks. The
+    /// platform blocks that each wanted one happened not to overlap; the file
+    /// search's managed state does overlap them, and on Windows every command
+    /// would have failed with "state not managed". One closure, cfg'd inside.
+    #[test]
+    fn the_app_is_built_with_exactly_one_setup_closure() {
+        let source = include_str!("lib.rs");
+        assert_eq!(
+            source.matches(concat!(".setup", "(")).count(),
+            1,
+            "a second Builder::setup would overwrite the first"
+        );
+    }
 }
 
 // Android/iOS entry point for Tauri 2 mobile builds

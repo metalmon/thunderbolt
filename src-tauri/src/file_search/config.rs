@@ -20,7 +20,11 @@ pub struct FolderSpec {
 
 impl FolderSpec {
     pub fn new(label: impl Into<String>, path: impl Into<PathBuf>) -> Self {
-        Self { label: label.into(), path: path.into(), enabled: true }
+        Self {
+            label: label.into(),
+            path: path.into(),
+            enabled: true,
+        }
     }
 }
 
@@ -33,7 +37,11 @@ pub struct OverlapError {
 
 impl fmt::Display for OverlapError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "overlaps the folder already added: {}", self.existing.display())
+        write!(
+            f,
+            "overlaps the folder already added: {}",
+            self.existing.display()
+        )
     }
 }
 
@@ -47,8 +55,17 @@ pub fn label_for(path: &Path, taken: &[&str]) -> String {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| path.to_string_lossy().replace([':', '\\', '/'], "").trim().to_owned());
-    let base = if base.is_empty() { "folder".to_owned() } else { base };
+        .unwrap_or_else(|| {
+            path.to_string_lossy()
+                .replace([':', '\\', '/'], "")
+                .trim()
+                .to_owned()
+        });
+    let base = if base.is_empty() {
+        "folder".to_owned()
+    } else {
+        base
+    };
     if !taken.iter().any(|name| name == &base) {
         return base;
     }
@@ -72,7 +89,9 @@ pub fn reject_overlap(new: &Path, existing: &[PathBuf]) -> Result<(), OverlapErr
     for other in existing {
         let known = comparable(other);
         if candidate.starts_with(&known) || known.starts_with(&candidate) {
-            return Err(OverlapError { existing: other.clone() });
+            return Err(OverlapError {
+                existing: other.clone(),
+            });
         }
     }
     Ok(())
@@ -102,12 +121,18 @@ mod tests {
 
     #[test]
     fn label_comes_from_the_directory_name() {
-        assert_eq!(label_for(Path::new(r"D:\Работа\Документы"), &[]), "Документы");
+        assert_eq!(
+            label_for(Path::new(r"D:\Работа\Документы"), &[]),
+            "Документы"
+        );
     }
 
     #[test]
     fn a_taken_label_gets_a_suffix() {
-        assert_eq!(label_for(Path::new(r"E:\Б\Документы"), &["Документы"]), "Документы 2");
+        assert_eq!(
+            label_for(Path::new(r"E:\Б\Документы"), &["Документы"]),
+            "Документы 2"
+        );
     }
 
     #[test]
@@ -129,7 +154,11 @@ mod tests {
 
     #[test]
     fn a_folder_containing_an_added_one_is_refused() {
-        assert!(reject_overlap(Path::new(r"D:\Работа"), &[PathBuf::from(r"D:\Работа\Документы")]).is_err());
+        assert!(reject_overlap(
+            Path::new(r"D:\Работа"),
+            &[PathBuf::from(r"D:\Работа\Документы")]
+        )
+        .is_err());
     }
 
     #[test]
