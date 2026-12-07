@@ -163,9 +163,9 @@ msgstr "{appName} будет использовать это во всём пр�
 #: src/settings/memory/memory-document-panel.tsx
 msgid "{formatted} byte of 6 KiB"
 msgid_plural "{formatted} bytes of 6 KiB"
-msgstr[0] "{formatted} байт из 6 КиБ"
-msgstr[1] "{formatted} байта из 6 КиБ"
-msgstr[2] "{formatted} байт из 6 КиБ"
+msgstr[0] "{formatted} байт из 6 КБ"
+msgstr[1] "{formatted} байта из 6 КБ"
+msgstr[2] "{formatted} байт из 6 КБ"
 
 #: src/widgets/ask/review.tsx
 msgid "{chosen}, and Other (in your message)"
