@@ -991,6 +991,7 @@ msgstr "Сервер недоступен"
 #: src/components/ui/chat-nav-button.tsx
 #: src/components/ui/confirm-action-dialog.tsx
 #: src/components/ui/responsive-modal.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/projects/project-create-form.tsx
 #: src/settings/connections/index.tsx
@@ -1169,6 +1170,7 @@ msgstr "Проверка…"
 msgid "Choose a connection"
 msgstr "Выберите подключение"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/fork/file-search/settings/index.tsx
 msgid "Choose a folder"
 msgstr "Выбрать папку"
@@ -1268,8 +1270,8 @@ msgid "Choose your setup"
 msgstr "Выберите вариант установки"
 
 #: src/fork/file-search/settings/folder-form.tsx
-msgid "Choose…"
-msgstr "Выбрать…"
+#~ msgid "Choose…"
+#~ msgstr "Выбрать…"
 
 #: src/settings/preferences.tsx
 msgid "City or region"
