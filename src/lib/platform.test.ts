@@ -112,11 +112,17 @@ const createFakeIdb = (outcome: 'success' | 'error' | 'throw' | 'never' | 'block
 }
 
 describe('isIndexedDbAvailable', () => {
-  it('resolves true and cleans up the probe db when open() succeeds', async () => {
+  // Fork: the probe db is LEFT BEHIND on purpose. Deleting it is what made this
+  // check report a false negative: the name is one per origin, so a tab that
+  // deletes while another tab holds the same db open gets a blocked deletion, and
+  // the other tab's own open() then queues behind it — neither success nor error,
+  // until the 5s timeout answers "unavailable". The user is then shown "Storage
+  // disabled" on a perfectly healthy browser. An empty database costs nothing.
+  it('resolves true and leaves the probe db in place when open() succeeds', async () => {
     const { idb, calls } = createFakeIdb('success')
     expect(await isIndexedDbAvailable(idb)).toBe(true)
     expect(calls.close).toBe(1)
-    expect(calls.deleteDatabase).toBe(1)
+    expect(calls.deleteDatabase).toBe(0)
   })
 
   it('resolves false when open() errors', async () => {
@@ -124,9 +130,13 @@ describe('isIndexedDbAvailable', () => {
     expect(await isIndexedDbAvailable(idb)).toBe(false)
   })
 
-  it('resolves false when open() is blocked', async () => {
+  // Fork: blocked is not a failure. It means the database is already there and
+  // another connection is holding it — which is only possible because IndexedDB
+  // works. Answering false here is how a second tab, or a deletion still pending
+  // from an older build, turned a working browser into "Storage disabled".
+  it('resolves true when open() is blocked', async () => {
     const { idb } = createFakeIdb('blocked')
-    expect(await isIndexedDbAvailable(idb)).toBe(false)
+    expect(await isIndexedDbAvailable(idb)).toBe(true)
   })
 
   it('resolves false when open() throws synchronously', async () => {
