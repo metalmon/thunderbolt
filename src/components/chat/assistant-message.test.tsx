@@ -194,6 +194,31 @@ describe('mountMessageParts', () => {
       expect(wrapper.props.children.props.files).toHaveLength(1)
     })
 
+    /**
+     * ⚠ The shape the app's OWN tools actually arrive in. The Pi harness runs in
+     * the browser and is the only agent that sees them; it returns every result
+     * as `{ content, details }` with the raw output in `details`, and a remote
+     * ACP agent forwards the same. Reading `output.deliveredFiles` found nothing,
+     * so the document was written to the user's store and announced by the model
+     * while no chip was drawn — twice reported from a live build.
+     */
+    it('renders the file when the harness wraps the output in its envelope', () => {
+      const bare = createDeliveredFilePart('приказ', 'dynamic-tool') as unknown as { output: unknown }
+      const enveloped = {
+        ...(createDeliveredFilePart('приказ', 'dynamic-tool') as unknown as object),
+        output: {
+          content: [{ type: 'text', text: 'delivered whole file: kb-notes/приказ.doc' }],
+          details: bare.output,
+        },
+      } as unknown as GroupedUIPart
+
+      const result = mountMessageParts([enveloped], false, testMessageId, testReasoningTime)
+
+      expect(result).toHaveLength(1)
+      const wrapper = result[0] as { props: { children: { props: { files: unknown[] } } } }
+      expect(wrapper.props.children.props.files).toHaveLength(1)
+    })
+
     it('keeps separate rows when a text part interrupts the run', () => {
       const parts: GroupedUIPart[] = [
         createDeliveredFilePart('a'),
