@@ -6,7 +6,7 @@
  * Shared iroh pairing UI — the one panel both the ACP custom-agent dialog and the
  * MCP add-server form render when the user targets an iroh bridge. The bridge
  * allowlists peers by NodeId, so a connection only succeeds after the user
- * authorizes THIS app's NodeId on the host (`thunderbolt iroh allow <id>`). The
+ * authorizes THIS app's NodeId on the host (`volt iroh allow <id>`). The
  * panel renders that one-liner with a copy button, plus the load/error state of
  * fetching this app's identity.
  */
@@ -64,7 +64,7 @@ export const useAppNodeId = (enabled: boolean, load: () => Promise<string> = iro
   return state
 }
 
-/** Renders the `thunderbolt iroh allow <node-id>` one-liner with a copy button,
+/** Renders the `volt iroh allow <node-id>` one-liner with a copy button,
  *  or the load/error state of fetching this app's pairing identity. */
 export const IrohPairingPanel = ({ appNodeId }: { appNodeId: AppNodeIdState }) => {
   const { t } = useLingui()
@@ -80,8 +80,12 @@ export const IrohPairingPanel = ({ appNodeId }: { appNodeId: AppNodeIdState }) =
           Run this on the machine hosting the bridge, then add it — the connection is verified on first use.
         </Trans>
       </p>
+      {/* Fork: OUR command is `volt`. Upstream's binary name is not installed on
+          anyone's bridge machine, so the line as printed could not be run. The name
+          is owned by `cli/src/fork/identity.ts`; a literal here rather than an
+          import, because the CLI is a separate workspace. */}
       {appNodeId.status === 'ready' ? (
-        <CopyCommandRow command={`thunderbolt iroh allow ${appNodeId.nodeId}`} label={t`Copy allow command`} />
+        <CopyCommandRow command={`volt iroh allow ${appNodeId.nodeId}`} label={t`Copy allow command`} />
       ) : appNodeId.status === 'error' ? (
         <p className="text-[length:var(--font-size-xs)] text-destructive">
           <Trans>Couldn&apos;t load this app&apos;s pairing identity: {error}</Trans>
