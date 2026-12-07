@@ -4774,6 +4774,10 @@ msgstr ""
 msgid "Not now"
 msgstr ""
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Not searched"
+msgstr ""
+
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"
 msgstr ""

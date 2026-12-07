@@ -4527,6 +4527,10 @@ msgstr "Не найдено"
 msgid "Not now"
 msgstr "Не сейчас"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Not searched"
+msgstr "Не ищется"
+
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"
 msgstr "Не показано в предпросмотре"
