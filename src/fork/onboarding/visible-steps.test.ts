@@ -10,9 +10,17 @@ import {
   nextVisibleStep,
   prevVisibleStep,
   providerOnboardingStep,
+  forkOnboardingSteps,
+  languageOnboardingStep,
   visibleOnboardingSteps,
+  visibleStepFor,
   visibleStepPosition,
 } from './visible-steps'
+
+/** Upstream's own lists, as `getOnboardingSteps` returns them. Copied rather than
+ *  imported so a reorder there fails these tests loudly instead of moving with them. */
+const connectedSteps = [1, 2, 3, 4, 5, 6, 11, 7] as const
+const standaloneSteps = [1, 8, 9, 10, 3, 5, 11, 7] as const
 
 const withProviders = visibleOnboardingSteps(true, false)
 const withoutProviders = visibleOnboardingSteps(false, false)
@@ -97,5 +105,56 @@ describe('local mode', () => {
   it('still ends on the celebration step', () => {
     const steps = visibleOnboardingSteps(true, true)
     expect(steps[steps.length - 1]).toBe(allOnboardingSteps[allOnboardingSteps.length - 1])
+  })
+})
+
+describe('forkOnboardingSteps', () => {
+  // Every screen after this one is prose — the consent text, the name prompt, the
+  // celebration. Asking the language fifth means four screens in a language the
+  // user never chose.
+  it('asks the language before anything else', () => {
+    expect(forkOnboardingSteps(connectedSteps, true)[0]).toBe(languageOnboardingStep)
+    expect(forkOnboardingSteps(standaloneSteps, true)[0]).toBe(languageOnboardingStep)
+  })
+
+  it('keeps the rest of the order', () => {
+    expect(forkOnboardingSteps(connectedSteps, true)).toEqual([5, 1, 2, 3, 4, 6, 11, 7])
+    expect(forkOnboardingSteps(standaloneSteps, true)).toEqual([5, 1, 8, 9, 10, 3, 11, 7])
+  })
+
+  it('drops the sign-in step where the deployment holds no client id', () => {
+    expect(forkOnboardingSteps(connectedSteps, false)).toEqual([5, 1, 3, 4, 6, 11, 7])
+  })
+
+  // `lastVisibleStep` and the dialog's `isCelebration` both read the tail.
+  it('still ends on the celebration step', () => {
+    for (const steps of [connectedSteps, standaloneSteps]) {
+      for (const hasProviders of [true, false]) {
+        const walk = forkOnboardingSteps(steps, hasProviders)
+        expect(walk[walk.length - 1]).toBe(7)
+      }
+    }
+  })
+
+  it('loses no other step', () => {
+    expect([...forkOnboardingSteps(connectedSteps, true)].sort()).toEqual([...connectedSteps].sort())
+  })
+})
+
+describe('visibleStepFor', () => {
+  // The defect this closes: a persisted (or fallback) step can name the sign-in
+  // screen on a deployment that hides it. The step is then absent from the walk,
+  // so back, skip and continue are ALL disabled — a Google invitation with no way
+  // out, which is what the customer photographed.
+  it('steps over a step the deployment no longer shows', () => {
+    const walk = forkOnboardingSteps(connectedSteps, false)
+    expect(visibleStepFor(walk, providerOnboardingStep)).toBe(3)
+  })
+
+  it('leaves a visible step alone', () => {
+    const walk = forkOnboardingSteps(connectedSteps, false)
+    for (const step of walk) {
+      expect(visibleStepFor(walk, step)).toBe(step)
+    }
   })
 })

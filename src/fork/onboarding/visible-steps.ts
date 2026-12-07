@@ -19,6 +19,55 @@
 /** The auth step — the only conditional one today. */
 export const providerOnboardingStep = 2
 
+/** The language step.
+ *
+ *  Volt asks it FIRST. Upstream puts it fifth, which is sound for a product whose
+ *  source language is the one most users read: the four screens before it — the
+ *  consent text, the sign-in invitation, the name prompt, the city — are prose,
+ *  and the user meets them in whatever the browser or the OS negotiated. For a
+ *  Russian deployment that is the wrong language three times out of four, and the
+ *  question that fixes it sits behind the screens it would have fixed. */
+export const languageOnboardingStep = 5
+
+/**
+ * The fork's walk over upstream's step list: ask the language first, and drop the
+ * sign-in step where the deployment holds no OAuth client id.
+ *
+ * Order only — no renumbering. Every step keeps the number its component is keyed
+ * on, so this stays a one-line seam in the hook and nothing downstream has to know.
+ *
+ * @param steps - upstream's list, from `getOnboardingSteps`
+ * @param hasOAuthProviders - from `selectHasOAuthProviders`
+ */
+export const forkOnboardingSteps = <T extends number>(steps: readonly T[], hasOAuthProviders: boolean): T[] => {
+  const offered = steps.filter((step) => hasOAuthProviders || step !== providerOnboardingStep)
+  const language = offered.filter((step) => step === languageOnboardingStep)
+  return [...language, ...offered.filter((step) => step !== languageOnboardingStep)]
+}
+
+/**
+ * The step to actually show for `step` — itself when the walk still holds it, else
+ * the one upstream would have moved to next.
+ *
+ * A step can name a screen this deployment hides: the persisted
+ * `onboarding_current_step`, or `resolveOnboardingStep`'s own fallback, both of
+ * which are computed against upstream's unfiltered list. Left alone that is a dead
+ * end — the step is absent from the walk, so `canGoBack`, `canSkip` and
+ * `canGoNext` are all false at once and the screen has no exit.
+ *
+ * The search runs over a numerically sorted copy on purpose: the walk's own order
+ * no longer ascends once the language step moves to the front.
+ *
+ * @param steps - the walk, from {@link forkOnboardingSteps}
+ * @param step - the step asked for
+ */
+export const visibleStepFor = <T extends number>(steps: readonly T[], step: T): T => {
+  if (steps.includes(step)) {
+    return step
+  }
+  return [...steps].sort((a, b) => a - b).find((candidate) => candidate > step) ?? steps[0] ?? step
+}
+
 /** Every step the wizard can show, in order. The last is the celebration.
  *  Kept in step with upstream's `onboardingStepCount`, which cannot be imported
  *  here (the hook that declares it imports this file); `visible-steps.test.ts`
