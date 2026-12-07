@@ -81,6 +81,7 @@ import { buildQuotePart } from '@/lib/quotes'
 import { QuoteChip } from './quote-chip'
 import { deleteAttachment, putAttachment } from '@/lib/file-blob-storage'
 import { docxMime, pptxMime, resolveTextMimeType, xlsxMime } from '@/files/transformers'
+import { sniffFileFormat } from '@/fork/files/sniff-format'
 import { maybeCompressAttachment } from '@/files/compress/compress-attachment'
 import { VoiceModeButton } from '@/voice/ui/voice-mode-button'
 import { VoiceModeComposer } from '@/voice/ui/voice-mode-composer'
@@ -128,6 +129,10 @@ const acceptedAttachmentExtensions = [
   '.webp',
   '.gif',
   '.docx',
+  // Fork: a `.doc` is accepted because it is so often a docx under an old name.
+  // Accepting it is not the same as reading a genuine OLE2 `.doc`, which we
+  // still cannot do — see the refusal text, which names the format.
+  '.doc',
   '.xlsx',
   '.pptx',
   '.md',
@@ -174,7 +179,12 @@ const isAcceptedAttachment = (file: Pick<File, 'name' | 'type'>): boolean =>
  * and `defaultDeliveryMode('')` routes an attachment as *native bytes* — which a
  * model can't read. Resolving to `text/plain` here makes it deliver as text.
  */
-const attachmentMimeType = (file: File): string => resolveTextMimeType(file.name, file.type)
+const attachmentMimeType = async (file: File): Promise<string> =>
+  // Fork: the bytes outrank the extension where the extension is known to lie —
+  // a document-management export names modern Word documents `.doc`, and the
+  // type decides whether the file is accepted, which transformer reads it, and
+  // how it is previewed. See src/fork/files/sniff-format.ts.
+  (await sniffFileFormat(file)) ?? resolveTextMimeType(file.name, file.type)
 
 /** Clipboard files (e.g. a pasted screenshot) often arrive with an empty name.
  *  Give them a stable, extension-bearing filename so the chip renders and the
@@ -720,11 +730,14 @@ const ChatPromptInputComponent = forwardRef<ChatPromptInputRef, ChatPromptInputP
             continue
           }
           const localFileId = crypto.randomUUID()
+          // Resolved once: the sniff reads the blob, and the chip below needs the
+          // same answer the store was given.
+          const mimeType = await attachmentMimeType(prepared)
           try {
             await putAttachment({
               id: localFileId,
               filename: prepared.name,
-              mimeType: attachmentMimeType(prepared),
+              mimeType,
               size: prepared.size,
               createdAt: Date.now(),
               blob: prepared,
@@ -739,10 +752,7 @@ const ChatPromptInputComponent = forwardRef<ChatPromptInputRef, ChatPromptInputP
             setAttachError(t`Couldn't attach "${filename}" — your browser's storage is full or unavailable.`)
             break
           }
-          setAttachments((prev) => [
-            ...prev,
-            { localFileId, filename: prepared.name, mimeType: attachmentMimeType(prepared) },
-          ])
+          setAttachments((prev) => [...prev, { localFileId, filename: prepared.name, mimeType }])
           count++
         }
       },
