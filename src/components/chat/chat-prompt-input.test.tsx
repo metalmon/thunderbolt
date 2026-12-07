@@ -1186,10 +1186,14 @@ describe('ChatPromptInput', () => {
     })
 
     it('shows no notice and allows typed and voice sends', async () => {
+      // Fork: the voice co-pilot is a switched-off experiment, so the button is
+      // withheld until the setting is on. This case is about the legacy-encryption
+      // notice, not about the gate — the sibling case above seeds the same way.
+      await updateSettings(getDb(), { experimental_feature_voice: true })
       const { container, sendMessage } = renderAutomationThread()
 
       expect(screen.queryByText(notice)).toBeNull()
-      expect(screen.getByRole('button', { name: 'Start voice mode' })).toBeEnabled()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Start voice mode' })).toBeEnabled())
 
       fireEvent.change(screen.getByPlaceholderText('Ask me anything…'), { target: { value: 'Go on' } })
       await act(async () => {
