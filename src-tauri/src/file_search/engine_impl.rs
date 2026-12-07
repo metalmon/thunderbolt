@@ -144,6 +144,33 @@ impl Engine {
         })
     }
 
+    /// Find documents by NAME, extension or how recently they changed — the one
+    /// retrieval that does not look inside a document. glossa calls it `fd`, and
+    /// it answers the question `glob` cannot: "the file is called something like
+    /// this". The result cap is the client's, as everywhere else.
+    pub fn find(
+        &self,
+        pattern: Option<&str>,
+        extensions: &[String],
+        changed_within: Option<&str>,
+    ) -> anyhow::Result<String> {
+        let flags = glossa::fdq::Flags {
+            pattern: pattern.map(str::to_owned),
+            extensions: extensions.to_vec(),
+            changed_within: changed_within.map(str::to_owned),
+            max_results: Some(50),
+            ..Default::default()
+        };
+        Ok(tools::fd(
+            &self.index,
+            &self.roots,
+            &self.state_base,
+            &flags,
+            &TraceLog::disabled(),
+        )
+        .text)
+    }
+
     /// How many documents of this label the index holds. One pass reports a
     /// single total for every root together, so a per-folder number has to be
     /// asked of the index — and the label is the first segment of every key.

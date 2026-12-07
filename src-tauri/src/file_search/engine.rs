@@ -33,6 +33,24 @@ mod tests {
             .unwrap()
             .contains("note.txt"));
     }
+    #[test]
+    fn finds_a_document_by_name_without_knowing_its_text() {
+        let corpus = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join("ведомость.txt"), "содержимое неважно").unwrap();
+        std::fs::write(corpus.path().join("чертёж.txt"), "тоже неважно").unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let folders = vec![FolderSpec::new("К", corpus.path())];
+        let engine = Engine::open(&folders, state.path()).unwrap();
+        engine.refresh().unwrap();
+
+        let found = engine.find(Some("ведомость"), &[], None).unwrap();
+
+        assert!(
+            found.contains("ведомость.txt"),
+            "fd не нашёл документ по имени: {found}"
+        );
+        assert!(!found.contains("чертёж.txt"), "fd вернул лишнее: {found}");
+    }
 
     #[test]
     fn the_graph_walking_tools_are_not_advertised() {

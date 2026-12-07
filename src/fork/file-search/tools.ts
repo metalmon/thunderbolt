@@ -70,6 +70,33 @@ export const createFileSearchTools = (): ToolConfig[] => [
     execute: async ({ pattern }: { pattern: string }) => call('glob', pattern),
   },
   {
+    name: 'files_find',
+    description:
+      'Найти документы по имени, расширению или времени правки — не читая содержимое. Гибче files_glob: когда известно, как документ примерно называется, но не точный путь. Все аргументы необязательны.',
+    verb: 'Finding documents',
+    parameters: z.object({
+      pattern: z.string().optional().describe('часть имени, регулярное выражение'),
+      extensions: z.array(z.string()).optional().describe('расширения без точки, например ["docx","pdf"]'),
+      changedWithin: z.string().optional().describe('правлен не позже чем, например 7d или 2w'),
+    }),
+    cacheable: true,
+    execute: async ({
+      pattern,
+      extensions,
+      changedWithin,
+    }: {
+      pattern?: string
+      extensions?: string[]
+      changedWithin?: string
+    }) => {
+      try {
+        return await invoke<string>('file_search_find', { pattern, extensions, changedWithin })
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
+    },
+  },
+  {
     name: 'files_source',
     description:
       'Отдать человеку оригинал документа целиком. Это доставка файла, а не чтение: применять, когда просят именно файл или когда человеку нужен первоисточник. Файл уйдёт человеку вложением, тебе придёт только строка о том, что отдано.',
@@ -96,5 +123,6 @@ export const fileSearchToolNames: readonly string[] = [
   'files_read',
   'files_grep',
   'files_glob',
+  'files_find',
   'files_source',
 ]
