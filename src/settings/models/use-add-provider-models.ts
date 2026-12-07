@@ -14,6 +14,7 @@ import { getAllModels, getAvailableModels } from '@/dal'
 import { getProviderConnections } from '@/dal/provider-connections'
 import { addProviderModels, fetchProviderModels } from '@/providers/models'
 import { refreshLocalModelWindows } from '@/fork/models/local-catalog'
+import { applyCatalogMetadata } from '@/fork/models/catalog-metadata'
 import { getProviderDefinition } from '@/providers/registry'
 import { createIdentityController } from '@/lib/identity-lifetime'
 import { useProxyFetchGetter } from '@/lib/proxy-fetch-context'
@@ -123,6 +124,13 @@ export const useAddProviderModels = ({ isOpen, onClose }: { isOpen: boolean; onC
       controller: ReturnType<typeof createIdentityController>
     }) => {
       await addProviderModels(db, id, models, { expectedUpdatedAt: updatedAt, signal: controller.signal })
+      // Fork: the catalog this panel just listed already carries the window and the
+      // modalities for providers that publish them — they were being dropped. Passing the
+      // WHOLE list rather than the selection also fills in rows added before this existed,
+      // so an account does not have to re-add a model to get a working context budget.
+      await applyCatalogMetadata(db, catalog.data ?? models).catch((error) => {
+        console.warn('Could not carry the catalog metadata onto the model rows', error)
+      })
       // Fork: a model saved through a connection carries no context window, and until one
       // is written the composer says context usage is unavailable and nothing
       // auto-summarises. Asking the server now means the model works on the turn it was
