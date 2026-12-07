@@ -98,7 +98,7 @@ export const FolderForm = ({
                 id="folder-path"
                 value={path}
                 onChange={(event) => setPath(event.target.value)}
-                placeholder={t`D:\Work\Contracts`}
+                placeholder={t`Choose a folder on this computer`}
                 required
                 disabled={busy}
                 autoComplete="off"
