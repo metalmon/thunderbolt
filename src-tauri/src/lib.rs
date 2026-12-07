@@ -11,7 +11,7 @@ pub mod cli_path;
 #[allow(dead_code)]
 pub mod commands;
 pub mod fork_boot_log;
-#[cfg(feature = "file-search")]
+#[cfg(desktop)]
 pub mod file_search;
 pub mod fork_page_fetch;
 pub mod oauth_server;
@@ -24,12 +24,7 @@ mod tray;
 mod webview_recovery;
 pub mod sandbox;
 
-#[cfg(any(
-    target_os = "windows",
-    target_os = "linux",
-    target_os = "ios",
-    feature = "file-search"
-))]
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "ios", desktop))]
 use tauri::Manager;
 
 // Shared app builder function
@@ -87,19 +82,19 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             fork_boot_log::fork_boot_log,
             sandbox::store_sandbox_content,
             sandbox::revoke_sandbox_content,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_folders,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_status,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_add,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_remove,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_set_enabled,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_query,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_source,
             fork_page_fetch::fork_resolve_host,
             fork_page_fetch::fork_fetch_pinned,
@@ -156,9 +151,11 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
         }
 
         // Fork: the file search's folders and the index beside the installation.
-        #[cfg(feature = "file-search")]
-        {
-            let app_data = _app.path().app_data_dir()?;
+        // A failed data directory must not abort startup: this is now the ONE
+        // setup closure, so `?` here would take every other platform's startup
+        // work down with it and leave the app with no window at all.
+        #[cfg(desktop)]
+        if let Ok(app_data) = _app.path().app_data_dir() {
             _app.manage(file_search::commands::state_for(app_data));
             // One pass at boot, so a folder changed while the app was closed is
             // searchable without the user having to touch anything.

@@ -15,6 +15,7 @@ const folder = (over: Partial<FolderView> = {}): FolderView => ({
   path: 'D:\\Работа\\Документы',
   enabled: true,
   documents: 128,
+  updatedAt: null,
   unreadable: [],
   ...over,
 })
