@@ -15,6 +15,7 @@ import {
   isDeliveredFilesOutput,
   materializeOutboundResourceBlobs,
   toolPartHasDeliveredFiles,
+  deliveredFilesOf,
 } from './outbound-resource-blob'
 
 describe('filenameFromUri', () => {
@@ -259,5 +260,46 @@ describe('toolPartHasDeliveredFiles', () => {
       }),
     ).toBe(true)
     expect(toolPartHasDeliveredFiles({ state: 'output-available', output: { result: 1 } })).toBe(false)
+  })
+})
+
+describe('deliveredFilesOf', () => {
+  const ref = {
+    localFileId: 'zc-c4409828',
+    filename: 'приказ.doc',
+    mimeType: 'application/msword',
+    size: 36714,
+    uri: 'mcp://chatcmpl-tool-930abd8d/0/приказ.doc',
+    title: 'приказ.doc',
+  }
+
+  test('reads the files a tool returned directly', () => {
+    expect(deliveredFilesOf({ state: 'output-available', output: { text: 'x', deliveredFiles: [ref] } })).toEqual([ref])
+  })
+
+  // ⚠ The defect this closes. The Pi harness — the agent that runs IN the browser,
+  // and therefore the only one that sees the app's own tools — returns every tool
+  // result inside `{ content: [...], details }`, with the raw output in `details`.
+  // A remote ACP agent forwards the same envelope. So `output.deliveredFiles` is
+  // undefined on exactly the lanes this feature runs in: the file was written to
+  // the user's store, the model announced the attachment, and no chip ever
+  // appeared. `parseToolOutput` (src/lib/tool-output.ts) exists for this envelope;
+  // the delivered-files reader never learned about it.
+  test('reads THROUGH the harness envelope that carries the output in details', () => {
+    const part = {
+      state: 'output-available',
+      output: {
+        content: [{ type: 'text', text: 'delivered whole file: kb-notes/приказ.doc' }],
+        details: { text: 'delivered whole file: kb-notes/приказ.doc', deliveredFiles: [ref] },
+      },
+    }
+    expect(deliveredFilesOf(part)).toEqual([ref])
+    expect(toolPartHasDeliveredFiles(part)).toBe(true)
+  })
+
+  test('answers empty for a tool that delivered nothing, enveloped or not', () => {
+    expect(deliveredFilesOf({ state: 'output-available', output: { result: 1 } })).toEqual([])
+    expect(deliveredFilesOf({ state: 'output-available', output: { content: [], details: { result: 1 } } })).toEqual([])
+    expect(deliveredFilesOf({ state: 'input-available', output: { text: 'x', deliveredFiles: [ref] } })).toEqual([])
   })
 })
