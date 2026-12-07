@@ -3474,8 +3474,8 @@ msgid "Folder"
 msgstr ""
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "Folder actions"
-msgstr ""
+#~ msgid "Folder actions"
+#~ msgstr ""
 
 #: src/fork/typography/chat-font-toggle.tsx
 msgid "Font for reading chat messages."
