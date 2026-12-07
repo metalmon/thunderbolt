@@ -97,13 +97,6 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
         builder = builder.plugin(tauri_plugin_devtools::init());
     }
 
-    // Fork: the folder picker the file-search settings page opens. Desktop only,
-    // behind the same feature as the search itself.
-    #[cfg(feature = "file-search")]
-    {
-        builder = builder.plugin(tauri_plugin_dialog::init());
-    }
-
     // Native backstop for the frontend rule that keeps external links out of Linux previews.
     #[cfg(target_os = "linux")]
     {
