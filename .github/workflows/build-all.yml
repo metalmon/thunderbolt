@@ -338,6 +338,49 @@ jobs:
           path: out/**
           if-no-files-found: error
 
+  # Fork: the web image is what the stand and the pilot kit actually run, and until
+  # now NOTHING built it — not this workflow, not ci.yml. It was produced by hand,
+  # from whatever tree the operator happened to have checked out.
+  #
+  # That gap has a shape: `dev-local/docker/web.Dockerfile` is a WHITELIST of the
+  # files copied into the build stage, and upstream is free to add an import to
+  # `vite.config.ts` whenever it likes. When it does, the image stops building and
+  # nothing says so — the breakage surfaces weeks later, on the day someone needs to
+  # hand the kit over. It has happened twice (a missing `scripts/` entry, and
+  # `COPY locales` before that). Building it here turns that into a red leg on the
+  # same run that produced the binaries.
+  web-image:
+    name: Web image
+    needs: gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      # The flags the kit and the stand run with: Keycloak/OIDC, no consumer login,
+      # no anonymous demo. The anonymous flavour differs in these three args alone
+      # and shares every build step, so one image proves the Dockerfile for both.
+      - name: Build the web image
+        run: |
+          docker build             -f dev-local/docker/web.Dockerfile             --build-arg VITE_AUTH_MODE=sso             --build-arg VITE_AUTH_ENABLE_ANONYMOUS=false             --build-arg VITE_BYPASS_WAITLIST=false             -t volt-web:pilot             .
+
+      # `volt-web:pilot` and this file name are exactly what the kit's
+      # `scripts/load-images.*` and its compose expect, so the artifact drops into
+      # `backend/images/` with no retagging.
+      - name: Save the image
+        run: |
+          mkdir -p out
+          docker save volt-web:pilot | gzip > out/volt-web.tar.gz
+          ls -la out
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-image
+          path: out/volt-web.tar.gz
+          if-no-files-found: error
+
   release:
     name: Publish GitHub Release
     needs: [desktop, android]
@@ -352,6 +395,9 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
+          # Client bundles only. The web image rides the same run but is a kit
+          # artifact — a 60 MB tarball on every release helps nobody.
+          pattern: volt-*
 
       - name: Flatten artifacts
         run: |
