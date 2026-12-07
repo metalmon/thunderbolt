@@ -64,6 +64,23 @@ const displayNames: Record<string, ReturnType<typeof msg>> = {
   files_glob: msg`Find documents`,
   files_find: msg`Find by name`,
   files_source: msg`Fetch document`,
+  // Built-ins that were falling through to the English title-caser: the step
+  // list showed "Read Memory" and "Save Memory" in a Russian conversation.
+  read_memory: msg`Read memory`,
+  save_memory: msg`Save memory`,
+  run_office_script: msg`Office file`,
+  get_current_weather: msg`Weather`,
+  get_weather_forecast: msg`Forecast`,
+  // Integration tools, shown only when that integration is connected.
+  google_check_inbox: msg`Check inbox`,
+  google_search_emails: msg`Search email`,
+  google_get_email: msg`Open email`,
+  google_draft_email: msg`Draft email`,
+  google_check_calendar: msg`Check calendar`,
+  microsoft_list_messages: msg`List messages`,
+  microsoft_search_onedrive: msg`Search OneDrive`,
+  microsoft_get_message: msg`Open message`,
+  microsoft_get_onedrive_file_content: msg`Read OneDrive file`,
 }
 
 /** Resolve a localized display name for a built-in tool, or `undefined`. */
