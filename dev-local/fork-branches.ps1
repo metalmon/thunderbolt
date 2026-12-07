@@ -90,6 +90,14 @@ $ForkBranches = @(
     # in src/ai/fetch.ts, src/lib/tools.ts and src/integrations/thunderbolt-pro,
     # all of which earlier branches also edit, so it lands on a tree that already
     # carries theirs rather than making them land on its.
+    # File search over the user's own folders: glossa's crates linked into the
+    # desktop binary behind the `file-search` feature. Applied here because its
+    # seams sit in files earlier branches already edit — src/lib/tools.ts and
+    # tool-metadata.ts, src/app.tsx, the settings sidebar, capabilities/default.json
+    # — and BEFORE fork/local-web-fetch so that branch keeps landing last on
+    # tools.ts. It also reaches src/fork/mcp/resource-intake.ts from fork/additive,
+    # which applies first, so its deferred import resolves on the assembled tree.
+    "fork/file-search",
     "fork/local-web-fetch",
     # Own branch because `cli/` is upstream's fastest-moving tree (40 commits in
     # its last 90 days) and touches nothing the other branches do, so its
