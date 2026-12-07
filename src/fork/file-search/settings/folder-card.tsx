@@ -8,9 +8,8 @@ import { ChevronDown, Folder } from 'lucide-react'
 import { useState } from 'react'
 
 import { DetailActionsMenu } from '@/components/settings/detail-actions-menu'
-import { DetailPanel, DetailSectionTitle } from '@/components/detail-panel'
+import { DetailPanel } from '@/components/detail-panel'
 import { IconTile } from '@/components/settings/icon-tile'
-import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useFormatters } from '@/i18n/use-formatters'
 import type { FolderView } from '../folders-store'
@@ -44,6 +43,9 @@ export const FolderCard = ({
       onClose={onClose}
       actions={
         <DetailActionsMenu>
+          <DropdownMenuItem onSelect={() => void revealItemInDir(folder.path)}>
+            <Trans>Open folder</Trans>
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={onRemove}>
             <Trans>Remove from search</Trans>
           </DropdownMenuItem>
@@ -73,7 +75,7 @@ export const FolderCard = ({
           <dd>
             {folder.updatedAt === null ? (
               <span className="text-muted-foreground">
-                <Trans>not yet</Trans>
+                <Trans>never</Trans>
               </span>
             ) : (
               formatters.relativeTime(new Date(folder.updatedAt))
@@ -110,12 +112,6 @@ export const FolderCard = ({
           </div>
         )}
       </dl>
-      <DetailSectionTitle>
-        <Trans>Folder</Trans>
-      </DetailSectionTitle>
-      <Button variant="outline" className="self-start" onClick={() => void revealItemInDir(folder.path)}>
-        <Trans>Open folder</Trans>
-      </Button>
     </DetailPanel>
   )
 }
