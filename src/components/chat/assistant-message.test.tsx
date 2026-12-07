@@ -500,7 +500,12 @@ it('keeps a finished office run as a step, with the chips of its files after the
 
   fireEvent.click(screen.getByText(/Completed 1 step/))
   await act(async () => void (await getClock().runAllAsync()))
-  expect(group?.textContent).toContain('Run Office Script')
+  // Fork: the step list names this tool itself rather than title-casing its wire
+  // name — "Run Office Script" in the middle of a Russian conversation is the
+  // wire name showing through. The source string is the id; the catalogue carries
+  // the register ("Работаю с документом").
+  // See src/fork/integrations/tool-display-descriptions.ts.
+  expect(group?.textContent).toContain('Office file')
   cleanup()
 })
 
