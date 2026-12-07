@@ -10,19 +10,19 @@ pub mod cli_installer;
 pub mod cli_path;
 #[allow(dead_code)]
 pub mod commands;
-pub mod fork_boot_log;
 #[cfg(desktop)]
 pub mod file_search;
+pub mod fork_boot_log;
 pub mod fork_page_fetch;
 pub mod oauth_server;
 pub mod platform_utils;
 #[cfg(any(target_os = "linux", test))]
 mod preview_guard;
+pub mod sandbox;
 #[cfg(desktop)]
 mod tray;
 #[cfg(any(target_os = "macos", target_os = "ios", test))]
 mod webview_recovery;
-pub mod sandbox;
 
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "ios", desktop))]
 use tauri::Manager;
@@ -98,7 +98,6 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             file_search::commands::file_search_source,
             fork_page_fetch::fork_resolve_host,
             fork_page_fetch::fork_fetch_pinned,
-            commands::save_bytes_to_path,
             commands::add_cli_dir_to_path,
             commands::cli_path_target,
             fork_boot_log::fork_boot_log,
