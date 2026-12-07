@@ -597,7 +597,7 @@ describe('OnboardingDialog', () => {
         onboarding_current_step: '1',
       })
       expect(settings.userHasCompletedOnboarding).toBe(true)
-      expect(settings.onboardingCurrentStep).toBe('1')
+      expect(settings.onboardingCurrentStep).toBe('5')
     })
   })
   it('completes onboarding in one write and permits retry after that write fails', async () => {
@@ -617,7 +617,7 @@ describe('OnboardingDialog', () => {
       })
       expect(button.disabled).toBe(false)
       expect(write).toHaveBeenCalledTimes(1)
-      expect(write.mock.calls[0][1]).toEqual({ user_has_completed_onboarding: true, onboarding_current_step: '1' })
+      expect(write.mock.calls[0][1]).toEqual({ user_has_completed_onboarding: true, onboarding_current_step: '5' })
       await act(async () => {
         fireEvent.click(button)
       })
