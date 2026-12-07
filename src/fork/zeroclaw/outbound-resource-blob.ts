@@ -296,6 +296,34 @@ export const enrichToolOutputWithDeliveredFiles = (
   return { text, deliveredFiles }
 }
 
+/**
+ * The delivered files a finished tool part carries, or `[]`.
+ *
+ * ⚠ Reads THROUGH the harness envelope. The Pi harness — the agent that runs in
+ * the browser, and so the only one that sees the app's own tools — returns every
+ * tool result as `{ content: [{ type: 'text', text }], details }`, with the raw
+ * output in `details`; a remote ACP agent forwards the same shape verbatim. So
+ * `output.deliveredFiles` is undefined on exactly the lanes this feature runs in:
+ * the document was written to the user's store and the model announced it, while
+ * no chip ever appeared, because the reader looked one level too high. The same
+ * envelope is what `parseToolOutput` (src/lib/tool-output.ts) exists for; this
+ * reader never learned about it.
+ *
+ * Both the grouping pass and the render site go through here, so neither can
+ * disagree about whether a part carries files.
+ */
+export const deliveredFilesOf = (part: { state?: string; output?: unknown }): DeliveredFileRef[] => {
+  if (part.state !== 'output-available') {
+    return []
+  }
+  if (isDeliveredFilesOutput(part.output)) {
+    return part.output.deliveredFiles
+  }
+  const details =
+    typeof part.output === 'object' && part.output !== null ? (part.output as { details?: unknown }).details : undefined
+  return isDeliveredFilesOutput(details) ? details.deliveredFiles : []
+}
+
 /** True when a tool UI part carries materialized outbound ACP blobs. */
 export const toolPartHasDeliveredFiles = (part: { state?: string; output?: unknown }): boolean =>
-  part.state === 'output-available' && isDeliveredFilesOutput(part.output) && part.output.deliveredFiles.length > 0
+  deliveredFilesOf(part).length > 0
