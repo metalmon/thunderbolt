@@ -736,7 +736,15 @@ export const prepareAiRequestConfig = async ({
         sourceCollector,
         { settings, integrationStatus, ...(await loadConnectedSearchApis(db)) },
         webToolBudget?.priorSources,
-        { chatThreadId, readWorkspaceFile, skills: officeSkills, loadedSkills },
+        {
+          chatThreadId,
+          readWorkspaceFile,
+          skills: officeSkills,
+          loadedSkills,
+          // Fork: the file-search read hands a scanned page over only when the
+          // model can actually see it, down the same channel Mini App pages use.
+          intake: { modelSeesImages: getKnownImageSupport(model), pages: pageChannel },
+        },
       )
     : []
   const appToolset = addSkillTool(

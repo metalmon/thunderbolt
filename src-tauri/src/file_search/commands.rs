@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use tauri::State;
 
+pub use super::engine::ReadOut;
 pub use super::state::{DeliveredSource, FileSearch, FolderView, IndexingStatus, UnreadableFile};
 
 /// Managed as an `Arc` so a command can hand the state to a blocking task: both
@@ -91,6 +92,18 @@ pub async fn file_search_query(
 ) -> Result<String, String> {
     let state = search.inner().clone();
     tauri::async_runtime::spawn_blocking(move || state.query(&kind, &argument))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// A chunk with its page rendered as a picture, for a model that reads images.
+#[tauri::command]
+pub async fn file_search_read_page(
+    search: State<'_, FileSearchState>,
+    reference: String,
+) -> Result<ReadOut, String> {
+    let state = search.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || state.read_page(&reference))
         .await
         .map_err(|error| error.to_string())?
 }

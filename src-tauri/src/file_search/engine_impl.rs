@@ -15,6 +15,9 @@ use glossa::tools;
 use glossa::tools::registry::{available_names, FeatureSet, Tier, ToolContext};
 use glossa::trace::TraceLog;
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine as _;
+
 use super::config::FolderSpec;
 
 /// What one indexing pass did, as the settings card shows it.
@@ -24,6 +27,22 @@ pub struct IndexSummary {
     /// Files reached but not readable, as `(path, why)` — the card's third line.
     pub unreadable: Vec<(String, String)>,
     pub finished_at: SystemTime,
+}
+
+/// One chunk as the agent reads it, with the page picture when asked for.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadOut {
+    pub text: String,
+    pub images: Vec<PageImage>,
+}
+
+/// A rendered page. Base64 because the webview is the only consumer.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageImage {
+    pub mime: String,
+    pub base64: String,
 }
 
 /// A cited document on its way to the user's attachment store.
@@ -98,17 +117,32 @@ impl Engine {
 
     /// `reference` is the `path#n` token search and grep print; `tools::read`
     /// parses the anchor itself, which is why no ordinal is passed separately.
-    pub fn read(&self, reference: &str) -> anyhow::Result<String> {
+    /// A chunk by its `path#n` reference. With `page_image` the answer also
+    /// carries the page as a picture — glossa renders it for PDF only and says
+    /// so for anything else, which is an answer the model can act on. Ask for it
+    /// only when the model can read images: the bytes are expensive and a model
+    /// that cannot see them gains nothing.
+    pub fn read(&self, reference: &str, page_image: bool) -> anyhow::Result<ReadOut> {
         let out = tools::read(
             &self.state_base,
             &self.index,
             None,
             reference,
             1,
-            false,
+            page_image,
             &TraceLog::disabled(),
         );
-        Ok(out.text)
+        Ok(ReadOut {
+            text: out.text,
+            images: out
+                .images
+                .into_iter()
+                .map(|image| PageImage {
+                    mime: image.mime,
+                    base64: BASE64.encode(&image.bytes),
+                })
+                .collect(),
+        })
     }
 
     pub fn grep(&self, pattern: &str, max_count: usize) -> anyhow::Result<String> {

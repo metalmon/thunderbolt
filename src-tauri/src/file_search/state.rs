@@ -13,7 +13,7 @@ use base64::Engine as _;
 use serde::Serialize;
 
 use super::config::{label_for, reject_overlap, state_dir, FolderSpec};
-use super::engine::{Engine, SourceFile};
+use super::engine::{Engine, ReadOut, SourceFile};
 
 /// Clears one pending mark however `refresh_now` leaves — early return, error
 /// or success. A pass that forgot to clear it leaves the settings page polling
@@ -370,7 +370,7 @@ impl FileSearch {
         self.with_engine(|engine| {
             let answer = match kind {
                 "search" => engine.search(argument, 50),
-                "read" => engine.read(argument),
+                "read" => engine.read(argument, false).map(|out| out.text),
                 "grep" => engine.grep(argument, 6),
                 "glob" => engine.glob(argument),
                 other => return Err(format!("unknown file-search tool: {other}")),
@@ -406,6 +406,16 @@ impl FileSearch {
         self.with_engine(|engine| {
             engine
                 .find(pattern.as_deref(), &extensions, changed_within.as_deref())
+                .map_err(|error| error.to_string())
+        })
+    }
+
+    /// A chunk WITH its page rendered, for a model that can read pictures. The
+    /// decision belongs to the caller: only it knows which model is answering.
+    pub fn read_page(&self, reference: &str) -> Result<ReadOut, String> {
+        self.with_engine(|engine| {
+            engine
+                .read(reference, true)
                 .map_err(|error| error.to_string())
         })
     }
