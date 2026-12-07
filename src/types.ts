@@ -273,7 +273,14 @@ export type ToolConfig = {
   description: string
   verb: string
   parameters: z.ZodObject<any, any>
-  execute: (params: any) => Promise<any>
+  execute: (params: any, options?: any) => Promise<any>
+  /**
+   * Fork: how this tool's RESULT is shown to the model, when the result carries
+   * more than the model should read. The file-search delivery returns the
+   * attachment references the chip is drawn from; the model is shown the note.
+   * Same contract as the AI SDK's own `toModelOutput`.
+   */
+  toModelOutput?: (input: { output: any; toolCallId?: string }) => any
   /**
    * When true, identical calls within a single streaming response reuse the
    * first result instead of re-executing (see `createTool`). Set ONLY on

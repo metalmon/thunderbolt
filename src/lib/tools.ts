@@ -220,8 +220,10 @@ export const createTool = (config: ToolConfig, cache?: ToolCallCache, webToolBud
   return tool({
     description: config.description,
     inputSchema: config.parameters,
+    // Fork: a tool may bring its own projection (file-search delivery does).
     toModelOutput:
-      webToolBudget && webToolNames.has(config.name)
+      config.toModelOutput ??
+      (webToolBudget && webToolNames.has(config.name)
         ? ({ output }) => ({
             type: 'content',
             value: [
@@ -232,7 +234,7 @@ export const createTool = (config: ToolConfig, cache?: ToolCallCache, webToolBud
               },
             ],
           })
-        : undefined,
+        : undefined),
     execute:
       webToolBudget && webToolNames.has(config.name) ? budgetedWebExecute(config, webToolBudget, execute) : execute,
   })

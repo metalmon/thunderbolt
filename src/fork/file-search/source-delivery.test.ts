@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { describe, expect, it } from 'bun:test'
-import { asMcpResult, noteFor } from './source-delivery'
+import { asMcpResult, deliverSource, noteFor } from './source-delivery'
 
 const delivered = {
   note: 'отдан целиком: записка.docx',
@@ -53,5 +53,25 @@ describe('noteFor', () => {
 
     expect(answer).toContain(delivered.name)
     expect(answer).not.toBe(delivered.note)
+  })
+})
+
+describe('deliverSource', () => {
+  it('отдаёт вывод, из которого рисуется чип, а не голую строку', async () => {
+    const out = (await deliverSource(delivered, 'call-1')) as { text: string; deliveredFiles: unknown[] }
+
+    // Чип в сообщении рисуется по `deliveredFiles` у вывода инструмента
+    // (`isDeliveredToolPart`, src/components/chat/assistant-message.tsx).
+    expect(Array.isArray(out.deliveredFiles)).toBe(true)
+    expect(typeof out.text).toBe('string')
+  })
+
+  it('когда ничего не доставлено, текст НЕ выдаёт файл за отправленный', async () => {
+    const out = (await deliverSource(delivered, 'call-2')) as { text: string; deliveredFiles: unknown[] }
+
+    if (out.deliveredFiles.length === 0) {
+      expect(out.text).not.toBe(delivered.note)
+      expect(out.text).toContain(delivered.name)
+    }
   })
 })
