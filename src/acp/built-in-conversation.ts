@@ -330,7 +330,20 @@ const prepareAttachment = async (
   if (prepared) {
     return prepared
   }
-  return { text: `${label(filename)} (file type unsupported by built-in agent)`, images: [], files: [] }
+  // Fork: name the format. The fork accepts `.doc`, because most of them are a
+  // docx under an old name and the sniffer finds those — but a GENUINE OLE2
+  // `.doc` still has no reader, and so does RTF. "file type unsupported" left
+  // the agent with nothing to tell the person, and nothing to decide from:
+  // knowing it is `application/msword` is what lets it say so, or reach for the
+  // original file instead.
+  //
+  // Stays ENGLISH on purpose — this sentence is read by the model, not by the
+  // person, and model-facing text is not translated (CLAUDE.md).
+  return {
+    text: `${label(filename)} (the built-in agent has no reader for ${mimeType} — tell the user that, do not guess at the contents)`,
+    images: [],
+    files: [],
+  }
 }
 
 /** Convert one UI message to Pi-compatible text/images while preserving part order. */
