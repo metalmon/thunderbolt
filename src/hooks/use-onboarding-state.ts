@@ -10,7 +10,7 @@ import { fetchEnglishLocationName } from '@/lib/locations'
 import { useReducer } from 'react'
 import { useAsyncAttempt } from './use-async-attempt'
 import { selectHasOAuthProviders, useConfigStore } from '@/api/config-store'
-import { providerOnboardingStep } from '@/fork/onboarding/visible-steps'
+import { forkOnboardingSteps, languageOnboardingStep, visibleStepFor } from '@/fork/onboarding/visible-steps'
 import { useIntegrationStatus } from './use-integration-status'
 import { useSettings } from './use-settings'
 
@@ -175,7 +175,8 @@ export const useOnboardingState = ({
   const locale = useActiveLocale()
   const { onboardingCurrentStep, preferredName, locationName, locationNameDisplay, locationLat, locationLng } =
     useSettings({
-      onboarding_current_step: '1',
+      // Fork: the walk starts where the fork's order starts — the language.
+      onboarding_current_step: String(languageOnboardingStep),
       preferred_name: '',
       location_name: '',
       location_name_display: '',
@@ -186,18 +187,21 @@ export const useOnboardingState = ({
   const nameValue = draft.nameValue ?? preferredName.value
   const savedLocation = locationNameDisplay.value || locationName.value
   const hasSavedLocation = savedLocation.length > 0 && locationLat.value !== '' && locationLng.value !== ''
-  // Fork: a connected deployment with no OAuth client id configured cannot honour
-  // the sign-in step, so it is dropped from the walk. Upstream's standalone lists
-  // already leave it out, and navigation, the dots and the finish check all read
-  // this list, so nothing else needs to know.
+  // Fork: the walk asks the language first, and drops the sign-in step on a
+  // deployment holding no OAuth client id, which cannot honour it. Navigation, the
+  // dots and the finish check all read this list, so nothing else needs to know.
   const hasOAuthProviders = useConfigStore((store) => selectHasOAuthProviders(store.config))
-  const steps = getOnboardingSteps(isStandalone, hasBuiltInSearch).filter(
-    (step) => hasOAuthProviders || step !== providerOnboardingStep,
-  )
-  const currentStep = resolveOnboardingStep(
-    draft.currentStep ?? parseOnboardingStep(onboardingCurrentStep.value),
-    isStandalone,
-    hasBuiltInSearch,
+  const steps = forkOnboardingSteps(getOnboardingSteps(isStandalone, hasBuiltInSearch), hasOAuthProviders)
+  // Fork: `resolveOnboardingStep` answers from upstream's UNFILTERED list, so it
+  // can name a step this walk no longer holds — leaving back, skip and continue
+  // all disabled on a screen with no exit. See visibleStepFor.
+  const currentStep = visibleStepFor(
+    steps,
+    resolveOnboardingStep(
+      draft.currentStep ?? parseOnboardingStep(onboardingCurrentStep.value),
+      isStandalone,
+      hasBuiltInSearch,
+    ),
   )
   const stepIndex = steps.indexOf(currentStep)
   const current: OnboardingData = {
@@ -221,7 +225,10 @@ export const useOnboardingState = ({
     }
     try {
       if (direction === 'complete') {
-        await updateSettings(db, { user_has_completed_onboarding: true, onboarding_current_step: '1' })
+        await updateSettings(db, {
+          user_has_completed_onboarding: true,
+          onboarding_current_step: String(languageOnboardingStep),
+        })
         return
       }
       if (direction === 'next' && current.currentStep === 3) {
