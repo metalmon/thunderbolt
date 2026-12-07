@@ -55,6 +55,14 @@ const displayNames: Record<string, ReturnType<typeof msg>> = {
   render_html: msg`Render page`,
   skill: msg`Skill`,
   get_app_context: msg`Read app`,
+  // The file-search toolset (fork/file-search). Named per tool rather than
+  // title-cased, for the reason above: "Files Search" in the middle of a
+  // Russian conversation is the raw wire name showing through.
+  files_search: msg`File search`,
+  files_read: msg`Read document`,
+  files_grep: msg`Search text`,
+  files_glob: msg`Find documents`,
+  files_source: msg`Fetch document`,
 }
 
 /** Resolve a localized display name for a built-in tool, or `undefined`. */
