@@ -212,13 +212,21 @@ impl FileSearch {
             .collect()
     }
 
-    pub fn add(&self, path: &Path) -> Result<FolderView, String> {
+    pub fn add(&self, path: &Path, name: Option<&str>) -> Result<FolderView, String> {
         let mut folders = self.folders.lock().unwrap();
         let existing: Vec<PathBuf> = folders.iter().map(|folder| folder.path.clone()).collect();
         reject_overlap(path, &existing).map_err(|error| error.to_string())?;
         let taken: Vec<&str> = folders.iter().map(|folder| folder.label.as_str()).collect();
-        let label = label_for(path, &taken);
-        let spec = FolderSpec::new(label, path);
+        let label = label_for(path, name, &taken);
+        // The name shown is what they typed; the label may differ from it, and
+        // only the label is frozen. Falling back to the label keeps the old
+        // behaviour for a folder added without a name.
+        let shown = name
+            .map(str::trim)
+            .filter(|typed| !typed.is_empty())
+            .unwrap_or(&label)
+            .to_owned();
+        let spec = FolderSpec::new(label, shown, path);
         folders.push(spec.clone());
         save_folders(&self.state_base, &folders);
         Ok(FolderView {

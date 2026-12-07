@@ -9,6 +9,7 @@ import { useState } from 'react'
 
 import { DetailPanel } from '@/components/detail-panel'
 import { Button } from '@/components/ui/button'
+import { BackButton } from '@/components/ui/back-button'
 import { FormFooter } from '@/components/ui/form-footer'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -111,10 +112,13 @@ export const FolderForm = ({
           </div>
         )}
         {refusal && <p className="text-[length:var(--font-size-sm)] text-destructive">{refusal}</p>}
-        <FormFooter>
-          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
-            <Trans>Cancel</Trans>
-          </Button>
+        {/* The app's own shape for a form reached from a list: a round back arrow
+            on the left, the action on the right. `mcp-server-form.tsx`,
+            `memory-provider-form.tsx` and `connection-setup-footer.tsx` all do
+            this; a "Cancel" button belongs to a form that has nowhere to go back
+            to, which this one does not. */}
+        <FormFooter className="items-center justify-between self-stretch">
+          <BackButton onClick={onClose} disabled={busy} />
           <Button type="submit" isLoading={busy} disabled={busy || !name.trim() || (creating && !path.trim())}>
             {creating ? <Trans>Add</Trans> : <Trans>Save</Trans>}
           </Button>

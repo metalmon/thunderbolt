@@ -42,8 +42,12 @@ pub fn file_search_status(search: State<'_, FileSearchState>) -> IndexingStatus 
 pub fn file_search_add(
     search: State<'_, FileSearchState>,
     path: String,
+    // What the person typed. It becomes the LABEL — the prefix of every document
+    // key — not just a caption, so the agent references «Записки/договор.docx»
+    // rather than the directory's own `kb-notes/договор.docx`.
+    name: Option<String>,
 ) -> Result<FolderView, String> {
-    let view = search.add(Path::new(&path))?;
+    let view = search.add(Path::new(&path), name.as_deref())?;
     let state = search.inner().clone();
     // Marked here, not in the thread: the page asks for the status as soon as
     // this returns, and an unmarked pass leaves it showing "idle".
@@ -168,9 +172,9 @@ mod tests {
         std::fs::create_dir(&inner).unwrap();
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        search.add(outer.path()).unwrap();
+        search.add(outer.path(), None).unwrap();
 
-        let refused = search.add(&inner).unwrap_err();
+        let refused = search.add(&inner, None).unwrap_err();
 
         assert!(
             refused.contains(&outer.path().display().to_string()),
@@ -184,7 +188,7 @@ mod tests {
         let corpus = corpus_with("note.txt", "перпендикулярности");
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        let view = search.add(corpus.path()).unwrap();
+        let view = search.add(corpus.path(), None).unwrap();
         search.refresh_now().unwrap();
         assert!(search
             .query("search", "перпендикулярности")
@@ -220,8 +224,8 @@ mod tests {
         let dropped = corpus_with("dropped.txt", "перпендикулярности в чертеже");
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        search.add(kept.path()).unwrap();
-        let off = search.add(dropped.path()).unwrap();
+        search.add(kept.path(), None).unwrap();
+        let off = search.add(dropped.path(), None).unwrap();
         search.refresh_now().unwrap();
 
         search.set_enabled(&off.label, false).unwrap();
@@ -242,7 +246,7 @@ mod tests {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        search.add(corpus.path()).unwrap();
+        search.add(corpus.path(), None).unwrap();
         assert!(
             search.folders()[0].updated_at.is_none(),
             "штамп стоит до первого прохода"
@@ -261,7 +265,7 @@ mod tests {
         let corpus = corpus_with("note.txt", "перпендикулярности");
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        let view = search.add(corpus.path()).unwrap();
+        let view = search.add(corpus.path(), None).unwrap();
         search.refresh_now().unwrap();
 
         // The reference is the document key the search prints, `<label>/<path>`.
@@ -305,7 +309,7 @@ mod tests {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
         let first = FileSearch::new(state.path().to_path_buf());
-        let view = first.add(corpus.path()).unwrap();
+        let view = first.add(corpus.path(), None).unwrap();
         first.set_enabled(&view.label, false).unwrap();
 
         // A fresh process over the same installation directory.
@@ -323,7 +327,7 @@ mod tests {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
         let search = std::sync::Arc::new(FileSearch::new(state.path().to_path_buf()));
-        search.add(corpus.path()).unwrap();
+        search.add(corpus.path(), None).unwrap();
 
         // Two passes at once: glossa's writer lock is non-blocking, so the loser
         // would silently index nothing while the card claimed it had.
@@ -351,8 +355,8 @@ mod tests {
         let gone = corpus_with("gone.txt", "перпендикулярности в чертеже");
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        search.add(kept.path()).unwrap();
-        let view = search.add(gone.path()).unwrap();
+        search.add(kept.path(), None).unwrap();
+        let view = search.add(gone.path(), None).unwrap();
         search.refresh_now().unwrap();
         assert!(search
             .query("search", "перпендикулярности")
@@ -378,8 +382,8 @@ mod tests {
         let two = corpus_with("b.txt", "второй документ");
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        search.add(one.path()).unwrap();
-        search.add(two.path()).unwrap();
+        search.add(one.path(), None).unwrap();
+        search.add(two.path(), None).unwrap();
         search.refresh_now().unwrap();
 
         let folders = search.folders();
@@ -401,7 +405,7 @@ mod tests {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        let view = search.add(corpus.path()).unwrap();
+        let view = search.add(corpus.path(), None).unwrap();
 
         search.rename(&view.label, "Договоры 2026").unwrap();
 
@@ -430,7 +434,7 @@ mod tests {
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
 
-        let view = search.add(corpus.path()).unwrap();
+        let view = search.add(corpus.path(), None).unwrap();
 
         assert_eq!(
             view.name, view.label,
@@ -443,7 +447,7 @@ mod tests {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        search.add(corpus.path()).unwrap();
+        search.add(corpus.path(), None).unwrap();
         search.refresh_now().unwrap();
 
         drop(corpus);
@@ -469,8 +473,8 @@ mod tests {
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
 
-        let one = search.add(first.path()).unwrap();
-        let two = search.add(&second).unwrap();
+        let one = search.add(first.path(), None).unwrap();
+        let two = search.add(&second, None).unwrap();
 
         assert_ne!(one.label, two.label);
     }

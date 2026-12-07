@@ -2,12 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { Plural, Trans } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { ChevronDown, Folder } from 'lucide-react'
 import { useState } from 'react'
 
 import { DetailActionsMenu } from '@/components/settings/detail-actions-menu'
+import { DetailField } from '@/components/settings/detail-field'
 import { DetailPanel } from '@/components/detail-panel'
 import { IconTile } from '@/components/settings/icon-tile'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -30,6 +31,7 @@ export const FolderCard = ({
   onRemove: () => void
   onClose: () => void
 }) => {
+  const { t } = useLingui()
   const formatters = useFormatters()
   const [showUnreadable, setShowUnreadable] = useState(false)
 
@@ -57,36 +59,30 @@ export const FolderCard = ({
         </DetailActionsMenu>
       }
     >
-      <dl className="flex flex-col gap-3 text-[length:var(--font-size-sm)]">
-        <div className="flex items-baseline justify-between gap-4">
-          <dt className="text-muted-foreground">
-            <Trans>Documents</Trans>
-          </dt>
-          {/* No count until a pass has finished: a zero would read as "nothing found here". */}
-          <dd>
-            {folder.documents === null ? (
-              <span className="text-muted-foreground">
-                <Trans>counting…</Trans>
-              </span>
-            ) : (
-              formatters.compactNumber(folder.documents)
-            )}
-          </dd>
-        </div>
-        <div className="flex items-baseline justify-between gap-4">
-          <dt className="text-muted-foreground">
-            <Trans>Updated</Trans>
-          </dt>
-          <dd>
-            {folder.updatedAt === null ? (
-              <span className="text-muted-foreground">
-                <Trans>never</Trans>
-              </span>
-            ) : (
-              formatters.relativeTime(new Date(folder.updatedAt))
-            )}
-          </dd>
-        </div>
+      {/* `DetailField` is the app's own labeled-value block for a detail panel —
+          the same one the model detail uses — rather than a hand-rolled list with
+          its own type scale. */}
+      <div className="flex flex-col gap-4">
+        <DetailField label={t`Documents`}>
+          {/* No count until a pass has finished: a zero would read as "nothing
+              found here". */}
+          {folder.documents === null ? (
+            <p className="text-base text-muted-foreground">
+              <Trans>counting…</Trans>
+            </p>
+          ) : (
+            <p className="text-base text-foreground">{formatters.compactNumber(folder.documents)}</p>
+          )}
+        </DetailField>
+        <DetailField label={t`Updated`}>
+          {folder.updatedAt === null ? (
+            <p className="text-base text-muted-foreground">
+              <Trans>never</Trans>
+            </p>
+          ) : (
+            <p className="text-base text-foreground">{formatters.relativeTime(new Date(folder.updatedAt))}</p>
+          )}
+        </DetailField>
         {folder.unreadable.length > 0 && (
           <div className="flex flex-col gap-2">
             <button
@@ -116,7 +112,7 @@ export const FolderCard = ({
             )}
           </div>
         )}
-      </dl>
+      </div>
     </DetailPanel>
   )
 }
