@@ -2,7 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { defaultSkillOfficeDocx, defaultSkillOfficePptx, defaultSkillOfficeXlsx } from './skills'
+import {
+  defaultSkillFileSearch,
+  defaultSkillOfficeDocx,
+  defaultSkillOfficePptx,
+  defaultSkillOfficeXlsx,
+} from './skills'
 import type { Skill } from '@/types'
 
 const dailyBriefInstructionRu = `Составь дневную сводку со следующими разделами. Не спрашивай у пользователя недостающую информацию — просто пропусти разделы, для которых у тебя нет данных или инструментов.
@@ -504,6 +509,18 @@ export const defaultSkillRuOfficePptx: Skill = {
     'Загрузить перед вызовом run_office_script, чтобы создать или изменить презентацию PowerPoint (.pptx) — с макетами слайдов, анимацией и переходами.',
 }
 
+/* Поиск по файлам, приехал с ветвью fork/file-search. Как и офисные записи,
+ * построен НА апстримной строке: переводятся слаг, имя и описание, которые читает
+ * человек. Инструкция НЕ переводится здесь — она и так по-русски, это осознанное
+ * отступление ради слабой модели (см. src/fork/file-search/skill-instruction.ts). */
+export const defaultSkillRuFileSearch: Skill = {
+  ...defaultSkillFileSearch,
+  name: 'файлы',
+  label: 'Поиск по файлам',
+  description:
+    'Используй этот навык, когда ответ может быть в папках, которые человек открыл для поиска по файлам на этом компьютере. Он объясняет, как искать в них, как читать ссылку вида путь#номер и почему утверждение нужно цитировать из прочитанного куска.',
+}
+
 export const defaultSkillsRu: ReadonlyArray<Skill> = [
   defaultSkillRuDailyBrief,
   defaultSkillRuImportantEmails,
@@ -517,4 +534,5 @@ export const defaultSkillsRu: ReadonlyArray<Skill> = [
   defaultSkillRuOfficeDocx,
   defaultSkillRuOfficeXlsx,
   defaultSkillRuOfficePptx,
+  defaultSkillRuFileSearch,
 ] as const
