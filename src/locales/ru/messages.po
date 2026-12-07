@@ -4008,6 +4008,10 @@ msgstr "Развернуть"
 msgid "Maximum"
 msgstr "Максимальная"
 
+#: src/components/mcp-status.tsx
+msgid "MCP Connecting…"
+msgstr "Подключение MCP…"
+
 #: src/settings/connections/new-connection-picker.tsx
 msgid "MCP server"
 msgstr "Сервер MCP"

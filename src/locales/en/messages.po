@@ -4223,6 +4223,10 @@ msgstr "Maximize"
 msgid "Maximum"
 msgstr "Maximum"
 
+#: src/components/mcp-status.tsx
+msgid "MCP Connecting…"
+msgstr "MCP Connecting…"
+
 #: src/settings/connections/new-connection-picker.tsx
 msgid "MCP server"
 msgstr "MCP server"
