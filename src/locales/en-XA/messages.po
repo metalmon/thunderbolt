@@ -1050,6 +1050,7 @@ msgstr ""
 #: src/components/ui/chat-nav-button.tsx
 #: src/components/ui/confirm-action-dialog.tsx
 #: src/components/ui/responsive-modal.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/projects/project-create-form.tsx
 #: src/settings/connections/index.tsx
@@ -1236,6 +1237,7 @@ msgstr ""
 msgid "Choose a connection"
 msgstr ""
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/fork/file-search/settings/index.tsx
 msgid "Choose a folder"
 msgstr ""
@@ -1339,8 +1341,8 @@ msgid "Choose your setup"
 msgstr ""
 
 #: src/fork/file-search/settings/folder-form.tsx
-msgid "Choose…"
-msgstr ""
+#~ msgid "Choose…"
+#~ msgstr ""
 
 #: src/settings/preferences.tsx
 msgid "City or region"

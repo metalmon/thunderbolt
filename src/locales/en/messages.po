@@ -1050,6 +1050,7 @@ msgstr "Can't reach the server"
 #: src/components/ui/chat-nav-button.tsx
 #: src/components/ui/confirm-action-dialog.tsx
 #: src/components/ui/responsive-modal.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/projects/project-create-form.tsx
 #: src/settings/connections/index.tsx
@@ -1236,6 +1237,7 @@ msgstr "Checking…"
 msgid "Choose a connection"
 msgstr "Choose a connection"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/fork/file-search/settings/index.tsx
 msgid "Choose a folder"
 msgstr "Choose a folder"
@@ -1339,8 +1341,8 @@ msgid "Choose your setup"
 msgstr "Choose your setup"
 
 #: src/fork/file-search/settings/folder-form.tsx
-msgid "Choose…"
-msgstr "Choose…"
+#~ msgid "Choose…"
+#~ msgstr "Choose…"
 
 #: src/settings/preferences.tsx
 msgid "City or region"
