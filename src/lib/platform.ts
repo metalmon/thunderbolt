@@ -295,11 +295,23 @@ export const isIndexedDbAvailable = async (idb?: IDBFactory | null): Promise<boo
       request.onupgradeneeded = () => {}
       request.onsuccess = () => {
         request.result.close()
-        factory.deleteDatabase(probeName)
+        // Fork: the probe db is LEFT BEHIND on purpose. The name is one per
+        // origin, so deleting it is a cross-tab operation: a tab that deletes
+        // while another tab still holds the db open gets a BLOCKED deletion, and
+        // the other tab's own open() then queues behind that pending delete —
+        // neither success nor error, until the timeout below answers
+        // "unavailable". The user meets "Storage disabled" and a Reload button on
+        // a browser whose IndexedDB is working perfectly, and two app tabs opened
+        // at roughly the same time are enough to produce it. An empty database
+        // costs nothing; the deletion was the only thing that could fail.
         settle(true)
       }
       request.onerror = () => settle(false)
-      request.onblocked = () => settle(false)
+      // Blocked is not a failure: it means the database is already there and
+      // another connection holds it, which is only possible because IndexedDB
+      // works. Kept as a safety net for a deletion still pending from a build
+      // that did delete the probe.
+      request.onblocked = () => settle(true)
     })
   } catch (error) {
     console.warn('IndexedDB is not available:', error)
