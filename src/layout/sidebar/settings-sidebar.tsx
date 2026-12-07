@@ -15,6 +15,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { useSettings } from '@/hooks/use-settings'
+import { isTauri } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
@@ -24,6 +25,7 @@ import {
   Brain,
   Bot,
   Cpu,
+  FolderSearch,
   Globe,
   Plug,
   SlidersHorizontal,
@@ -66,7 +68,11 @@ const navGroups: { id: string; label: MessageDescriptor; items: NavItem[] }[] = 
       { path: '/settings/memory', label: msg`Memory`, icon: Brain },
       { path: '/settings/connections', label: msg`Connections`, icon: Plug },
       { path: '/settings/models', label: msg`Models`, icon: Cpu, matchPrefix: true },
-      { path: '/settings/search', label: msg`Search`, icon: Globe },
+      { path: '/settings/search', label: msg`Web search`, icon: Globe },
+      // Fork: searching the user's own folders is a different thing from
+      // searching the web, so it is its own entry rather than a row inside that
+      // page. Desktop only — the native commands exist nowhere else.
+      { path: '/settings/file-search', label: msg`File search`, icon: FolderSearch },
       { path: '/settings/voice', label: msg`Voice`, icon: AudioLines },
     ],
   },
@@ -107,10 +113,12 @@ export const SettingsSidebarContent = ({
   // which is gated behind the experimental flag — hide the nav item otherwise.
   // Fork: Devices is `/v1/devices/*` end to end — the list, the revoke and the
   // session binding — so an autonomous install has nothing to show there. Voice
-  // STAYS: its `openai-compatible` lane needs no backend of ours.
+  // STAYS: its `openai-compatible` lane needs no backend of ours. File search is
+  // native: on the web there are no folders to open at all.
   const hiddenPaths = [
     ...(experimentalFeatureVoice.value ? [] : ['/settings/voice']),
     ...(localMode ? ['/settings/devices'] : []),
+    ...(isTauri() ? [] : ['/settings/file-search']),
   ]
   const groups =
     hiddenPaths.length === 0

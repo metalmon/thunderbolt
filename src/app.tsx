@@ -104,6 +104,9 @@ const routeChunkLoaders = {
   preferences: () => import('@/settings/preferences'),
   models: () => import('@/settings/models'),
   search: () => import('@/settings/search'),
+  // Fork: file search over the user's own folders. Desktop only in practice —
+  // the page explains itself on a build without the native commands.
+  fileSearch: () => import('@/fork/file-search/settings'),
   memory: () => import('@/settings/memory'),
   devices: () => import('@/settings/devices'),
   connections: () => import('@/settings/connections'),
@@ -120,6 +123,7 @@ const Settings = lazy(routeChunkLoaders.settings)
 const PreferencesSettingsPage = lazy(routeChunkLoaders.preferences)
 const ModelsPage = lazy(routeChunkLoaders.models)
 const SearchSettingsPage = lazy(routeChunkLoaders.search)
+const FileSearchSettingsPage = lazy(routeChunkLoaders.fileSearch)
 const MemorySettingsPage = lazy(routeChunkLoaders.memory)
 const DevicesSettingsPage = lazy(routeChunkLoaders.devices)
 const ConnectionsPage = lazy(routeChunkLoaders.connections)
@@ -274,6 +278,7 @@ const AppRoutes = ({ initData }: { initData: InitData }) => {
               <Route path="preferences" element={<PreferencesSettingsPage />} />
               <Route path="models" element={<ModelsPage />} />
               <Route path="search" element={<SearchSettingsPage />} />
+              <Route path="file-search" element={<FileSearchSettingsPage />} />
               <Route path="memory" element={<MemorySettingsPage />} />
               {experimentalFeatureVoice.value && <Route path="voice" element={<VoiceSettingsPage />} />}
               {!localMode && <Route path="devices" element={<DevicesSettingsPage />} />}

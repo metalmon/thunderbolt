@@ -29,7 +29,7 @@ tauri-build = { version = "2.7.4", features = [] }
 [features]
 # Fork: file search over the user's folders. On for the desktop targets, off for
 # Android — there is no folder to index there, and the extractor tree is large.
-file-search = ["dep:glossa"]
+file-search = ["dep:glossa", "dep:tauri-plugin-dialog"]
 
 [dependencies]
 # Fork: file search runs glossa IN this process — no second binary, no port. The server
@@ -63,6 +63,8 @@ tauri-plugin-devtools = "2.0.1"
 tauri-plugin-http = { version = "2.5.9", default-features = false, features = ["rustls-tls", "rustls-tls-native-roots", "http2", "charset", "macos-system-configuration", "unsafe-headers"] }
 tauri-plugin-process = "2.3.1"
 tauri-plugin-fs = "2.4.4"
+# Only the file-search settings page uses it, to pick a folder.
+tauri-plugin-dialog = { version = "2", optional = true }
 tauri-plugin-deep-link = "2.4"
 tauri-plugin-haptics = "2.3"
 tauri-plugin-updater = "2.14.1"

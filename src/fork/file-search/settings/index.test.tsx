@@ -1,0 +1,75 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+import * as core from '@tauri-apps/api/core'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import type { FolderView } from '../folders-store'
+import { useFileSearchFoldersStore } from '../folders-store'
+import FileSearchSettingsPage from './index'
+
+const folder = (over: Partial<FolderView> = {}): FolderView => ({
+  label: 'Документы',
+  name: 'Документы',
+  path: 'D:\\Работа\\Документы',
+  enabled: true,
+  documents: 128,
+  unreadable: [],
+  ...over,
+})
+
+const show = (folders: FolderView[], running = false, available = true) => {
+  useFileSearchFoldersStore.setState({ folders, status: { running }, available })
+  return render(<FileSearchSettingsPage />)
+}
+
+beforeEach(() => {
+  // The page reads on mount; the store is seeded per test instead.
+  spyOn(core, 'invoke').mockRejectedValue(new Error('not in a test'))
+})
+
+afterEach(() => {
+  cleanup()
+  mock.restore()
+  useFileSearchFoldersStore.setState({ folders: [], status: { running: false }, available: true })
+})
+
+describe('the file-search settings page', () => {
+  it('показывает путь подписью строки, а не число документов', () => {
+    show([folder()])
+
+    expect(screen.getByText('D:\\Работа\\Документы')).toBeTruthy()
+  })
+
+  it('пока первый проход не кончился, числа документов нет вовсе, а не ноль', () => {
+    show([folder({ documents: null })], true)
+
+    expect(screen.queryByText('0')).toBeNull()
+  })
+
+  it('показывает один ход индексации на весь список, а не по строке на папку', () => {
+    show([folder({ label: 'Документы' }), folder({ label: 'Чертежи', path: 'E:\\Чертежи' })], true)
+
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+  })
+
+  it('когда проход не идёт, строки о нём нет', () => {
+    show([folder()])
+
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('без папок объясняет, что делать, а не показывает пустоту', () => {
+    show([])
+
+    expect(screen.getByRole('button', { name: /choose a folder/i })).toBeTruthy()
+  })
+
+  it('на платформе без этих команд говорит об этом, а не предлагает добавить папку', () => {
+    show([], false, false)
+
+    expect(screen.queryByRole('button', { name: /choose a folder/i })).toBeNull()
+    expect(screen.getByText(/only available in the desktop app/i)).toBeTruthy()
+  })
+})
