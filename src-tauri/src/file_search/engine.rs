@@ -8,7 +8,9 @@
 //! client render identically, and a second rendering here would be a third
 //! truth about what the model saw.
 
-pub use super::engine_impl::{advertised_tool_names, Engine, IndexSummary, SourceFile};
+pub use super::engine_impl::{
+    advertised_tool_names, Engine, IndexSummary, PageImage, ReadOut, SourceFile,
+};
 
 #[cfg(test)]
 mod tests {
@@ -50,6 +52,25 @@ mod tests {
             "fd не нашёл документ по имени: {found}"
         );
         assert!(!found.contains("чертёж.txt"), "fd вернул лишнее: {found}");
+    }
+    #[test]
+    fn a_page_can_be_asked_for_as_an_image_and_is_refused_for_plain_text() {
+        let corpus = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join("note.txt"), "обычный текст").unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let folders = vec![FolderSpec::new("К", corpus.path())];
+        let engine = Engine::open(&folders, state.path()).unwrap();
+        engine.refresh().unwrap();
+
+        let read = engine.read("К/note.txt", true).unwrap();
+
+        // glossa renders a page only for PDF; a text file says so instead of
+        // pretending, and the model must be able to read that answer.
+        assert!(
+            read.images.is_empty(),
+            "у текстового файла не может быть страницы-картинки"
+        );
+        assert!(!read.text.is_empty(), "ответ без текста модели бесполезен");
     }
 
     #[test]

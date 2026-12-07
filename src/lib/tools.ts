@@ -71,6 +71,9 @@ export type OfficeToolContext = {
   skills?: string[]
   /** Names of the skills the `skill` tool returned so far in this send. */
   loadedSkills?: ReadonlySet<string>
+  /** Fork: what the send knows and a tool cannot — whether the model reads
+   *  images, and the channel a rendered page rides to the following turn. */
+  intake?: { modelSeesImages?: string; pages?: unknown }
 }
 
 export const getAvailableTools = async (
@@ -78,7 +81,7 @@ export const getAvailableTools = async (
   sourceCollector?: SourceMetadata[],
   context?: ToolAvailabilityContext,
   priorSources?: readonly SourceMetadata[],
-  { chatThreadId, readWorkspaceFile, skills, loadedSkills }: OfficeToolContext = {},
+  { chatThreadId, readWorkspaceFile, skills, loadedSkills, intake }: OfficeToolContext = {},
 ): Promise<ToolConfig[]> => {
   const proEnabled = await hasProAccess()
   const {
@@ -155,7 +158,7 @@ export const getAvailableTools = async (
   // (`isTauri` is also imported by fork/local-web-fetch in this same file, and a
   // second import of it does not even parse on the assembled tree.)
   if (hasSearchableFolder(await readFileSearchFolders())) {
-    baseTools.push(...createFileSearchTools())
+    baseTools.push(...createFileSearchTools(intake))
   }
   if (integrationStatus.googleEnabled) {
     baseTools.push(...createGoogleConfigs(httpClient))

@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import type { ToolConfig } from '@/types'
 import type { DeliveredSource } from './source-delivery'
-import { deliverSource } from './source-delivery'
+import { deliverSource, handOverPages, type PageImage } from './source-delivery'
 
 /**
  * The agent's file-search tools: glossa's reader profile, with the graph off.
@@ -34,7 +34,11 @@ const call = async (kind: string, argument: string): Promise<string> => {
   }
 }
 
-export const createFileSearchTools = (): ToolConfig[] => [
+/**
+ * @param context - What the send knows and a tool cannot: whether the model
+ *   reads images, and the channel a page rides to the following turn.
+ */
+export const createFileSearchTools = (context?: { modelSeesImages?: string; pages?: unknown }): ToolConfig[] => [
   {
     name: 'files_search',
     description: 'Смысловой поиск по файлам в папках, открытых для поиска. Возвращает куски с рефами вида путь#номер.',
@@ -50,7 +54,22 @@ export const createFileSearchTools = (): ToolConfig[] => [
     verb: 'Reading document',
     parameters: z.object({ path: z.string().describe('реф куска ровно в том виде, как его напечатал поиск') }),
     cacheable: true,
-    execute: async ({ path }: { path: string }) => call('read', path),
+    execute: async ({ path }: { path: string }, options?: { toolCallId?: string }) => {
+      // A scan has no text layer, and for a model that reads pictures the page
+      // itself is the answer. Only ask for it when that is true: the bytes are
+      // expensive and a model that cannot see them gains nothing.
+      if (context?.modelSeesImages !== 'supported') {
+        return call('read', path)
+      }
+      try {
+        const out = await invoke<{ text: string; images: PageImage[] }>('file_search_read_page', {
+          reference: path,
+        })
+        return handOverPages(out.text, out.images, options?.toolCallId ?? `files_read:${path}`, context.pages)
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
+    },
   },
   {
     name: 'files_grep',

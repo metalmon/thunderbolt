@@ -86,3 +86,46 @@ export const deliverSource = async (
     return { text: `The document ${delivered.name} was not delivered to the user.`, deliveredFiles: [] }
   }
 }
+
+/** A page glossa rendered, as the native side hands it over. */
+export type PageImage = { mime: string; base64: string }
+
+/**
+ * Put rendered pages where an image from an MCP server or a Mini App goes: into
+ * the attachment store, and then onto the FOLLOWING user turn rather than into
+ * the tool result. That split is the fork's own and it is the cheap one — bytes
+ * inside a result are persisted with the message and replayed into every later
+ * request, so one look at a page would cost its base64 again on every turn.
+ *
+ * Returns the text the model reads. The pages are not in it.
+ */
+export const handOverPages = async (
+  text: string,
+  images: readonly PageImage[],
+  callId: string,
+  pages: unknown,
+): Promise<string> => {
+  if (images.length === 0) {
+    return text
+  }
+  try {
+    const { takeInMcpResult } = await import('@/fork/mcp/resource-intake')
+    const { announceStoredPages } = await import('@/fork/mcp/wrap-mcp-tools')
+    const taken = takeInMcpResult(
+      {
+        content: [
+          { type: 'text', text },
+          ...images.map((image) => ({ type: 'image', data: image.base64, mimeType: image.mime })),
+        ],
+      },
+      'files_read',
+      callId,
+    )
+    await taken.written
+    announceStoredPages(pages as never, taken.images, 'files_read', callId)
+    return text
+  } catch {
+    // No intake on this tree: the text still answers, the page simply does not ride along.
+    return text
+  }
+}
