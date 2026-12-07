@@ -23,7 +23,6 @@ import { useSearchProviderStore } from '@/stores/search-provider-store'
 import { toolCallKey } from '@/lib/stable-stringify'
 import type { WebToolBudget } from '@/ai/web-tool-budget'
 import { hasSearchableFolder, readFileSearchFolders } from '@/fork/file-search/folders-store'
-import { isTauri } from './platform'
 import { createFileSearchTools } from '@/fork/file-search/tools'
 import type { ToolConfig } from '@/types'
 import type { SourceMetadata } from '@/types/source'
@@ -132,9 +131,12 @@ export const getAvailableTools = async (
       })),
     )
   }
-  // Fork: the folders the user opened for file search, desktop only — the
-  // commands exist only in a build carrying the `file-search` feature.
-  if (isTauri() && hasSearchableFolder(await readFileSearchFolders())) {
+  // Fork: the folders the user opened for file search. No platform check here:
+  // the native command exists only in a desktop build carrying the `file-search`
+  // feature, and everywhere else the refused invoke answers with an empty list.
+  // (`isTauri` is also imported by fork/local-web-fetch in this same file, and a
+  // second import of it does not even parse on the assembled tree.)
+  if (hasSearchableFolder(await readFileSearchFolders())) {
     baseTools.push(...createFileSearchTools())
   }
   if (integrationStatus.googleEnabled) {
