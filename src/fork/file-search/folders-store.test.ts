@@ -49,6 +49,24 @@ describe('the store', () => {
     expect(useFileSearchFoldersStore.getState().folders).toEqual([])
   })
 
+  it('отсутствие команды — это «сборка без поиска»', async () => {
+    spyOn(core, 'invoke').mockRejectedValue(new Error('Command file_search_folders not found'))
+
+    await useFileSearchFoldersStore.getState().reload()
+
+    expect(useFileSearchFoldersStore.getState().available).toBe(false)
+    expect(useFileSearchFoldersStore.getState().failure).toBeNull()
+  })
+
+  it('обычный отказ команды НЕ выдаётся за отсутствие поиска', async () => {
+    spyOn(core, 'invoke').mockRejectedValue(new Error('no folder labelled docs'))
+
+    await useFileSearchFoldersStore.getState().reload()
+
+    expect(useFileSearchFoldersStore.getState().available).toBe(true)
+    expect(useFileSearchFoldersStore.getState().failure).toContain('no folder labelled docs')
+  })
+
   it('читает папки и состояние прохода', async () => {
     const rows = [folder({ label: 'Документы', documents: 12 })]
     spyOn(core, 'invoke').mockImplementation(((command: string) =>

@@ -95,6 +95,24 @@ pub async fn file_search_query(
         .map_err(|error| error.to_string())?
 }
 
+/// Documents by name, extension or recency — the one retrieval that does not
+/// read inside a document.
+#[tauri::command]
+pub async fn file_search_find(
+    search: State<'_, FileSearchState>,
+    pattern: Option<String>,
+    extensions: Option<Vec<String>>,
+    // Tauri maps the webview's camelCase `changedWithin` onto this.
+    changed_within: Option<String>,
+) -> Result<String, String> {
+    let state = search.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        state.find(pattern, extensions.unwrap_or_default(), changed_within)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// One cited document, for the chip the human opens. Separate from
 /// `file_search_query` because this answer carries bytes, and they never reach
 /// the model: only the note does.

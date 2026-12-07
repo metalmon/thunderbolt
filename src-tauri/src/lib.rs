@@ -95,6 +95,8 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             #[cfg(desktop)]
             file_search::commands::file_search_query,
             #[cfg(desktop)]
+            file_search::commands::file_search_find,
+            #[cfg(desktop)]
             file_search::commands::file_search_source,
             fork_page_fetch::fork_resolve_host,
             fork_page_fetch::fork_fetch_pinned,
@@ -206,24 +208,6 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
     builder
 }
 
-#[cfg(test)]
-mod tests {
-    /// `Builder::setup` ASSIGNS its closure (`self.setup = Box::new(setup)`), so a
-    /// second call silently discards the first — and the loss type-checks. The
-    /// platform blocks that each wanted one happened not to overlap; the file
-    /// search's managed state does overlap them, and on Windows every command
-    /// would have failed with "state not managed". One closure, cfg'd inside.
-    #[test]
-    fn the_app_is_built_with_exactly_one_setup_closure() {
-        let source = include_str!("lib.rs");
-        assert_eq!(
-            source.matches(concat!(".setup", "(")).count(),
-            1,
-            "a second Builder::setup would overwrite the first"
-        );
-    }
-}
-
 // Android/iOS entry point for Tauri 2 mobile builds
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -240,4 +224,22 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    /// `Builder::setup` ASSIGNS its closure (`self.setup = Box::new(setup)`), so a
+    /// second call silently discards the first — and the loss type-checks. The
+    /// platform blocks that each wanted one happened not to overlap; the file
+    /// search's managed state does overlap them, and on Windows every command
+    /// would have failed with "state not managed". One closure, cfg'd inside.
+    #[test]
+    fn the_app_is_built_with_exactly_one_setup_closure() {
+        let source = include_str!("lib.rs");
+        assert_eq!(
+            source.matches(concat!(".setup", "(")).count(),
+            1,
+            "a second Builder::setup would overwrite the first"
+        );
+    }
 }

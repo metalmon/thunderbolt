@@ -369,6 +369,24 @@ impl FileSearch {
         })
     }
 
+    /// Find documents by name, extension or recency. Separate from `query`
+    /// because it takes three optional knobs rather than one string.
+    pub fn find(
+        &self,
+        pattern: Option<String>,
+        extensions: Vec<String>,
+        changed_within: Option<String>,
+    ) -> Result<String, String> {
+        if self.enabled_folders().is_empty() {
+            return Ok(String::from("File search has no enabled folders."));
+        }
+        self.with_engine(|engine| {
+            engine
+                .find(pattern.as_deref(), &extensions, changed_within.as_deref())
+                .map_err(|error| error.to_string())
+        })
+    }
+
     pub fn source(&self, reference: &str, max_bytes: u64) -> Result<SourceFile, String> {
         self.with_engine(|engine| {
             engine

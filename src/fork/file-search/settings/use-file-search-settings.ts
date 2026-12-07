@@ -13,7 +13,7 @@ import { useFileSearchFolders } from '../folders-store'
  * them, which row's card is open, and the refusal the native side gave.
  */
 export const useFileSearchSettingsState = () => {
-  const { folders, status, available, add, remove, setEnabled } = useFileSearchFolders()
+  const { folders, status, available, failure, add, remove, setEnabled } = useFileSearchFolders()
   const [openLabel, setOpenLabel] = useState<string | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const selected: FolderView | null = folders.find((folder) => folder.label === openLabel) ?? null
@@ -38,8 +38,9 @@ export const useFileSearchSettingsState = () => {
     folders,
     status,
     available,
+    // The refusal the user just caused, or the one the native side last gave.
+    refusal: refusal ?? failure,
     selected,
-    refusal,
     choose,
     openCard: setOpenLabel,
     closeCard: () => setOpenLabel(null),

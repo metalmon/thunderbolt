@@ -12,6 +12,7 @@ import {
   Calendar,
   CloudSun,
   FileDown,
+  FileSearch,
   FileText,
   Files,
   FolderSearch,
@@ -187,6 +188,13 @@ const fileSearchLoadingMessage = (
     }
     case 'files_glob':
       return msg`Looking for documents…`
+    case 'files_find': {
+      if (typeof input?.pattern !== 'string') {
+        return msg`Finding documents…`
+      }
+      const name = truncate(input.pattern, 20)
+      return msg`Finding documents named "${name}"…`
+    }
     case 'files_source':
       return msg`Fetching the document…`
     default:
@@ -301,6 +309,9 @@ const getToolIcon = (toolName: string) => {
 
     case 'files_glob':
       return Files
+
+    case 'files_find':
+      return FileSearch
 
     case 'files_source':
       return FileDown

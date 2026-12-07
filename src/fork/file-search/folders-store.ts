@@ -41,6 +41,12 @@ type FileSearchFoldersState = {
    * user simply had not added a folder yet.
    */
   available: boolean
+  /**
+   * The last refusal the native side gave, when it was a real error rather than
+   * an absent command. Kept apart from `available` so a one-off failure on a
+   * desktop machine is not reported as "this build has no file search".
+   */
+  failure: string | null
   /** Read both the list and the pass from the native side. */
   reload: () => Promise<void>
   add: (path: string) => Promise<void>
@@ -58,15 +64,21 @@ export const useFileSearchFoldersStore = create<FileSearchFoldersState>((set, ge
   folders: [],
   status: idle,
   available: true,
+  failure: null,
   reload: async () => {
     try {
       const [folders, status] = await Promise.all([
         invoke<FolderView[]>('file_search_folders'),
         invoke<IndexingStatus>('file_search_status'),
       ])
-      set({ folders, status, available: true })
-    } catch {
-      set({ folders: [], status: idle, available: false })
+      set({ folders, status, available: true, failure: null })
+    } catch (error) {
+      // Tauri answers an unregistered command with "...not found". Anything
+      // else is a build that HAS file search and a call that went wrong, and
+      // saying "desktop only" there would be a lie about the cause.
+      const message = error instanceof Error ? error.message : String(error)
+      const absent = /not found|not allowed|unknown command/i.test(message)
+      set({ folders: [], status: idle, available: !absent, failure: absent ? null : message })
     }
   },
   add: async (path) => {

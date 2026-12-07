@@ -23,8 +23,26 @@ describe('createFileSearchTools', () => {
       'files_read',
       'files_grep',
       'files_glob',
+      'files_find',
       'files_source',
     ])
+  })
+
+  it('files_find ищет по имени, расширению и свежести, не читая содержимое', async () => {
+    const invoke = spyOn(core, 'invoke').mockResolvedValue('К/ведомость.txt')
+
+    await byName('files_find').execute({ pattern: 'ведомость', extensions: ['txt'], changedWithin: '7d' })
+
+    expect(invoke).toHaveBeenCalledWith('file_search_find', {
+      pattern: 'ведомость',
+      extensions: ['txt'],
+      changedWithin: '7d',
+    })
+  })
+
+  it('files_find не требует ни одного аргумента', () => {
+    const shape = byName('files_find').parameters.shape
+    expect(Object.keys(shape).sort()).toEqual(['changedWithin', 'extensions', 'pattern'])
   })
 
   it('описания читает модель, поэтому они по-русски', () => {
