@@ -21,10 +21,12 @@ import type { FolderView } from '../folders-store'
  */
 export const FolderCard = ({
   folder,
+  onRename,
   onRemove,
   onClose,
 }: {
   folder: FolderView
+  onRename: () => void
   onRemove: () => void
   onClose: () => void
 }) => {
@@ -43,6 +45,9 @@ export const FolderCard = ({
       onClose={onClose}
       actions={
         <DetailActionsMenu>
+          <DropdownMenuItem onSelect={onRename}>
+            <Trans>Rename</Trans>
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => void revealItemInDir(folder.path)}>
             <Trans>Open folder</Trans>
           </DropdownMenuItem>

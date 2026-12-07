@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { open } from '@tauri-apps/plugin-dialog'
 import { useState } from 'react'
 
 import type { FolderView } from '../folders-store'
@@ -13,24 +12,43 @@ import { useFileSearchFolders } from '../folders-store'
  * them, which row's card is open, and the refusal the native side gave.
  */
 export const useFileSearchSettingsState = () => {
-  const { folders, status, available, failure, add, remove, setEnabled } = useFileSearchFolders()
+  const { folders, status, available, failure, add, remove, rename, setEnabled } = useFileSearchFolders()
   const [openLabel, setOpenLabel] = useState<string | null>(null)
+  // Which panel is open: a card, the create form, or the rename form.
+  const [form, setForm] = useState<'create' | 'rename' | null>(null)
+  const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
   const selected: FolderView | null = folders.find((folder) => folder.label === openLabel) ?? null
 
-  /** Opens the OS folder picker and adds what it returns. */
-  const choose = async () => {
+  /** Add the folder the form describes. The refusal the native side gives — a
+   *  folder that contains, or sits inside, one already added — is shown in the
+   *  form rather than thrown away. */
+  const submitCreate = async ({ name, path }: { name: string; path: string }) => {
     setRefusal(null)
-    const picked = await open({ directory: true, multiple: false })
-    if (typeof picked !== 'string') {
+    setBusy(true)
+    try {
+      await add(path, name)
+      setForm(null)
+    } catch (error) {
+      setRefusal(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitRename = async ({ name }: { name: string }) => {
+    if (!openLabel) {
       return
     }
+    setRefusal(null)
+    setBusy(true)
     try {
-      await add(picked)
+      await rename(openLabel, name)
+      setForm(null)
     } catch (error) {
-      // The one refusal the user can actually hit: a folder that contains, or
-      // sits inside, one already added. The native message names the other one.
       setRefusal(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -41,7 +59,17 @@ export const useFileSearchSettingsState = () => {
     // The refusal the user just caused, or the one the native side last gave.
     refusal: refusal ?? failure,
     selected,
-    choose,
+    form,
+    busy,
+    openCreate: () => {
+      setRefusal(null)
+      setOpenLabel(null)
+      setForm('create')
+    },
+    openRename: () => setForm('rename'),
+    closeForm: () => setForm(null),
+    submitCreate,
+    submitRename,
     openCard: setOpenLabel,
     closeCard: () => setOpenLabel(null),
     remove: async (label: string) => {
