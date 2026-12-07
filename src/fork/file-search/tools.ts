@@ -52,24 +52,35 @@ export const createFileSearchTools = (context?: () => { modelSeesImages?: string
     description:
       'Прочитать кусок по рефу путь#номер. Читать имеет смысл то, на что опираешься в ответе. Ответ `no extractable text` означает скан без текстового слоя: текста оттуда не будет, и картинки тебе не придут.',
     verb: 'Reading document',
-    parameters: z.object({ path: z.string().describe('реф куска ровно в том виде, как его напечатал поиск') }),
+    parameters: z.object({
+      path: z.string().describe('реф куска ровно в том виде, как его напечатал поиск'),
+      page_image: z
+        .boolean()
+        .optional()
+        .describe('только для страницы PDF, таблица которой плохо читается текстом: вернуть страницу картинкой'),
+    }),
     cacheable: true,
-    execute: async ({ path }: { path: string }, options?: { toolCallId?: string }) => {
-      // A scan has no text layer, and for a model that reads pictures the page
-      // itself is the answer. Only ask for it when that is true: the bytes are
-      // expensive and a model that cannot see them gains nothing.
+    execute: async (
+      { path, page_image: pageImage }: { path: string; page_image?: boolean },
+      options?: { toolCallId?: string },
+    ) => {
+      // ⚠ The picture is the MODEL's call, the way glossa describes `read` to the
+      // agent: "if a PDF table page is hard to read as text, call read again with
+      // page_image: true". It is not a property of the model that is answering.
+      // Asking for it whenever the model could read pictures made every non-PDF
+      // read fail — glossa renders a page for PDFs only — and the chunk's text was
+      // lost with it, so the agent went looking for a way around its own tool.
       const intake = context?.()
-      if (intake?.modelSeesImages !== 'supported') {
-        return call('read', path)
+      const seesImages = intake?.modelSeesImages === 'supported'
+      const out = await invoke<{ text: string; images: PageImage[] }>('file_search_read', {
+        reference: path,
+        // A model that cannot see pictures gains nothing from the bytes.
+        pageImage: pageImage === true && seesImages,
+      })
+      if (!seesImages || out.images.length === 0) {
+        return out.text
       }
-      try {
-        const out = await invoke<{ text: string; images: PageImage[] }>('file_search_read_page', {
-          reference: path,
-        })
-        return handOverPages(out.text, out.images, options?.toolCallId ?? `files_read:${path}`, intake.pages)
-      } catch (error) {
-        return error instanceof Error ? error.message : String(error)
-      }
+      return handOverPages(out.text, out.images, options?.toolCallId ?? `files_read:${path}`, intake?.pages)
     },
   },
   {
