@@ -100,14 +100,17 @@ pub async fn file_search_query(
         .map_err(|error| error.to_string())?
 }
 
-/// A chunk with its page rendered as a picture, for a model that reads images.
+/// A chunk and whatever images glossa returns with it. `page_image` is the
+/// model's own parameter, mirroring glossa's `read`.
 #[tauri::command]
-pub async fn file_search_read_page(
+pub async fn file_search_read(
     search: State<'_, FileSearchState>,
     reference: String,
+    // Tauri maps the webview's camelCase `pageImage` onto this.
+    page_image: bool,
 ) -> Result<ReadOut, String> {
     let state = search.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || state.read_page(&reference))
+    tauri::async_runtime::spawn_blocking(move || state.read(&reference, page_image))
         .await
         .map_err(|error| error.to_string())?
 }

@@ -418,12 +418,18 @@ impl FileSearch {
         })
     }
 
-    /// A chunk WITH its page rendered, for a model that can read pictures. The
-    /// decision belongs to the caller: only it knows which model is answering.
-    pub fn read_page(&self, reference: &str) -> Result<ReadOut, String> {
+    /// A chunk, with the images glossa returns for it.
+    ///
+    /// `page_image` is the model's own call, exactly as glossa's `read` describes
+    /// it to the agent: ask for the page as a picture when a PDF table is hard to
+    /// read as text. ⚠ It is NOT a property of the model that is answering. Forcing
+    /// it on whenever the model could read pictures made every `.docx` read fail —
+    /// glossa renders a page for PDFs only — and took the chunk's text down with
+    /// it, leaving the agent to work around its own reading tool.
+    pub fn read(&self, reference: &str, page_image: bool) -> Result<ReadOut, String> {
         self.with_engine(|engine| {
             engine
-                .read(reference, true)
+                .read(reference, page_image)
                 .map_err(|error| error.to_string())
         })
     }

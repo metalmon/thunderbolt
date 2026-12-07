@@ -61,8 +61,14 @@ describe('createFileSearchTools', () => {
     expect(Object.keys(byName('files_grep').parameters.shape)).toEqual(['pattern'])
   })
 
-  it('не даёт модели снять ограничение сырого чтения', () => {
-    expect(Object.keys(byName('files_read').parameters.shape)).toEqual(['path'])
+  /*
+   * Пределы (50 находок, 6 совпадений grep) зажаты нативно, поля для них у модели
+   * нет. А `page_image` — наоборот, её собственный выбор: так этот параметр и
+   * описан у glossa, «если страница таблицы PDF плохо читается текстом, вызови
+   * read ещё раз с page_image: true».
+   */
+  it('даёт модели ровно реф и выбор картинки, и ни одного предела', () => {
+    expect(Object.keys(byName('files_read').parameters.shape)).toEqual(['path', 'page_image'])
   })
 
   it('зовёт одну нативную команду, называя инструмент', async () => {
@@ -78,13 +84,56 @@ describe('createFileSearchTools', () => {
   })
 
   it('читает кусок по рефу путь#номер как есть, не разбирая его', async () => {
-    const invoke = spyOn(core, 'invoke').mockResolvedValue('текст куска')
+    const invoke = spyOn(core, 'invoke').mockResolvedValue({ text: 'текст куска', images: [] })
 
     await byName('files_read').execute({ path: 'Документы/записка.docx#3' })
 
-    expect(invoke).toHaveBeenCalledWith('file_search_query', {
-      kind: 'read',
-      argument: 'Документы/записка.docx#3',
+    expect(invoke).toHaveBeenCalledWith('file_search_read', {
+      reference: 'Документы/записка.docx#3',
+      pageImage: false,
+    })
+  })
+
+  /*
+   * ⚠⚠ Дефект, который это закрывает. Картинку страницы просили ВСЕГДА, едва
+   * модель умела их читать, — а glossa рисует страницу только для PDF. Чтение
+   * .docx падало с «page_image is only supported for PDF», текст куска терялся
+   * целиком, и агент шёл искать обход собственного инструмента чтения.
+   */
+  it('не просит картинку страницы, пока модель сама её не попросила', async () => {
+    const invoke = spyOn(core, 'invoke').mockResolvedValue({ text: 'текст куска', images: [] })
+    const tools = createFileSearchTools(() => ({ modelSeesImages: 'supported' }))
+    const read = tools.find((tool) => tool.name === 'files_read')!
+
+    await read.execute({ path: 'Записки/записка.docx#1' })
+
+    expect(invoke).toHaveBeenCalledWith('file_search_read', {
+      reference: 'Записки/записка.docx#1',
+      pageImage: false,
+    })
+  })
+
+  it('просит картинку страницы, когда модель попросила и умеет их читать', async () => {
+    const invoke = spyOn(core, 'invoke').mockResolvedValue({ text: 'текст куска', images: [] })
+    const tools = createFileSearchTools(() => ({ modelSeesImages: 'supported' }))
+    const read = tools.find((tool) => tool.name === 'files_read')!
+
+    await read.execute({ path: 'Записки/смета.pdf#4', page_image: true })
+
+    expect(invoke).toHaveBeenCalledWith('file_search_read', {
+      reference: 'Записки/смета.pdf#4',
+      pageImage: true,
+    })
+  })
+
+  it('модели, которая картинок не видит, их не просит даже по её просьбе', async () => {
+    const invoke = spyOn(core, 'invoke').mockResolvedValue({ text: 'текст куска', images: [] })
+
+    await byName('files_read').execute({ path: 'Записки/смета.pdf#4', page_image: true })
+
+    expect(invoke).toHaveBeenCalledWith('file_search_read', {
+      reference: 'Записки/смета.pdf#4',
+      pageImage: false,
     })
   })
 
