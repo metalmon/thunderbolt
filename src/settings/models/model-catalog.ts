@@ -23,10 +23,17 @@ export type AvailableModel = {
   supports_tools?: boolean
   /** Whether the model accepts image input. Undefined when the provider doesn't say. */
   supports_images?: boolean
+  /** Fork: the context window the catalog publishes, when it does. Undefined otherwise.
+   *  Only OpenRouter reports one today — see `catalogContextWindow`. */
+  context_window?: number
 }
 
-/** OpenRouter-style catalog rows report accepted inputs under `architecture`. */
-type ModalityCatalogRow = AvailableModel & { architecture?: { input_modalities?: string[] } }
+/** OpenRouter-style catalog rows report accepted inputs under `architecture`, and the
+ *  window as `context_length`. */
+type ModalityCatalogRow = AvailableModel & {
+  architecture?: { input_modalities?: string[] }
+  context_length?: number
+}
 
 /** Read image support from `architecture.input_modalities`, leaving it unknown when absent. */
 export const catalogRowSupportsImages = (row: ModalityCatalogRow): boolean | undefined =>
@@ -149,9 +156,19 @@ export const fetchModelsForProvider = async (
       signal,
     })
     .json<{ data: ModalityCatalogRow[] }>()
-  return response.data
-    .map((model) => ({ ...model, supports_images: catalogRowSupportsImages(model) }))
-    .sort((left, right) => left.id.localeCompare(right.id))
+  return (
+    response.data
+      // Fork: `context_length` arrives in this very response and used to be dropped here —
+      // it survived the spread but had no name on `AvailableModel`, so nothing downstream
+      // could read it, and every model added through the UI ended up with no window. A row
+      // with no window never auto-summarises (`shared/agent-core/compaction.ts`).
+      .map((model) => ({
+        ...model,
+        supports_images: catalogRowSupportsImages(model),
+        context_window: model.context_length,
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id))
+  )
 }
 
 /**
