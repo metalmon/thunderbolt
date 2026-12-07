@@ -279,28 +279,32 @@ describe('ReasoningItem', () => {
     })
   })
 
-  // ⚠ A Mini App's tools reach the step list as TYPED `tool-app_<name>` parts, and
-  // the typed branch read only the curated metadata table — which has no entry for
-  // an app's tool, so it fell through to the English title-caser and the customer
-  // read "App Look At Drawing" in a Russian conversation. The app DOES name its
-  // tools (`annotations.title`, shown in the approval prompt), and the AI SDK puts
-  // that name on the part as `title` for typed and dynamic calls alike: see
-  // `parseToolCall`, which sets `title: tool.title` in BOTH branches. Only this
-  // reader was not asking for it.
-  describe('a tool that names itself', () => {
-    it('prefers the part title over the prettified wire name', () => {
-      const toolPart = createMockToolPart('app_look_at_drawing')
-      ;(toolPart as ToolUIPart & { title?: string }).title = 'Осмотреть чертёж'
+  /*
+   * ⚠⚠ Shipped once and caught on a live build: the step list showed `get_app_context`
+   * where the fork's own name belongs. The cause was preferring `toolPart.title`, which
+   * reads like a name the tool gave itself and is not — the Pi harness emits
+   * `title: toolName`, the raw wire name, on every call it streams
+   * (`shared/agent-core/pi-to-aisdk-stream.ts:264,387`), and the built-in agent runs in
+   * that lane.
+   *
+   * The rule was already in `formatDisplayName` and needed nothing new: the fork's
+   * localized name when there is one, the title-cased wire name when there is not.
+   */
+  describe('naming a tool', () => {
+    it('uses the name the fork gives a built-in, whatever the harness put on the part', () => {
+      const toolPart = createMockToolPart('get_app_context')
+      ;(toolPart as ToolUIPart & { title?: string }).title = 'get_app_context'
       const part: ReasoningGroupItem = { type: 'tool', content: toolPart, id: toolPart.toolCallId }
 
       const { container } = render(<ReasoningItem part={part} onClick={mock()} isGroupReasoning={false} />)
 
-      expect(container.textContent).toContain('Осмотреть чертёж')
-      expect(container.textContent).not.toContain('App Look At Drawing')
+      expect(container.textContent).toContain('Read app')
+      expect(container.textContent).not.toContain('get_app_context')
     })
 
-    it('still prettifies the wire name when the tool named nothing', () => {
+    it('title-cases the wire name for a tool the fork does not name', () => {
       const toolPart = createMockToolPart('app_look_at_drawing')
+      ;(toolPart as ToolUIPart & { title?: string }).title = 'app_look_at_drawing'
       const part: ReasoningGroupItem = { type: 'tool', content: toolPart, id: toolPart.toolCallId }
 
       const { container } = render(<ReasoningItem part={part} onClick={mock()} isGroupReasoning={false} />)

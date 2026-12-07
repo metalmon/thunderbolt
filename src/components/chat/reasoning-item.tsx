@@ -53,15 +53,16 @@ const getToolItemData = (
     return { Icon: icon.icon, displayName, serverName, isLoading }
   }
 
+  // ⚠⚠ Do NOT put `toolPart.title` in front of this. It reads like the name a tool
+  // gave itself, and for a typed part in the built-in agent's lane it is not: the Pi
+  // harness emits `title: toolName` — the raw wire name — on every call it streams
+  // (`shared/agent-core/pi-to-aisdk-stream.ts:264,387`). Preferring it put
+  // `get_app_context` in the step list in place of the fork's own name, for every
+  // built-in, and shipped. `formatDisplayName` already answers this correctly:
+  // the fork's localized name when there is one, the title-cased wire name when
+  // there is not.
   const metadata = getToolMetadataSync(toolName)
-  // ⚠ Fork: a tool that named itself wins over the curated table. A Mini App's
-  // tools arrive as TYPED `tool-app_<name>` parts and the table has no entry for
-  // them, so this fell through to the English title-caser — "App Look At Drawing"
-  // in the middle of a Russian conversation. The app DOES name them
-  // (`annotations.title`, which the approval prompt already shows), and the AI SDK
-  // puts that name on the part: `parseToolCall` sets `title` for typed and dynamic
-  // calls alike. Only this reader was not asking for it.
-  return { Icon: metadata.icon || DotIcon, displayName: toolPart.title || metadata.displayName, isLoading }
+  return { Icon: metadata.icon || DotIcon, displayName: metadata.displayName, isLoading }
 }
 
 const thinkingLabel = msg`Thinking`
