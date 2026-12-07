@@ -450,19 +450,29 @@ impl FileSearch {
 
     /// How many documents each enabled folder has in the index, asked of the
     /// index itself: one pass reports a single total for every root together.
+    ///
+    /// ⚠ ONE engine for the whole map. `with_engine` opens the index, so calling
+    /// it per folder opened the same index once per folder — work that grows with
+    /// the number of folders for an answer that does not.
+    ///
+    /// A disabled folder is absent from the result on purpose: turning it off
+    /// drops its documents from the index, so there is no number to report, and
+    /// the card says "not searched" rather than counting something that is gone.
     fn count_per_folder(&self) -> HashMap<String, usize> {
-        let mut counts = HashMap::new();
-        for folder in self.enabled_folders() {
-            let found = self
-                .with_engine(|engine| {
-                    engine
-                        .count_under(&folder.label)
-                        .map_err(|error| error.to_string())
-                })
-                .unwrap_or(0);
-            counts.insert(folder.label.clone(), found);
+        let folders = self.enabled_folders();
+        if folders.is_empty() {
+            return HashMap::new();
         }
-        counts
+        self.with_engine(|engine| {
+            Ok(folders
+                .iter()
+                .map(|folder| {
+                    let found = engine.count_under(&folder.label).unwrap_or(0);
+                    (folder.label.clone(), found)
+                })
+                .collect())
+        })
+        .unwrap_or_default()
     }
 
     fn enabled_folders(&self) -> Vec<FolderSpec> {

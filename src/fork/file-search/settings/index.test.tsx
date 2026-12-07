@@ -49,6 +49,21 @@ describe('the file-search settings page', () => {
     expect(screen.queryByText('0')).toBeNull()
   })
 
+  /*
+   * ⚠ Выключенная папка НЕ считается — выключение убирает её документы из
+   * индекса, поэтому числа для неё не появится никогда. Карточка трактовала
+   * «числа нет» как «считаю…», и человек видел вечный подсчёт там, где считать
+   * нечего.
+   */
+  it('у выключенной папки не считает, а говорит, что она не ищется', () => {
+    show([folder({ enabled: false, documents: null })], true)
+    fireEvent.click(screen.getByText('Документы'))
+
+    // В тестах макросы отдают ИСХОДНУЮ строку, не перевод.
+    expect(screen.queryByText('counting…')).toBeNull()
+    expect(screen.getByText('Not searched')).toBeTruthy()
+  })
+
   it('показывает один ход индексации на весь список, а не по строке на папку', () => {
     show([folder({ label: 'Документы' }), folder({ label: 'Чертежи', path: 'E:\\Чертежи' })], true)
 

@@ -64,9 +64,16 @@ export const FolderCard = ({
           its own type scale. */}
       <div className="flex flex-col gap-4">
         <DetailField label={t`Documents`}>
-          {/* No count until a pass has finished: a zero would read as "nothing
-              found here". */}
-          {folder.documents === null ? (
+          {/* ⚠ A folder that is off has no number and never will: turning it off
+              drops its documents from the index, so the pass does not count it.
+              Reading "no number" as "counting…" showed an endless count where
+              there was nothing to count. No count until a pass has finished,
+              either: a zero would read as "nothing found here". */}
+          {!folder.enabled ? (
+            <p className="text-base text-muted-foreground">
+              <Trans>Not searched</Trans>
+            </p>
+          ) : folder.documents === null ? (
             <p className="text-base text-muted-foreground">
               <Trans>counting…</Trans>
             </p>
