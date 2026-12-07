@@ -94,6 +94,8 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             file_search::commands::file_search_set_enabled,
             #[cfg(feature = "file-search")]
             file_search::commands::file_search_query,
+            #[cfg(feature = "file-search")]
+            file_search::commands::file_search_source,
         ]);
 
     #[cfg(debug_assertions)]

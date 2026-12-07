@@ -70,6 +70,26 @@ describe('createFileSearchTools', () => {
     })
   })
 
+  it('files_source отдаёт файл вложением, а модели — только строку о выдаче', async () => {
+    const delivered = {
+      note: 'отдан целиком: записка.docx',
+      name: 'записка.docx',
+      mime: 'application/msword',
+      base64: 'UEsDBA==',
+    }
+    spyOn(core, 'invoke').mockResolvedValue(delivered)
+
+    const answer = await byName('files_source').execute({ path: 'Документы/записка.docx' })
+
+    expect(answer).toBe(delivered.note)
+    expect(answer).not.toContain(delivered.base64)
+  })
+
+  it('файл не кешируется: каждый вызов пишет вложение заново', () => {
+    expect(byName('files_source').cacheable).toBeFalsy()
+    expect(byName('files_search').cacheable).toBe(true)
+  })
+
   it('отказ нативной стороны доходит до модели текстом, а не падением хода', async () => {
     spyOn(core, 'invoke').mockRejectedValue(new Error('no folder labelled docs'))
 

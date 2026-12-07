@@ -6,6 +6,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { z } from 'zod'
 
 import type { ToolConfig } from '@/types'
+import type { DeliveredSource } from './source-delivery'
+import { deliverSource } from './source-delivery'
 
 /**
  * The agent's file-search tools: glossa's reader profile, with the graph off.
@@ -70,10 +72,21 @@ export const createFileSearchTools = (): ToolConfig[] => [
   {
     name: 'files_source',
     description:
-      'Отдать человеку оригинал документа целиком. Это доставка файла, а не чтение: применять, когда просят именно файл или когда человеку нужен первоисточник.',
+      'Отдать человеку оригинал документа целиком. Это доставка файла, а не чтение: применять, когда просят именно файл или когда человеку нужен первоисточник. Файл уйдёт человеку вложением, тебе придёт только строка о том, что отдано.',
     verb: 'Delivering document',
     parameters: z.object({ path: z.string().describe('реф документа или его путь') }),
-    execute: async ({ path }: { path: string }) => call('source', path),
+    // Not cacheable: it writes a file into the user's store on every call.
+    execute: async ({ path }: { path: string }) => {
+      let delivered: DeliveredSource
+      try {
+        delivered = await invoke<DeliveredSource>('file_search_source', { reference: path })
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
+      // The document goes to the person; the model gets glossa's note and never
+      // the bytes — a base64 document in the context window is the whole budget.
+      return deliverSource(delivered, `files_source:${path}`)
+    },
   },
 ]
 

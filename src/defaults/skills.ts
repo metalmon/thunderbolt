@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { fileSearchSkillInstruction } from '@/fork/file-search/skill-instruction'
 import { hashValues } from '@/lib/utils'
 import { officeSkillNames } from '@/office/constants'
 import { loadOfficeSkillBody, officeSkillLengths, type OfficeSkillFormat } from '@/office/skills'
@@ -253,6 +254,27 @@ export const defaultSkillMap: Skill = {
 }
 
 /**
+ * Fork: how the agent uses the file-search tools. Visible in the skills list so
+ * a person can switch it off or copy it and rewrite it for their own corpus, but
+ * read-only in place like every other contract row. It ships whether or not any
+ * folder is configured: it says HOW to use the tools, and where no folder is
+ * open the tools themselves are not offered.
+ */
+export const defaultSkillFileSearch: Skill = {
+  id: '01996330-0000-7000-8000-000000000013',
+  name: 'file-search',
+  label: 'File search',
+  description:
+    'Use this skill whenever the answer could be in the folders the user opened for file search on this computer. It explains how to search them, how to read a path#n reference, and that a claim must be quoted from a chunk actually read.',
+  instruction: fileSearchSkillInstruction,
+  enabled: 1,
+  pinnedOrder: null,
+  deletedAt: null,
+  defaultHash: null,
+  userId: null,
+}
+
+/**
  * The whole `instruction` of an Office row. Builds older than the Office tool get these rows through sync but have no
  * `run_office_script`, so the row says only what is true there, also for an external agent that can write the file
  * with its own tools. A build with the tool serves its own manual through {@link officeSkillManual}, so the text always
@@ -370,7 +392,8 @@ export const selectOfferedSkillRows = <T extends Pick<Skill, 'id' | 'name'>>(
  * Whether a skill id is a shipped, read-only contract: a widget rendering contract or an Office format skill. Its
  * content is locked and reconciled; the user may only toggle it.
  */
-export const isContractSkillId = (id: string): boolean => isWidgetSkillId(id) || isOfficeSkillId(id)
+export const isContractSkillId = (id: string): boolean =>
+  isWidgetSkillId(id) || isOfficeSkillId(id) || id === defaultSkillFileSearch.id
 export const defaultSkills: ReadonlyArray<Skill> = [
   defaultSkillDailyBrief,
   defaultSkillImportantEmails,
@@ -384,6 +407,7 @@ export const defaultSkills: ReadonlyArray<Skill> = [
   defaultSkillOfficeDocx,
   defaultSkillOfficeXlsx,
   defaultSkillOfficePptx,
+  defaultSkillFileSearch,
 ] as const
 
 /**
@@ -397,4 +421,4 @@ export const defaultSkills: ReadonlyArray<Skill> = [
  * The paired snapshot test in `skills.test.ts` fails on any change to this
  * file's defaults without a matching version bump.
  */
-export const defaultSkillsVersion = 13
+export const defaultSkillsVersion = 14
