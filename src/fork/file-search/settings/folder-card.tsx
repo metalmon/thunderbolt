@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { revealItemInDir } from '@tauri-apps/plugin-opener'
 import { ChevronDown, Folder } from 'lucide-react'
 import { useState } from 'react'
@@ -29,7 +29,6 @@ export const FolderCard = ({
   onRemove: () => void
   onClose: () => void
 }) => {
-  const { t } = useLingui()
   const formatters = useFormatters()
   const [showUnreadable, setShowUnreadable] = useState(false)
 
@@ -44,7 +43,7 @@ export const FolderCard = ({
       }
       onClose={onClose}
       actions={
-        <DetailActionsMenu label={t`Folder actions`}>
+        <DetailActionsMenu>
           <DropdownMenuItem variant="destructive" onSelect={onRemove}>
             <Trans>Remove from search</Trans>
           </DropdownMenuItem>
