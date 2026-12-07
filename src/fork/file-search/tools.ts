@@ -1,0 +1,87 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+import { invoke } from '@tauri-apps/api/core'
+import { z } from 'zod'
+
+import type { ToolConfig } from '@/types'
+
+/**
+ * The agent's file-search tools: glossa's reader profile, with the graph off.
+ *
+ * The descriptions are RUSSIAN, including the text the model reads. That is a
+ * deliberate exception to the fork's "model-facing text stays English" rule and
+ * it stops at this toolset: the corpus inside the perimeter is worked by a 4B
+ * model, which drifts into English replies noticeably more often when its tool
+ * descriptions are English. The wording is lifted from the `notes` agent's
+ * `SKILL.toml`, where it is already proven on that model. The system prompt, the
+ * citation contract and every other model-facing text stay English.
+ *
+ * The limits (50 hits, 6 grep matches, no raw read) are not in these schemas:
+ * they are fixed on the native side, so the model has no field to raise.
+ */
+const call = async (kind: string, argument: string): Promise<string> => {
+  try {
+    return await invoke<string>('file_search_query', { kind, argument })
+  } catch (error) {
+    // A tool answers the model in text. A throw here would abort the turn over
+    // a folder that was switched off mid-send, which the model can recover from
+    // on its own if it is simply told.
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
+export const createFileSearchTools = (): ToolConfig[] => [
+  {
+    name: 'files_search',
+    description: 'Смысловой поиск по файлам в папках, открытых для поиска. Возвращает куски с рефами вида путь#номер.',
+    verb: 'Searching files',
+    parameters: z.object({ query: z.string().describe('вопрос или набор слов целиком') }),
+    cacheable: true,
+    execute: async ({ query }: { query: string }) => call('search', query),
+  },
+  {
+    name: 'files_read',
+    description:
+      'Прочитать кусок по рефу путь#номер. Читать имеет смысл то, на что опираешься в ответе. Ответ `no extractable text` означает скан без текстового слоя: текста оттуда не будет, и картинки тебе не придут.',
+    verb: 'Reading document',
+    parameters: z.object({ path: z.string().describe('реф куска ровно в том виде, как его напечатал поиск') }),
+    cacheable: true,
+    execute: async ({ path }: { path: string }) => call('read', path),
+  },
+  {
+    name: 'files_grep',
+    description:
+      'Точный поиск по строке или регулярному выражению: обозначение, номер, наименование из таблицы. Выдача — целые строки файла, поэтому не ищи по общему слову.',
+    verb: 'Searching text',
+    parameters: z.object({ pattern: z.string().describe('строка или регулярное выражение') }),
+    cacheable: true,
+    execute: async ({ pattern }: { pattern: string }) => call('grep', pattern),
+  },
+  {
+    name: 'files_glob',
+    description: 'Найти документы по имени файла или маске пути.',
+    verb: 'Listing documents',
+    parameters: z.object({ pattern: z.string().describe('маска, например **/*.docx или Документы/2026*') }),
+    cacheable: true,
+    execute: async ({ pattern }: { pattern: string }) => call('glob', pattern),
+  },
+  {
+    name: 'files_source',
+    description:
+      'Отдать человеку оригинал документа целиком. Это доставка файла, а не чтение: применять, когда просят именно файл или когда человеку нужен первоисточник.',
+    verb: 'Delivering document',
+    parameters: z.object({ path: z.string().describe('реф документа или его путь') }),
+    execute: async ({ path }: { path: string }) => call('source', path),
+  },
+]
+
+/** The names this toolset adds, for the places that gate on them. */
+export const fileSearchToolNames: readonly string[] = [
+  'files_search',
+  'files_read',
+  'files_grep',
+  'files_glob',
+  'files_source',
+]
