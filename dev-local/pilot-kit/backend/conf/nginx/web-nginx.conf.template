@@ -95,6 +95,19 @@ server {
     # if backend is not up yet). No URI on proxy_pass: with a variable host nginx
     # passes the original request URI through unchanged.
     location ^~ /v1/ {
+        # ⚠⚠ The inner proxy must not be stricter than the edge. Without this
+        # nginx applies its default of 1 MB, and PowerSync's upload is a batch of
+        # whole rows — a single chat message with a sizeable tool result goes past
+        # it. Measured on the stand: 1 353 784 bytes against 1 048 576, refused
+        # every 5 seconds forever, because the sync queue cannot skip the
+        # operation it is stuck on. The person sees nothing sync, and the browser
+        # blames CORS: nginx's own 413 page carries no `access-control-allow-origin`,
+        # so the real cause never reaches the console.
+        #
+        # 100m matches the TLS terminator in front of this container, so the chain
+        # has ONE limit decided in one place instead of three different numbers.
+        # The static SPA locations keep the default: nothing is uploaded to them.
+        client_max_body_size 100m;
         include /etc/nginx/snippets/security-headers.conf;
         resolver 127.0.0.11 valid=10s;
         set $backend "${VOLT_BACKEND_HOST}";
@@ -117,6 +130,19 @@ server {
     # service root. HTTP streaming (SyncStreamConnectionMethod.HTTP) requires
     # proxy_buffering off and long read timeouts; NO websocket Upgrade headers.
     location ^~ /powersync/ {
+        # ⚠⚠ The inner proxy must not be stricter than the edge. Without this
+        # nginx applies its default of 1 MB, and PowerSync's upload is a batch of
+        # whole rows — a single chat message with a sizeable tool result goes past
+        # it. Measured on the stand: 1 353 784 bytes against 1 048 576, refused
+        # every 5 seconds forever, because the sync queue cannot skip the
+        # operation it is stuck on. The person sees nothing sync, and the browser
+        # blames CORS: nginx's own 413 page carries no `access-control-allow-origin`,
+        # so the real cause never reaches the console.
+        #
+        # 100m matches the TLS terminator in front of this container, so the chain
+        # has ONE limit decided in one place instead of three different numbers.
+        # The static SPA locations keep the default: nothing is uploaded to them.
+        client_max_body_size 100m;
         include /etc/nginx/snippets/security-headers.conf;
         resolver 127.0.0.11 valid=10s;
         set $psbackend "${VOLT_POWERSYNC_HOST}";
