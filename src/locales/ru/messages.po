@@ -84,6 +84,15 @@ msgstr[0] "# инструмент"
 msgstr[1] "# инструмента"
 msgstr[2] "# инструментов"
 
+#. placeholder {0}: folder.unreadable.length
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7BCould+not+be+read+%E2%80%94+%23+file%7D+other+%7BCould+not+be+read+%E2%80%94+%23+files%7D%7D&pluralize_on=0
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Could not be read — # file"
+msgid_plural "Could not be read — # files"
+msgstr[0] "Не прочиталось — # файл"
+msgstr[1] "Не прочиталось — # файла"
+msgstr[2] "Не прочиталось — # файлов"
+
 #. placeholder {0}: pendingChat.messageCount
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+message.%7D+other+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+messages.%7D%7D&pluralize_on=0
 #: src/settings/preferences.tsx
@@ -434,6 +443,10 @@ msgstr "Добавить и авторизовать"
 #~ msgid "Add <0>~/.local/bin</0> to your PATH, then restart your shell:"
 #~ msgstr "Добавьте <0>~/.local/bin</0> в PATH и перезапустите оболочку:"
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Add a folder and the agent can search the documents in it — no cloud, no uploads."
+msgstr "Добавьте папку, и агент сможет искать по документам в ней — без облака и без загрузки куда-либо."
+
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Add a model"
 msgstr "Добавить модель"
@@ -475,6 +488,10 @@ msgstr "Добавить подключение"
 #: src/settings/connections/index.tsx
 msgid "Add failed"
 msgstr "Ошибка добавления"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Add folder"
+msgstr "Добавить папку"
 
 #: src/skills/suggestion-chip.tsx
 msgid "Add instructions to chat"
@@ -1141,6 +1158,10 @@ msgstr "Проверка…"
 #: src/settings/models/add-provider-models.tsx
 msgid "Choose a connection"
 msgstr "Выберите подключение"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Choose a folder"
+msgstr "Выбрать папку"
 
 #: src/components/chat/effort-selector/effort-selector.tsx
 #: src/components/otari-connection/otari-connection.tsx
@@ -2214,6 +2235,10 @@ msgstr "Не удалось подтвердить защищённое соед
 msgid "Couldn't verify this device's approval. Select Check now to try again, or choose another option below."
 msgstr "Не удалось проверить, разрешено ли это устройство. Нажмите «Проверить сейчас» или выберите другой вариант ниже."
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "counting…"
+msgstr "считаю…"
+
 #: src/projects/project-create-form.tsx
 #: src/search/palette/search-palette.tsx
 #: src/skills/skill-form.tsx
@@ -2660,6 +2685,10 @@ msgstr "Единица расстояния"
 #: src/widgets/connect-integration/widget.tsx
 msgid "Do not ask again"
 msgstr "Больше не спрашивать"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Documents"
+msgstr "Документов"
 
 #: src/widgets/ask/display.tsx
 #: src/widgets/ask/review.tsx
@@ -3160,9 +3189,31 @@ msgstr "Не удалось обновить MCP-сервер"
 msgid "Failed to update the model."
 msgstr "Не удалось обновить модель."
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Fetch document"
+msgstr "Выдать документ"
+
+#: src/lib/tool-metadata.ts
+msgid "Fetching the document…"
+msgstr "Выдаю документ…"
+
+#: src/fork/file-search/settings/index.tsx
+#: src/fork/integrations/tool-display-descriptions.ts
+#: src/layout/sidebar/settings-sidebar.tsx
+msgid "File search"
+msgstr "Поиск по файлам"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "File search is only available in the desktop app"
+msgstr "Поиск по файлам есть только в настольном приложении"
+
 #: src/settings/connections/new-connection-picker.tsx
 msgid "Filter by type"
 msgstr "Отбор по типу"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Find documents"
+msgstr "Найти документы"
 
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Finish connecting in your browser, then paste the authorization code here."
@@ -3191,6 +3242,14 @@ msgstr "Флаги"
 #: src/widgets/weather-forecast/lib.ts
 msgid "Foggy"
 msgstr "Туман"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Folder"
+msgstr "Папка"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Folder actions"
+msgstr "Действия с папкой"
 
 #: src/fork/typography/chat-font-toggle.tsx
 msgid "Font for reading chat messages."
@@ -3524,6 +3583,10 @@ msgstr "Своими словами: что вы пытались сделать
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "Укажите префикс версии (напр. /v1). Затем нажмите «Загрузить модели», чтобы заполнить списки ниже."
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Indexing your folders…"
+msgstr "Индексирую папки…"
+
 #: src/content-view/object-sidebar-content.tsx
 msgid "Input"
 msgstr "Ввод"
@@ -3818,6 +3881,10 @@ msgstr "Выйти"
 #: src/components/logout-modal.tsx
 msgid "Logging out…"
 msgstr "Выход…"
+
+#: src/lib/tool-metadata.ts
+msgid "Looking for documents…"
+msgstr "Ищу документы…"
 
 #: src/fork/typography/chat-font-toggle.tsx
 msgid "Lora"
@@ -4244,6 +4311,10 @@ msgstr "Подключений пока нет"
 msgid "No devices yet. Sign in with sync to see devices here."
 msgstr "Устройств пока нет. Войдите с синхронизацией, чтобы увидеть их здесь."
 
+#: src/fork/file-search/settings/index.tsx
+msgid "No folders yet"
+msgstr "Папок пока нет"
+
 #: src/components/ui/searchable-menu/searchable-menu.tsx
 msgid "No items found"
 msgstr "Ничего не найдено"
@@ -4409,6 +4480,10 @@ msgstr "Не показано в предпросмотре"
 msgid "Not tested"
 msgstr "Не проверено"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "not yet"
+msgstr "ещё нет"
+
 #. placeholder {0}: app.url
 #: src/mini-apps/mini-app-frame.tsx
 msgid "Nothing completed the handshake at {0}. Check that the app is running, and that it allows this origin in its <0>frame-ancestors</0>."
@@ -4515,7 +4590,9 @@ msgstr "Открыть"
 
 #. placeholder {0}: agent.name
 #. placeholder {0}: connection.name
+#. placeholder {0}: folder.name
 #: src/components/settings/agents/agent-row.tsx
+#: src/fork/file-search/settings/index.tsx
 #: src/settings/search/index.tsx
 msgid "Open {0}"
 msgstr "Открыть {0}"
@@ -4551,6 +4628,10 @@ msgstr "Открыть приложение"
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open External Link"
 msgstr "Открыть внешнюю ссылку"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Open folder"
+msgstr "Открыть папку"
 
 #: src/components/external-link-toggle-group.tsx
 #: src/content-view/sidebar-webview.tsx
@@ -4608,6 +4689,10 @@ msgstr "Открыть Вольт"
 #: src/components/sync-setup/approval-waiting-step.tsx
 #~ msgid "Open Thunderbolt on one of your trusted devices and go to Settings → Devices to approve this device."
 #~ msgstr "Откройте Вольт на одном из доверенных устройств и перейдите в Настройки → Устройства, чтобы одобрить это устройство."
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Open Volt on your computer to let the agent search your own folders."
+msgstr "Откройте Вольт на компьютере, чтобы агент мог искать по вашим папкам."
 
 #: src/settings/connections/new-connection-picker.tsx
 msgid "OpenAI-compatible model provider"
@@ -4972,6 +5057,10 @@ msgid "Read app"
 msgstr "Чтение приложения"
 
 #: src/fork/integrations/tool-display-descriptions.ts
+msgid "Read document"
+msgstr "Прочитать документ"
+
+#: src/fork/integrations/tool-display-descriptions.ts
 msgid "Read page"
 msgstr "Чтение страницы"
 
@@ -4992,8 +5081,16 @@ msgid "Read, compose, and organize your emails."
 msgstr "Читайте, пишите и организуйте письма."
 
 #: src/lib/tool-metadata.ts
+msgid "Reading {document}…"
+msgstr "Читаю {document}…"
+
+#: src/lib/tool-metadata.ts
 msgid "Reading {fileName}…"
 msgstr "Чтение {fileName}…"
+
+#: src/lib/tool-metadata.ts
+msgid "Reading the document…"
+msgstr "Читаю документ…"
 
 #: src/components/sync-setup/recovery-key-entry-step.tsx
 msgid "Ready to submit"
@@ -5140,6 +5237,10 @@ msgstr "Удалить подключение"
 #: src/projects/project-badge.tsx
 msgid "Remove from project"
 msgstr "Убрать из проекта"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Remove from search"
+msgstr "Убрать из поиска"
 
 #: src/projects/emoji-picker.tsx
 msgid "Remove icon"
@@ -5437,7 +5538,6 @@ msgid "Scroll to bottom"
 msgstr "Прокрутить вниз"
 
 #: src/components/ui/page-search.tsx
-#: src/layout/sidebar/settings-sidebar.tsx
 #: src/layout/sidebar/sidebar-header-actions.tsx
 #: src/search/commands/navigation.ts
 #: src/search/palette/search-palette.tsx
@@ -5445,6 +5545,11 @@ msgstr "Прокрутить вниз"
 #: src/settings/search/index.tsx
 msgid "Search"
 msgstr "Поиск"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Search {0}"
+msgstr "Искать в {0}"
 
 #: src/search/palette/search-palette.tsx
 msgid "Search across chats, models, skills, agents, and more"
@@ -5532,6 +5637,10 @@ msgstr "Поиск навыков"
 msgid "Search tasks…"
 msgstr "Поиск задач…"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search text"
+msgstr "Искать по тексту"
+
 #: src/components/ui/combobox.tsx
 #: src/components/ui/searchable-menu/searchable-menu.tsx
 msgid "Search…"
@@ -5542,8 +5651,24 @@ msgid "Searches the web and returns results with their sources."
 msgstr "Ищет в интернете и возвращает результаты с указанием источников."
 
 #: src/lib/tool-metadata.ts
+msgid "Searching files for \"{query}\"…"
+msgstr "Ищу в файлах «{query}»…"
+
+#: src/lib/tool-metadata.ts
+msgid "Searching files…"
+msgstr "Ищу в файлах…"
+
+#: src/lib/tool-metadata.ts
 msgid "Searching for \"{query}\"…"
 msgstr "Поиск «{query}»…"
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text for \"{pattern}\"…"
+msgstr "Ищу по тексту «{pattern}»…"
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text…"
+msgstr "Ищу по тексту…"
 
 #: src/lib/tool-metadata.ts
 msgid "Searching…"
@@ -6129,6 +6254,11 @@ msgstr "Биржевая диаграмма"
 #: src/components/ui/prompt-input.tsx
 msgid "Stop generating"
 msgstr "Остановить генерацию"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Stop searching {0}"
+msgstr "Не искать в {0}"
 
 #: src/components/ui/prompt-input.tsx
 msgid "Stopping"
@@ -7376,6 +7506,10 @@ msgstr "Обновить фразу восстановления?"
 msgid "Update your recovery phrase."
 msgstr "Обновите фразу восстановления."
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Updated"
+msgstr "Обновлено"
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Updated on another device"
 msgstr "Обновлено на другом устройстве"
@@ -7703,6 +7837,7 @@ msgid "Weather data provided by Open-Meteo.com"
 msgstr "Данные о погоде предоставлены Open-Meteo.com"
 
 #: src/fork/integrations/tool-display-descriptions.ts
+#: src/layout/sidebar/settings-sidebar.tsx
 msgid "Web search"
 msgstr "Поиск в сети"
 
