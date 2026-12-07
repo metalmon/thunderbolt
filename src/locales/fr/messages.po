@@ -110,6 +110,14 @@ msgstr[2] "# outils"
 #~ msgstr[0] ""
 #~ msgstr[1] ""
 
+#. placeholder {0}: folder.unreadable.length
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7BCould+not+be+read+%E2%80%94+%23+file%7D+other+%7BCould+not+be+read+%E2%80%94+%23+files%7D%7D&pluralize_on=0
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Could not be read — # file"
+msgid_plural "Could not be read — # files"
+msgstr[0] ""
+msgstr[1] ""
+
 #. placeholder {0}: pendingChat.messageCount
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+message.%7D+other+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+messages.%7D%7D&pluralize_on=0
 #: src/settings/preferences.tsx
@@ -466,6 +474,10 @@ msgstr "Ajouter et autoriser"
 #~ msgid "Add a connection"
 #~ msgstr ""
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Add a folder and the agent can search the documents in it — no cloud, no uploads."
+msgstr ""
+
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Add a model"
 msgstr ""
@@ -515,6 +527,10 @@ msgstr ""
 #: src/settings/connections/index.tsx
 msgid "Add failed"
 msgstr "Échec de l'ajout"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Add folder"
+msgstr ""
 
 #: src/skills/suggestion-chip.tsx
 msgid "Add instructions to chat"
@@ -1227,6 +1243,10 @@ msgstr "Vérification…"
 
 #: src/settings/models/add-provider-models.tsx
 msgid "Choose a connection"
+msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Choose a folder"
 msgstr ""
 
 #: src/components/chat/effort-selector/effort-selector.tsx
@@ -2397,6 +2417,10 @@ msgstr "Impossible de vérifier la connexion IA sécurisée. C'est généralemen
 msgid "Couldn't verify this device's approval. Select Check now to try again, or choose another option below."
 msgstr "Impossible de vérifier l'approbation de cet appareil. Sélectionnez « Vérifier maintenant » pour réessayer, ou choisissez une autre option ci-dessous."
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "counting…"
+msgstr ""
+
 #: src/projects/project-create-form.tsx
 #: src/search/palette/search-palette.tsx
 #: src/skills/skill-form.tsx
@@ -2875,6 +2899,10 @@ msgstr "Unité de distance"
 #: src/widgets/connect-integration/widget.tsx
 msgid "Do not ask again"
 msgstr "Ne plus demander"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Documents"
+msgstr ""
 
 #: src/widgets/ask/display.tsx
 #: src/widgets/ask/review.tsx
@@ -3387,8 +3415,30 @@ msgstr "Impossible de mettre à jour le serveur MCP"
 msgid "Failed to update the model."
 msgstr ""
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Fetch document"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Fetching the document…"
+msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+#: src/fork/integrations/tool-display-descriptions.ts
+#: src/layout/sidebar/settings-sidebar.tsx
+msgid "File search"
+msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+msgid "File search is only available in the desktop app"
+msgstr ""
+
 #: src/settings/connections/new-connection-picker.tsx
 msgid "Filter by type"
+msgstr ""
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Find documents"
 msgstr ""
 
 #: src/components/onboarding/onboarding-model-step.tsx
@@ -3418,6 +3468,14 @@ msgstr "Drapeaux"
 #: src/widgets/weather-forecast/lib.ts
 msgid "Foggy"
 msgstr "Brouillard"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Folder"
+msgstr ""
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Folder actions"
+msgstr ""
 
 #: src/fork/typography/chat-font-toggle.tsx
 msgid "Font for reading chat messages."
@@ -3739,6 +3797,10 @@ msgstr ""
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "Incluez le préfixe de version (par ex. /v1). Cliquez ensuite sur « Charger les modèles » pour remplir les sélecteurs ci-dessous."
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Indexing your folders…"
+msgstr ""
+
 #: src/content-view/object-sidebar-content.tsx
 msgid "Input"
 msgstr "Entrée"
@@ -4045,6 +4107,10 @@ msgstr "Se déconnecter"
 #: src/components/logout-modal.tsx
 msgid "Logging out…"
 msgstr "Déconnexion…"
+
+#: src/lib/tool-metadata.ts
+msgid "Looking for documents…"
+msgstr ""
 
 #: src/fork/typography/chat-font-toggle.tsx
 msgid "Lora"
@@ -4503,6 +4569,10 @@ msgstr ""
 msgid "No devices yet. Sign in with sync to see devices here."
 msgstr "Aucun appareil pour l'instant. Connectez-vous avec la synchronisation pour voir vos appareils ici."
 
+#: src/fork/file-search/settings/index.tsx
+msgid "No folders yet"
+msgstr ""
+
 #: src/components/ui/searchable-menu/searchable-menu.tsx
 msgid "No items found"
 msgstr "Aucun élément trouvé"
@@ -4676,6 +4746,10 @@ msgstr "Non affiché dans cet aperçu"
 msgid "Not tested"
 msgstr "Non testé"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "not yet"
+msgstr ""
+
 #. placeholder {0}: app.url
 #: src/mini-apps/mini-app-frame.tsx
 msgid "Nothing completed the handshake at {0}. Check that the app is running, and that it allows this origin in its <0>frame-ancestors</0>."
@@ -4783,7 +4857,9 @@ msgstr ""
 
 #. placeholder {0}: agent.name
 #. placeholder {0}: connection.name
+#. placeholder {0}: folder.name
 #: src/components/settings/agents/agent-row.tsx
+#: src/fork/file-search/settings/index.tsx
 #: src/settings/search/index.tsx
 msgid "Open {0}"
 msgstr ""
@@ -4827,6 +4903,10 @@ msgstr ""
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open External Link"
 msgstr "Ouvrir un lien externe"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Open folder"
+msgstr ""
 
 #: src/components/external-link-toggle-group.tsx
 #: src/content-view/sidebar-webview.tsx
@@ -4880,6 +4960,10 @@ msgstr ""
 #: src/components/settings/agents/thunderbolt-cli.tsx
 #~ msgid "Open Thunderbolt CLI"
 #~ msgstr "Ouvrir la CLI Thunderbolt"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Open Volt on your computer to let the agent search your own folders."
+msgstr ""
 
 #: src/settings/connections/new-connection-picker.tsx
 #~ msgid "OpenAI-compatible"
@@ -5308,6 +5392,10 @@ msgid "Read app"
 msgstr ""
 
 #: src/fork/integrations/tool-display-descriptions.ts
+msgid "Read document"
+msgstr ""
+
+#: src/fork/integrations/tool-display-descriptions.ts
 msgid "Read page"
 msgstr ""
 
@@ -5328,8 +5416,16 @@ msgid "Read, compose, and organize your emails."
 msgstr "Lire, rédiger et organiser vos e-mails."
 
 #: src/lib/tool-metadata.ts
+msgid "Reading {document}…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
 msgid "Reading {fileName}…"
 msgstr "Lecture de {fileName}…"
+
+#: src/lib/tool-metadata.ts
+msgid "Reading the document…"
+msgstr ""
 
 #: src/components/provider-authorization-result.tsx
 #~ msgid "Ready to continue"
@@ -5484,6 +5580,10 @@ msgstr ""
 #: src/projects/project-badge.tsx
 msgid "Remove from project"
 msgstr "Retirer du projet"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Remove from search"
+msgstr ""
 
 #: src/projects/emoji-picker.tsx
 msgid "Remove icon"
@@ -5785,7 +5885,6 @@ msgid "Scroll to bottom"
 msgstr "Défiler vers le bas"
 
 #: src/components/ui/page-search.tsx
-#: src/layout/sidebar/settings-sidebar.tsx
 #: src/layout/sidebar/sidebar-header-actions.tsx
 #: src/search/commands/navigation.ts
 #: src/search/palette/search-palette.tsx
@@ -5793,6 +5892,11 @@ msgstr "Défiler vers le bas"
 #: src/settings/search/index.tsx
 msgid "Search"
 msgstr "Rechercher"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Search {0}"
+msgstr ""
 
 #: src/search/palette/search-palette.tsx
 msgid "Search across chats, models, skills, agents, and more"
@@ -5896,6 +6000,10 @@ msgstr "Rechercher des compétences"
 msgid "Search tasks…"
 msgstr "Rechercher des tâches…"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search text"
+msgstr ""
+
 #: src/settings/search/index.tsx
 #~ msgid "Search through your Otari workspace"
 #~ msgstr ""
@@ -5918,8 +6026,24 @@ msgid "Searches the web and returns results with their sources."
 msgstr ""
 
 #: src/lib/tool-metadata.ts
+msgid "Searching files for \"{query}\"…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Searching files…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
 msgid "Searching for \"{query}\"…"
 msgstr "Recherche de « {query} »…"
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text for \"{pattern}\"…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text…"
+msgstr ""
 
 #: src/lib/tool-metadata.ts
 msgid "Searching…"
@@ -6497,6 +6621,11 @@ msgstr "Graphique boursier"
 #: src/components/ui/prompt-input.tsx
 msgid "Stop generating"
 msgstr "Arrêter la génération"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Stop searching {0}"
+msgstr ""
 
 #: src/components/ui/prompt-input.tsx
 msgid "Stopping"
@@ -7740,6 +7869,10 @@ msgstr ""
 msgid "Update your recovery phrase."
 msgstr ""
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Updated"
+msgstr ""
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Updated on another device"
 msgstr ""
@@ -8100,6 +8233,7 @@ msgid "Weather data provided by Open-Meteo.com"
 msgstr "Données météo fournies par Open-Meteo.com"
 
 #: src/fork/integrations/tool-display-descriptions.ts
+#: src/layout/sidebar/settings-sidebar.tsx
 msgid "Web search"
 msgstr ""
 

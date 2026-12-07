@@ -103,6 +103,14 @@ msgstr[1] "# tools"
 #~ msgstr[0] "Ask about it"
 #~ msgstr[1] "Ask about them"
 
+#. placeholder {0}: folder.unreadable.length
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7BCould+not+be+read+%E2%80%94+%23+file%7D+other+%7BCould+not+be+read+%E2%80%94+%23+files%7D%7D&pluralize_on=0
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Could not be read — # file"
+msgid_plural "Could not be read — # files"
+msgstr[0] "Could not be read — # file"
+msgstr[1] "Could not be read — # files"
+
 #. placeholder {0}: pendingChat.messageCount
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+message.%7D+other+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+messages.%7D%7D&pluralize_on=0
 #: src/settings/preferences.tsx
@@ -447,6 +455,10 @@ msgstr "Add & Authorize"
 #~ msgid "Add a connection"
 #~ msgstr "Add a connection"
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Add a folder and the agent can search the documents in it — no cloud, no uploads."
+msgstr "Add a folder and the agent can search the documents in it — no cloud, no uploads."
+
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Add a model"
 msgstr "Add a model"
@@ -496,6 +508,10 @@ msgstr "Add connection"
 #: src/settings/connections/index.tsx
 msgid "Add failed"
 msgstr "Add failed"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Add folder"
+msgstr "Add folder"
 
 #: src/skills/suggestion-chip.tsx
 msgid "Add instructions to chat"
@@ -1209,6 +1225,10 @@ msgstr "Checking…"
 #: src/settings/models/add-provider-models.tsx
 msgid "Choose a connection"
 msgstr "Choose a connection"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Choose a folder"
+msgstr "Choose a folder"
 
 #: src/components/chat/effort-selector/effort-selector.tsx
 #: src/components/otari-connection/otari-connection.tsx
@@ -2378,6 +2398,10 @@ msgstr "Couldn't verify the secure AI connection. This is usually temporary — 
 msgid "Couldn't verify this device's approval. Select Check now to try again, or choose another option below."
 msgstr "Couldn't verify this device's approval. Select Check now to try again, or choose another option below."
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "counting…"
+msgstr "counting…"
+
 #: src/projects/project-create-form.tsx
 #: src/search/palette/search-palette.tsx
 #: src/skills/skill-form.tsx
@@ -2856,6 +2880,10 @@ msgstr "Distance unit"
 #: src/widgets/connect-integration/widget.tsx
 msgid "Do not ask again"
 msgstr "Do not ask again"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Documents"
+msgstr "Documents"
 
 #: src/widgets/ask/display.tsx
 #: src/widgets/ask/review.tsx
@@ -3368,9 +3396,31 @@ msgstr "Failed to update MCP server"
 msgid "Failed to update the model."
 msgstr "Failed to update the model."
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Fetch document"
+msgstr "Fetch document"
+
+#: src/lib/tool-metadata.ts
+msgid "Fetching the document…"
+msgstr "Fetching the document…"
+
+#: src/fork/file-search/settings/index.tsx
+#: src/fork/integrations/tool-display-descriptions.ts
+#: src/layout/sidebar/settings-sidebar.tsx
+msgid "File search"
+msgstr "File search"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "File search is only available in the desktop app"
+msgstr "File search is only available in the desktop app"
+
 #: src/settings/connections/new-connection-picker.tsx
 msgid "Filter by type"
 msgstr "Filter by type"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Find documents"
+msgstr "Find documents"
 
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Finish connecting in your browser, then paste the authorization code here."
@@ -3399,6 +3449,14 @@ msgstr "Flags"
 #: src/widgets/weather-forecast/lib.ts
 msgid "Foggy"
 msgstr "Foggy"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Folder"
+msgstr "Folder"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Folder actions"
+msgstr "Folder actions"
 
 #: src/fork/typography/chat-font-toggle.tsx
 msgid "Font for reading chat messages."
@@ -3720,6 +3778,10 @@ msgstr "In your own words: what were you trying to do, and what did the agent do
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Indexing your folders…"
+msgstr "Indexing your folders…"
+
 #: src/content-view/object-sidebar-content.tsx
 msgid "Input"
 msgstr "Input"
@@ -4026,6 +4088,10 @@ msgstr "Log out"
 #: src/components/logout-modal.tsx
 msgid "Logging out…"
 msgstr "Logging out…"
+
+#: src/lib/tool-metadata.ts
+msgid "Looking for documents…"
+msgstr "Looking for documents…"
 
 #: src/fork/typography/chat-font-toggle.tsx
 msgid "Lora"
@@ -4484,6 +4550,10 @@ msgstr "No connections yet"
 msgid "No devices yet. Sign in with sync to see devices here."
 msgstr "No devices yet. Sign in with sync to see devices here."
 
+#: src/fork/file-search/settings/index.tsx
+msgid "No folders yet"
+msgstr "No folders yet"
+
 #: src/components/ui/searchable-menu/searchable-menu.tsx
 msgid "No items found"
 msgstr "No items found"
@@ -4657,6 +4727,10 @@ msgstr "Not shown in this preview"
 msgid "Not tested"
 msgstr "Not tested"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "not yet"
+msgstr "not yet"
+
 #. placeholder {0}: app.url
 #: src/mini-apps/mini-app-frame.tsx
 msgid "Nothing completed the handshake at {0}. Check that the app is running, and that it allows this origin in its <0>frame-ancestors</0>."
@@ -4764,7 +4838,9 @@ msgstr "Open"
 
 #. placeholder {0}: agent.name
 #. placeholder {0}: connection.name
+#. placeholder {0}: folder.name
 #: src/components/settings/agents/agent-row.tsx
+#: src/fork/file-search/settings/index.tsx
 #: src/settings/search/index.tsx
 msgid "Open {0}"
 msgstr "Open {0}"
@@ -4808,6 +4884,10 @@ msgstr "Open app"
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open External Link"
 msgstr "Open External Link"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Open folder"
+msgstr "Open folder"
 
 #: src/components/external-link-toggle-group.tsx
 #: src/content-view/sidebar-webview.tsx
@@ -4861,6 +4941,10 @@ msgstr "Open Volt"
 #: src/components/settings/agents/thunderbolt-cli.tsx
 #~ msgid "Open Thunderbolt CLI"
 #~ msgstr "Open Thunderbolt CLI"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Open Volt on your computer to let the agent search your own folders."
+msgstr "Open Volt on your computer to let the agent search your own folders."
 
 #: src/settings/connections/new-connection-picker.tsx
 #~ msgid "OpenAI-compatible"
@@ -5289,6 +5373,10 @@ msgid "Read app"
 msgstr "Read app"
 
 #: src/fork/integrations/tool-display-descriptions.ts
+msgid "Read document"
+msgstr "Read document"
+
+#: src/fork/integrations/tool-display-descriptions.ts
 msgid "Read page"
 msgstr "Read page"
 
@@ -5309,8 +5397,16 @@ msgid "Read, compose, and organize your emails."
 msgstr "Read, compose, and organize your emails."
 
 #: src/lib/tool-metadata.ts
+msgid "Reading {document}…"
+msgstr "Reading {document}…"
+
+#: src/lib/tool-metadata.ts
 msgid "Reading {fileName}…"
 msgstr "Reading {fileName}…"
+
+#: src/lib/tool-metadata.ts
+msgid "Reading the document…"
+msgstr "Reading the document…"
 
 #: src/components/provider-authorization-result.tsx
 #~ msgid "Ready to continue"
@@ -5465,6 +5561,10 @@ msgstr "Remove connection"
 #: src/projects/project-badge.tsx
 msgid "Remove from project"
 msgstr "Remove from project"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Remove from search"
+msgstr "Remove from search"
 
 #: src/projects/emoji-picker.tsx
 msgid "Remove icon"
@@ -5766,7 +5866,6 @@ msgid "Scroll to bottom"
 msgstr "Scroll to bottom"
 
 #: src/components/ui/page-search.tsx
-#: src/layout/sidebar/settings-sidebar.tsx
 #: src/layout/sidebar/sidebar-header-actions.tsx
 #: src/search/commands/navigation.ts
 #: src/search/palette/search-palette.tsx
@@ -5774,6 +5873,11 @@ msgstr "Scroll to bottom"
 #: src/settings/search/index.tsx
 msgid "Search"
 msgstr "Search"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Search {0}"
+msgstr "Search {0}"
 
 #: src/search/palette/search-palette.tsx
 msgid "Search across chats, models, skills, agents, and more"
@@ -5877,6 +5981,10 @@ msgstr "Search skills"
 msgid "Search tasks…"
 msgstr "Search tasks…"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search text"
+msgstr "Search text"
+
 #: src/settings/search/index.tsx
 #~ msgid "Search through your Otari workspace"
 #~ msgstr "Search through your Otari workspace"
@@ -5899,8 +6007,24 @@ msgid "Searches the web and returns results with their sources."
 msgstr "Searches the web and returns results with their sources."
 
 #: src/lib/tool-metadata.ts
+msgid "Searching files for \"{query}\"…"
+msgstr "Searching files for \"{query}\"…"
+
+#: src/lib/tool-metadata.ts
+msgid "Searching files…"
+msgstr "Searching files…"
+
+#: src/lib/tool-metadata.ts
 msgid "Searching for \"{query}\"…"
 msgstr "Searching for \"{query}\"…"
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text for \"{pattern}\"…"
+msgstr "Searching the text for \"{pattern}\"…"
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text…"
+msgstr "Searching the text…"
 
 #: src/lib/tool-metadata.ts
 msgid "Searching…"
@@ -6478,6 +6602,11 @@ msgstr "Stock chart"
 #: src/components/ui/prompt-input.tsx
 msgid "Stop generating"
 msgstr "Stop generating"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Stop searching {0}"
+msgstr "Stop searching {0}"
 
 #: src/components/ui/prompt-input.tsx
 msgid "Stopping"
@@ -7721,6 +7850,10 @@ msgstr "Update your recovery phrase?"
 msgid "Update your recovery phrase."
 msgstr "Update your recovery phrase."
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Updated"
+msgstr "Updated"
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Updated on another device"
 msgstr "Updated on another device"
@@ -8081,6 +8214,7 @@ msgid "Weather data provided by Open-Meteo.com"
 msgstr "Weather data provided by Open-Meteo.com"
 
 #: src/fork/integrations/tool-display-descriptions.ts
+#: src/layout/sidebar/settings-sidebar.tsx
 msgid "Web search"
 msgstr "Web search"
 
