@@ -3625,6 +3625,10 @@ msgstr "Своими словами: что вы пытались сделать
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "Укажите префикс версии (напр. /v1). Затем нажмите «Загрузить модели», чтобы заполнить списки ниже."
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Indexing disabled"
+msgstr "Индексация отключена"
+
 #: src/fork/file-search/settings/index.tsx
 msgid "Indexing your folders…"
 msgstr "Индексирую папки…"
@@ -4528,8 +4532,8 @@ msgid "Not now"
 msgstr "Не сейчас"
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "Not searched"
-msgstr "Не ищется"
+#~ msgid "Not searched"
+#~ msgstr "Не ищется"
 
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"
