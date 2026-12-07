@@ -19,6 +19,7 @@ import { PageCreateAction } from '@/components/ui/page-create-action'
 import { PageHeader } from '@/components/ui/page-header'
 import { Switch } from '@/components/ui/switch'
 import { FolderCard } from './folder-card'
+import { FolderForm } from './folder-form'
 import { useFileSearchSettingsState } from './use-file-search-settings'
 
 /**
@@ -35,7 +36,7 @@ const FileSearchSettingsPage = () => {
       <div className="min-w-0 flex-1 overflow-hidden">
         <SettingsListPane className="gap-6 md:pb-12">
           <PageHeader title={t`File search`}>
-            {page.available && <PageCreateAction label={t`Add folder`} onClick={() => void page.choose()} />}
+            {page.available && <PageCreateAction label={t`Add folder`} onClick={page.openCreate} />}
           </PageHeader>
           {/* One line for the whole pass: indexing walks every folder in a single
               process, so a line per folder would be a lie about what is running. */}
@@ -63,7 +64,7 @@ const FileSearchSettingsPage = () => {
                 title={t`No folders yet`}
                 description={t`Add a folder and the agent can search the documents in it — no cloud, no uploads.`}
                 action={
-                  <Button onClick={() => void page.choose()}>
+                  <Button onClick={page.openCreate}>
                     <Trans>Choose a folder</Trans>
                   </Button>
                 }
@@ -96,13 +97,34 @@ const FileSearchSettingsPage = () => {
           </SettingsListBody>
         </SettingsListPane>
       </div>
-      <DetailPanelSurface open={selected !== null} onClose={page.closeCard}>
-        {selected && (
-          // Keyed by folder: without it the "could not be read" list stays
-          // expanded when the user opens a different folder's card.
+      <DetailPanelSurface
+        open={page.form !== null || selected !== null}
+        onClose={page.form !== null ? page.closeForm : page.closeCard}
+      >
+        {page.form === 'create' && (
+          <FolderForm
+            mode="create"
+            busy={page.busy}
+            refusal={page.refusal}
+            onSubmit={(values) => void page.submitCreate(values)}
+            onClose={page.closeForm}
+          />
+        )}
+        {page.form === 'rename' && selected && (
+          <FolderForm
+            mode="rename"
+            initialName={selected.name}
+            busy={page.busy}
+            refusal={page.refusal}
+            onSubmit={(values) => void page.submitRename(values)}
+            onClose={page.closeForm}
+          />
+        )}
+        {page.form === null && selected && (
           <FolderCard
             key={selected.label}
             folder={selected}
+            onRename={page.openRename}
             onRemove={() => void page.remove(selected.label)}
             onClose={page.closeCard}
           />

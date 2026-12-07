@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import * as core from '@tauri-apps/api/core'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import type { FolderView } from '../folders-store'
 import { useFileSearchFoldersStore } from '../folders-store'
@@ -65,6 +65,15 @@ describe('the file-search settings page', () => {
     show([])
 
     expect(screen.getByRole('button', { name: /choose a folder/i })).toBeTruthy()
+  })
+
+  it('«плюс» открывает панель с двумя полями, а не системный диалог', () => {
+    show([folder()])
+
+    fireEvent.click(screen.getByRole('button', { name: /add folder/i }))
+
+    expect(screen.getByLabelText(/name/i)).toBeTruthy()
+    expect(screen.getByLabelText(/path/i)).toBeTruthy()
   })
 
   it('на платформе без этих команд говорит об этом, а не предлагает добавить папку', () => {

@@ -45,6 +45,8 @@ fn load_folders(state_base: &Path) -> Vec<FolderSpec> {
             stored
                 .into_iter()
                 .map(|folder| FolderSpec {
+                    // A list written before names existed calls each folder by its label.
+                    name: folder.name.unwrap_or_else(|| folder.label.clone()),
                     label: folder.label,
                     path: folder.path,
                     enabled: folder.enabled,
@@ -62,6 +64,7 @@ fn save_folders(state_base: &Path, folders: &[FolderSpec]) {
         .iter()
         .map(|folder| StoredFolder {
             label: folder.label.clone(),
+            name: Some(folder.name.clone()),
             path: folder.path.clone(),
             enabled: folder.enabled,
         })
@@ -76,6 +79,8 @@ fn save_folders(state_base: &Path, folders: &[FolderSpec]) {
 #[derive(serde::Serialize, serde::Deserialize)]
 struct StoredFolder {
     label: String,
+    #[serde(default)]
+    name: Option<String>,
     path: PathBuf,
     enabled: bool,
 }
@@ -191,7 +196,7 @@ impl FileSearch {
             .iter()
             .map(|folder| FolderView {
                 label: folder.label.clone(),
-                name: folder.label.clone(),
+                name: folder.name.clone(),
                 path: folder.path.display().to_string(),
                 enabled: folder.enabled,
                 // Per folder, not per corpus: one shared number had every card
@@ -218,7 +223,7 @@ impl FileSearch {
         save_folders(&self.state_base, &folders);
         Ok(FolderView {
             label: spec.label.clone(),
-            name: spec.label,
+            name: spec.name,
             path: spec.path.display().to_string(),
             enabled: true,
             documents: None,
@@ -285,6 +290,24 @@ impl FileSearch {
         self.documents.lock().unwrap().clear();
         *self.updated_at.lock().unwrap() = None;
         self.unreadable.lock().unwrap().clear();
+        Ok(())
+    }
+
+    /// Give the folder the name the person wants on its card. The LABEL is not
+    /// touched: it prefixes every `путь#номер` the model prints, so renaming it
+    /// would invalidate every reference already in the conversation.
+    pub fn rename(&self, label: &str, name: &str) -> Result<(), String> {
+        let mut folders = self.folders.lock().unwrap();
+        let folder = folders
+            .iter_mut()
+            .find(|folder| folder.label == label)
+            .ok_or_else(|| format!("no folder labelled {label}"))?;
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(String::from("a folder needs a name"));
+        }
+        folder.name = name.to_owned();
+        save_folders(&self.state_base, &folders);
         Ok(())
     }
 

@@ -49,7 +49,9 @@ type FileSearchFoldersState = {
   failure: string | null
   /** Read both the list and the pass from the native side. */
   reload: () => Promise<void>
-  add: (path: string) => Promise<void>
+  add: (path: string, name?: string) => Promise<void>
+  /** The card's name only. The label, which every reference carries, stays. */
+  rename: (label: string, name: string) => Promise<void>
   remove: (label: string) => Promise<void>
   setEnabled: (label: string, enabled: boolean) => Promise<void>
 }
@@ -81,8 +83,15 @@ export const useFileSearchFoldersStore = create<FileSearchFoldersState>((set, ge
       set({ folders: [], status: idle, available: !absent, failure: absent ? null : message })
     }
   },
-  add: async (path) => {
-    await invoke('file_search_add', { path })
+  add: async (path, name) => {
+    const view = await invoke<FolderView>('file_search_add', { path })
+    if (name && name.trim() && name.trim() !== view.name) {
+      await invoke('file_search_rename', { label: view.label, name: name.trim() })
+    }
+    await get().reload()
+  },
+  rename: async (label, name) => {
+    await invoke('file_search_rename', { label, name })
     await get().reload()
   },
   remove: async (label) => {

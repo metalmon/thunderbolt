@@ -95,6 +95,17 @@ pub async fn file_search_query(
         .map_err(|error| error.to_string())?
 }
 
+/// Rename a folder's card. No pass follows: the LABEL is what the index and
+/// every printed reference are keyed on, and that is untouched.
+#[tauri::command]
+pub fn file_search_rename(
+    search: State<'_, FileSearchState>,
+    label: String,
+    name: String,
+) -> Result<(), String> {
+    search.rename(&label, &name)
+}
+
 /// Documents by name, extension or recency — the one retrieval that does not
 /// read inside a document.
 #[tauri::command]
@@ -369,6 +380,48 @@ mod tests {
             folders[1].documents,
             Some(1),
             "карточка считает чужие документы"
+        );
+    }
+
+    #[test]
+    fn a_folder_can_be_renamed_without_moving_the_references_the_model_prints() {
+        let corpus = corpus_with("note.txt", "текст");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+        let view = search.add(corpus.path()).unwrap();
+
+        search.rename(&view.label, "Договоры 2026").unwrap();
+
+        let folders = search.folders();
+        assert_eq!(
+            folders[0].name, "Договоры 2026",
+            "имя на карточке не изменилось"
+        );
+        assert_eq!(
+            folders[0].label, view.label,
+            "метка поехала, а по ней построены все ссылки"
+        );
+
+        // И переживает перезапуск, как сами папки.
+        let again = FileSearch::new(state.path().to_path_buf());
+        assert_eq!(
+            again.folders()[0].name,
+            "Договоры 2026",
+            "имя не пережило перезапуск"
+        );
+    }
+
+    #[test]
+    fn a_folder_added_without_a_name_is_called_by_its_directory() {
+        let corpus = corpus_with("note.txt", "текст");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+
+        let view = search.add(corpus.path()).unwrap();
+
+        assert_eq!(
+            view.name, view.label,
+            "без имени карточка должна звать папку её каталогом"
         );
     }
 

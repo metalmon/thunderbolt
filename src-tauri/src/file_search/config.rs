@@ -13,15 +13,21 @@ use std::path::{Component, Path, PathBuf};
 /// One folder the user named for file search, as glossa's `--root LABEL=PATH`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FolderSpec {
+    /// Stable key and the prefix of every document reference. Never changes:
+    /// the model prints it, and a renamed label would move every reference.
     pub label: String,
+    /// What the person calls this folder. Theirs to edit; starts as the label.
+    pub name: String,
     pub path: PathBuf,
     pub enabled: bool,
 }
 
 impl FolderSpec {
     pub fn new(label: impl Into<String>, path: impl Into<PathBuf>) -> Self {
+        let label = label.into();
         Self {
-            label: label.into(),
+            name: label.clone(),
+            label,
             path: path.into(),
             enabled: true,
         }
