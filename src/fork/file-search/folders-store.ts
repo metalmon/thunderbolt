@@ -84,10 +84,13 @@ export const useFileSearchFoldersStore = create<FileSearchFoldersState>((set, ge
     }
   },
   add: async (path, name) => {
-    const view = await invoke<FolderView>('file_search_add', { path })
-    if (name && name.trim() && name.trim() !== view.name) {
-      await invoke('file_search_rename', { label: view.label, name: name.trim() })
-    }
+    // The name goes in WITH the folder, not as a rename after it. It becomes the
+    // label — the prefix of every document key — and glossa fixes a label at
+    // creation: changing one later rewrites every key and breaks the grounding
+    // built under the old form (its configuration.md, "Corpus roots and document
+    // keys"). Added first and renamed second, the corpus was indexed under the
+    // directory's own name and the person's name stayed a caption.
+    await invoke<FolderView>('file_search_add', { path, name: name?.trim() || null })
     await get().reload()
   },
   rename: async (label, name) => {

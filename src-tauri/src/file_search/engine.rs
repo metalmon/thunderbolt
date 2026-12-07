@@ -27,7 +27,7 @@ mod tests {
         .unwrap();
         let state = tempfile::tempdir().unwrap();
 
-        let engine = Engine::open(&[FolderSpec::new("docs", corpus.path())], state.path()).unwrap();
+        let engine = Engine::open(&[FolderSpec::new("docs", "docs", corpus.path())], state.path()).unwrap();
         engine.refresh().unwrap();
 
         assert!(engine
@@ -41,7 +41,7 @@ mod tests {
         std::fs::write(corpus.path().join("ведомость.txt"), "содержимое неважно").unwrap();
         std::fs::write(corpus.path().join("чертёж.txt"), "тоже неважно").unwrap();
         let state = tempfile::tempdir().unwrap();
-        let folders = vec![FolderSpec::new("К", corpus.path())];
+        let folders = vec![FolderSpec::new("К", "К", corpus.path())];
         let engine = Engine::open(&folders, state.path()).unwrap();
         engine.refresh().unwrap();
 
@@ -58,7 +58,7 @@ mod tests {
         let corpus = tempfile::tempdir().unwrap();
         std::fs::write(corpus.path().join("note.txt"), "обычный текст").unwrap();
         let state = tempfile::tempdir().unwrap();
-        let folders = vec![FolderSpec::new("К", corpus.path())];
+        let folders = vec![FolderSpec::new("К", "К", corpus.path())];
         let engine = Engine::open(&folders, state.path()).unwrap();
         engine.refresh().unwrap();
 
@@ -105,7 +105,7 @@ mod tests {
         std::fs::write(corpus.path().join("note.txt"), "текст").unwrap();
         let state = tempfile::tempdir().unwrap();
 
-        let engine = Engine::open(&[FolderSpec::new("docs", corpus.path())], state.path()).unwrap();
+        let engine = Engine::open(&[FolderSpec::new("docs", "docs", corpus.path())], state.path()).unwrap();
         engine.refresh().unwrap();
 
         assert!(
@@ -123,7 +123,7 @@ mod tests {
         let corpus = tempfile::tempdir().unwrap();
         std::fs::write(corpus.path().join("note.txt"), "перпендикулярности").unwrap();
         let state = tempfile::tempdir().unwrap();
-        let mut folder = FolderSpec::new("docs", corpus.path());
+        let mut folder = FolderSpec::new("docs", "docs", corpus.path());
         folder.enabled = false;
 
         let engine = Engine::open(&[folder], state.path()).unwrap();
@@ -140,7 +140,7 @@ mod tests {
         let corpus = tempfile::tempdir().unwrap();
         std::fs::write(corpus.path().join("note.txt"), "текст").unwrap();
         let state = tempfile::tempdir().unwrap();
-        let engine = Engine::open(&[FolderSpec::new("docs", corpus.path())], state.path()).unwrap();
+        let engine = Engine::open(&[FolderSpec::new("docs", "docs", corpus.path())], state.path()).unwrap();
         engine.refresh().unwrap();
 
         drop(corpus);
