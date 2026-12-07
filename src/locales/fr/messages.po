@@ -3438,7 +3438,19 @@ msgid "Filter by type"
 msgstr ""
 
 #: src/fork/integrations/tool-display-descriptions.ts
+msgid "Find by name"
+msgstr ""
+
+#: src/fork/integrations/tool-display-descriptions.ts
 msgid "Find documents"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Finding documents named \"{name}\"…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Finding documents…"
 msgstr ""
 
 #: src/components/onboarding/onboarding-model-step.tsx
