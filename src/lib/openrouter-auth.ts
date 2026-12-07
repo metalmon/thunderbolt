@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { getAppName } from '@/lib/branding-selectors'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -86,7 +87,9 @@ const buildAuthorizationUrl = (
   const url = new URL(authorizationEndpoint)
   url.searchParams.set('code_challenge', challenge)
   url.searchParams.set('code_challenge_method', 'S256')
-  url.searchParams.set('key_label', 'Thunderbolt')
+  // The label OpenRouter shows on its consent screen and stores on the key: it
+  // must be OUR name, not upstream's. Non-React accessor — this is not a hook.
+  url.searchParams.set('key_label', getAppName())
   if (callbackUrl) {
     url.searchParams.set('callback_url', callbackUrl)
   }

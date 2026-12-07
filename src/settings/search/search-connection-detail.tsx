@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { useAppName } from '@/lib/branding-selectors'
 import { Trans } from '@lingui/react/macro'
 import { Settings2 } from 'lucide-react'
 import { Link } from 'react-router'
@@ -24,9 +25,10 @@ export const SearchConnectionDetail = ({
   searchAvailable: boolean
   onClose: () => void
 }) => {
+  const appName = useAppName()
   return (
     <DetailPanel
-      title={connection?.name ?? 'Thunderbolt'}
+      title={connection?.name ?? appName}
       icon={
         connection ? (
           <ProviderConnectionIcon provider={connection.provider} />

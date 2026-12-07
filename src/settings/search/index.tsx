@@ -7,6 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from 'react-router'
 import { useState } from 'react'
 import { Search } from 'lucide-react'
+import { useAppName } from '@/lib/branding-selectors'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageSearch } from '@/components/ui/page-search'
@@ -36,6 +37,7 @@ import { useSearchSettingsState } from './use-search-settings-state'
 
 const SearchSettingsPage = () => {
   const { t } = useLingui()
+  const appName = useAppName()
   const { openCreateItem } = useCreateItem()
   const page = useSearchSettingsState()
   const [search, setSearch] = useState('')
@@ -43,7 +45,7 @@ const SearchSettingsPage = () => {
   const filteredConnections = page.connections.filter((connection) =>
     `${connection.name} ${getProviderDefinition(connection.provider).name}`.toLowerCase().includes(query),
   )
-  const showCloud = page.cloudVisible && 'thunderbolt'.includes(query)
+  const showCloud = page.cloudVisible && appName.toLowerCase().includes(query)
   const authorization = useProviderAuthorization({ resumeReturn: false, onConnected: (id) => page.setPanel(id) })
   const adding = providerDefinitions.find(
     (provider) => page.panel === `add:${provider.id}` && (provider.id !== 'otari' || page.otariEnabled),
@@ -124,7 +126,7 @@ const SearchSettingsPage = () => {
             {showCloud && (
               <SettingsSelectableRow
                 contextMenu={{}}
-                title="Thunderbolt"
+                title={appName}
                 ariaLabel={t`Open Thunderbolt`}
                 isSelected={page.panel === 'cloud'}
                 onSelect={() => selectPanel('cloud')}

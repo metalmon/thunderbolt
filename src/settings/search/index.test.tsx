@@ -302,7 +302,8 @@ it('filters named connections and cloud search, and clears the filter', async ()
     expect(screen.queryByRole('button', { name: 'Open Private workspace' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Open Thunderbolt' })).toBeNull()
   }
-  fireEvent.change(input, { target: { value: 'Thunderbolt' } })
+  // The cloud row is titled with the app's own name now, so that is what filters it.
+  fireEvent.change(input, { target: { value: 'Вольт' } })
   await act(async () => {
     await getClock().tickAsync(100)
   })
