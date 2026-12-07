@@ -22,7 +22,7 @@ import { attachmentRefsFromSources } from '@/fork/citations/attachment-sources'
 import { DeliveredFilesGroup } from '@/fork/zeroclaw/delivered-file-card'
 import {
   type DeliveredFileRef,
-  type DeliveredFilesOutput,
+  deliveredFilesOf,
   toolPartHasDeliveredFiles,
 } from '@/fork/zeroclaw/outbound-resource-blob'
 import { useCollapseReasoning } from '@/fork/reasoning/use-collapse-reasoning'
@@ -80,9 +80,16 @@ const partKind = (part: GroupedUIPart): string => (part.type === 'dynamic-tool' 
 const isDeliveredToolPart = (part: GroupedUIPart): boolean =>
   partKind(part) === 'tool' && toolPartHasDeliveredFiles(part as ToolOrDynamicToolUIPart)
 
-/** The delivered files a tool part carries, or [] when it carries none. */
+/**
+ * The delivered files a tool part carries, or [] when it carries none.
+ *
+ * ⚠ Goes through `deliveredFilesOf` rather than casting `part.output`: the Pi
+ * harness and a remote ACP agent both return a tool result inside
+ * `{ content, details }`, so the cast read `undefined.deliveredFiles` on exactly
+ * the lanes this feature runs in. See the reader for the full account.
+ */
 const deliveredFilesOfPart = (part: GroupedUIPart): DeliveredFileRef[] =>
-  isDeliveredToolPart(part) ? ((part as ToolOrDynamicToolUIPart).output as DeliveredFilesOutput).deliveredFiles : []
+  isDeliveredToolPart(part) ? deliveredFilesOf(part as ToolOrDynamicToolUIPart) : []
 
 /**
  * Converts grouped message parts into React elements for rendering.
