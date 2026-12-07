@@ -13,6 +13,12 @@ describe('forkToolDisplayName', () => {
     }
   })
 
+  it('называет встроенные инструменты, а не отдаёт их английскому форматтеру', () => {
+    for (const name of ['read_memory', 'save_memory', 'run_office_script', 'get_current_weather']) {
+      expect(forkToolDisplayName(name, i18n)).toBeTruthy()
+    }
+  })
+
   it('инструмент, пришедший извне, остаётся на откуп форматтеру', () => {
     expect(forkToolDisplayName('some_mcp_tool', i18n)).toBeUndefined()
   })
