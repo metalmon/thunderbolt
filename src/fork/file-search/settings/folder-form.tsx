@@ -4,6 +4,7 @@
 
 import { Trans, useLingui } from '@lingui/react/macro'
 import { open } from '@tauri-apps/plugin-dialog'
+import { FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 
 import { DetailPanel } from '@/components/detail-panel'
@@ -98,11 +99,13 @@ export const FolderForm = ({
               <Button
                 type="button"
                 variant="outline"
+                size="icon"
                 className="shrink-0"
+                aria-label={t`Choose a folder`}
                 disabled={busy}
                 onClick={() => void browse()}
               >
-                <Trans>Choose…</Trans>
+                <FolderOpen />
               </Button>
             </div>
           </div>
