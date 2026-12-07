@@ -4,12 +4,11 @@
 
 import { Trans, useLingui } from '@lingui/react/macro'
 import { open } from '@tauri-apps/plugin-dialog'
-import { Folder } from 'lucide-react'
 import { useState } from 'react'
 
 import { DetailPanel } from '@/components/detail-panel'
-import { IconTile } from '@/components/settings/icon-tile'
 import { Button } from '@/components/ui/button'
+import { FormFooter } from '@/components/ui/form-footer'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -57,15 +56,7 @@ export const FolderForm = ({
   }
 
   return (
-    <DetailPanel
-      title={creating ? t`Add folder` : t`Rename folder`}
-      icon={
-        <IconTile>
-          <Folder className="size-5" aria-hidden="true" />
-        </IconTile>
-      }
-      onClose={onClose}
-    >
+    <DetailPanel title={creating ? t`Add folder` : t`Rename folder`} onClose={onClose}>
       <form
         className="flex flex-1 flex-col gap-4"
         onSubmit={(event) => {
@@ -93,9 +84,10 @@ export const FolderForm = ({
             <Label htmlFor="folder-path">
               <Trans>Path</Trans>
             </Label>
-            <div className="flex gap-2">
+            <div className="flex w-full items-center gap-2">
               <Input
                 id="folder-path"
+                className="flex-1"
                 value={path}
                 onChange={(event) => setPath(event.target.value)}
                 placeholder={t`Choose a folder on this computer`}
@@ -103,16 +95,27 @@ export const FolderForm = ({
                 disabled={busy}
                 autoComplete="off"
               />
-              <Button type="button" variant="outline" disabled={busy} onClick={() => void browse()}>
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0"
+                disabled={busy}
+                onClick={() => void browse()}
+              >
                 <Trans>Choose…</Trans>
               </Button>
             </div>
           </div>
         )}
         {refusal && <p className="text-[length:var(--font-size-sm)] text-destructive">{refusal}</p>}
-        <Button type="submit" className="self-start" disabled={busy || !name.trim() || (creating && !path.trim())}>
-          {creating ? <Trans>Add</Trans> : <Trans>Save</Trans>}
-        </Button>
+        <FormFooter>
+          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button type="submit" isLoading={busy} disabled={busy || !name.trim() || (creating && !path.trim())}>
+            {creating ? <Trans>Add</Trans> : <Trans>Save</Trans>}
+          </Button>
+        </FormFooter>
       </form>
     </DetailPanel>
   )
