@@ -53,11 +53,18 @@ impl Engine {
         let roots: Vec<Root> = folders
             .iter()
             .filter(|folder| folder.enabled)
-            .map(|folder| Root { label: folder.label.clone(), path: folder.path.clone() })
+            .map(|folder| Root {
+                label: folder.label.clone(),
+                path: folder.path.clone(),
+            })
             .collect();
         std::fs::create_dir_all(state_base)?;
         let index = DocIndex::open_or_create_at(&roots, state_base)?;
-        Ok(Engine { index, roots, state_base: state_base.to_path_buf() })
+        Ok(Engine {
+            index,
+            roots,
+            state_base: state_base.to_path_buf(),
+        })
     }
 
     /// Bring the index up to date with the disk. Cheap when nothing changed —
@@ -92,13 +99,31 @@ impl Engine {
     /// `reference` is the `path#n` token search and grep print; `tools::read`
     /// parses the anchor itself, which is why no ordinal is passed separately.
     pub fn read(&self, reference: &str) -> anyhow::Result<String> {
-        let out = tools::read(&self.state_base, &self.index, None, reference, 1, false, &TraceLog::disabled());
+        let out = tools::read(
+            &self.state_base,
+            &self.index,
+            None,
+            reference,
+            1,
+            false,
+            &TraceLog::disabled(),
+        );
         Ok(out.text)
     }
 
     pub fn grep(&self, pattern: &str, max_count: usize) -> anyhow::Result<String> {
-        let opts = GrepOpts { max_count: Some(max_count), ..GrepOpts::default() }.with_default_context();
-        let out = tools::grep(&self.state_base, &self.index, pattern, &opts, &TraceLog::disabled());
+        let opts = GrepOpts {
+            max_count: Some(max_count),
+            ..GrepOpts::default()
+        }
+        .with_default_context();
+        let out = tools::grep(
+            &self.state_base,
+            &self.index,
+            pattern,
+            &opts,
+            &TraceLog::disabled(),
+        );
         Ok(out.text)
     }
 
@@ -110,10 +135,13 @@ impl Engine {
     /// graph tools, so a reference can only be a document path.
     pub fn source_file(&self, reference: &str, max_bytes: u64) -> anyhow::Result<SourceFile> {
         let out = tools::get_source_file(&self.index, None, reference, None, max_bytes, false);
-        let file = out
-            .file
-            .ok_or_else(|| anyhow::anyhow!("{}", out.text))?;
-        Ok(SourceFile { note: out.text, name: file.filename, mime: file.mime, bytes: file.bytes })
+        let file = out.file.ok_or_else(|| anyhow::anyhow!("{}", out.text))?;
+        Ok(SourceFile {
+            note: out.text,
+            name: file.filename,
+            mime: file.mime,
+            bytes: file.bytes,
+        })
     }
 
     fn glossa_dir(&self) -> PathBuf {
@@ -130,7 +158,10 @@ pub fn advertised_tool_names() -> Vec<&'static str> {
         verify_available: false,
         no_source_file: false,
         no_image: true,
-        features: FeatureSet { notebook: false, constraint: false },
+        features: FeatureSet {
+            notebook: false,
+            constraint: false,
+        },
     };
     let mut names: Vec<&'static str> = available_names(&ctx).into_iter().collect();
     names.sort_unstable();
