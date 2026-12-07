@@ -154,7 +154,7 @@ export const ContentViewProvider = ({
       const title =
         content.type === 'dynamic-tool'
           ? getMcpToolDisplay(toolName, mcpTools, content.title).displayName
-          : getToolMetadataSync(toolName, content.input).displayName
+          : (content.title ?? getToolMetadataSync(toolName, content.input).displayName)
       const input =
         content.input ?? (content.state === 'output-error' && 'rawInput' in content ? content.rawInput : undefined)
       // Surface the error text when a tool failed; otherwise show its output.

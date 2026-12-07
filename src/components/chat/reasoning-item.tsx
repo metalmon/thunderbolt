@@ -54,7 +54,14 @@ const getToolItemData = (
   }
 
   const metadata = getToolMetadataSync(toolName)
-  return { Icon: metadata.icon || DotIcon, displayName: metadata.displayName, isLoading }
+  // ⚠ Fork: a tool that named itself wins over the curated table. A Mini App's
+  // tools arrive as TYPED `tool-app_<name>` parts and the table has no entry for
+  // them, so this fell through to the English title-caser — "App Look At Drawing"
+  // in the middle of a Russian conversation. The app DOES name them
+  // (`annotations.title`, which the approval prompt already shows), and the AI SDK
+  // puts that name on the part: `parseToolCall` sets `title` for typed and dynamic
+  // calls alike. Only this reader was not asking for it.
+  return { Icon: metadata.icon || DotIcon, displayName: toolPart.title || metadata.displayName, isLoading }
 }
 
 const thinkingLabel = msg`Thinking`
