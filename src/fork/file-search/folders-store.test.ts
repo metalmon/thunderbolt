@@ -17,7 +17,7 @@ const folder = (over: Partial<FolderView> = {}): FolderView => ({
   ...over,
 })
 
-const idle = { running: false, done: 0, total: 0 }
+const idle = { running: false }
 
 beforeEach(() => {
   useFileSearchFoldersStore.setState({ folders: [], status: idle })
@@ -51,14 +51,12 @@ describe('the store', () => {
   it('читает папки и состояние прохода', async () => {
     const rows = [folder({ label: 'Документы', documents: 12 })]
     spyOn(core, 'invoke').mockImplementation(((command: string) =>
-      Promise.resolve(
-        command === 'file_search_folders' ? rows : { running: true, done: 3, total: 12 },
-      )) as typeof core.invoke)
+      Promise.resolve(command === 'file_search_folders' ? rows : { running: true })) as typeof core.invoke)
 
     await useFileSearchFoldersStore.getState().reload()
 
     expect(useFileSearchFoldersStore.getState().folders).toEqual(rows)
-    expect(useFileSearchFoldersStore.getState().status.done).toBe(3)
+    expect(useFileSearchFoldersStore.getState().status.running).toBe(true)
   })
 
   it('после выключения папки перечитывает список, а не правит его на месте', async () => {

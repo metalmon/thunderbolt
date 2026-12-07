@@ -16,21 +16,31 @@ export type FolderView = {
   enabled: boolean
   /** null until the first pass over the folders has finished. */
   documents: number | null
+  /** When the last pass finished, in milliseconds; null before the first one. */
+  updatedAt: number | null
   unreadable: { path: string; why: string }[]
 }
 
-/** One indexing pass. It covers every folder at once, so there is one of these. */
+/**
+ * One indexing pass. It covers every folder at once, so there is one of these,
+ * and it carries no count: the native pass reports no progress, so the line
+ * above the list says that it is working, not how far along it is.
+ */
 export type IndexingStatus = {
   running: boolean
-  done: number
-  total: number
 }
 
-const idle: IndexingStatus = { running: false, done: 0, total: 0 }
+const idle: IndexingStatus = { running: false }
 
 type FileSearchFoldersState = {
   folders: FolderView[]
   status: IndexingStatus
+  /**
+   * Whether the native side answered. False on a build without the feature —
+   * which the section explains, rather than showing an empty list as if the
+   * user simply had not added a folder yet.
+   */
+  available: boolean
   /** Read both the list and the pass from the native side. */
   reload: () => Promise<void>
   add: (path: string) => Promise<void>
@@ -47,15 +57,16 @@ type FileSearchFoldersState = {
 export const useFileSearchFoldersStore = create<FileSearchFoldersState>((set, get) => ({
   folders: [],
   status: idle,
+  available: true,
   reload: async () => {
     try {
       const [folders, status] = await Promise.all([
-        readFileSearchFolders(),
+        invoke<FolderView[]>('file_search_folders'),
         invoke<IndexingStatus>('file_search_status'),
       ])
-      set({ folders, status })
+      set({ folders, status, available: true })
     } catch {
-      set({ folders: [], status: idle })
+      set({ folders: [], status: idle, available: false })
     }
   },
   add: async (path) => {

@@ -24,6 +24,8 @@ pub struct FolderView {
     pub enabled: bool,
     /// None until the first pass over this folder has finished.
     pub documents: Option<usize>,
+    /// When the last pass finished, in milliseconds since the epoch.
+    pub updated_at: Option<u64>,
     /// Files reached but not readable, as the card's third line lists them.
     pub unreadable: Vec<UnreadableFile>,
 }
@@ -35,20 +37,21 @@ pub struct UnreadableFile {
     pub why: String,
 }
 
-/// One indexing pass, for the single progress line above the list. The pass is
-/// one process over every folder, so there is one of these, not one per folder.
+/// One indexing pass, for the single line above the list. The pass is one
+/// process over every folder, so there is one of these, not one per folder —
+/// and it carries no count: glossa's pass is a single blocking call with no
+/// progress callback, so a determinate bar would be inventing numbers.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexingStatus {
     pub running: bool,
-    pub done: usize,
-    pub total: usize,
 }
 
 /// The folders, their index, and the rules about both.
 pub struct FileSearch {
     folders: Mutex<Vec<FolderSpec>>,
     documents: Mutex<Option<usize>>,
+    updated_at: Mutex<Option<u64>>,
     unreadable: Mutex<Vec<UnreadableFile>>,
     status: Mutex<IndexingStatus>,
     state_base: PathBuf,
@@ -59,6 +62,7 @@ impl FileSearch {
         Self {
             folders: Mutex::new(Vec::new()),
             documents: Mutex::new(None),
+            updated_at: Mutex::new(None),
             unreadable: Mutex::new(Vec::new()),
             status: Mutex::new(IndexingStatus::default()),
             state_base,
@@ -73,6 +77,7 @@ impl FileSearch {
 
     pub fn folders(&self) -> Vec<FolderView> {
         let documents = *self.documents.lock().unwrap();
+        let updated_at = *self.updated_at.lock().unwrap();
         let unreadable = self.unreadable.lock().unwrap().clone();
         self.folders
             .lock()
@@ -84,6 +89,7 @@ impl FileSearch {
                 path: folder.path.display().to_string(),
                 enabled: folder.enabled,
                 documents,
+                updated_at,
                 unreadable: unreadable.clone(),
             })
             .collect()
@@ -103,6 +109,7 @@ impl FileSearch {
             path: spec.path.display().to_string(),
             enabled: true,
             documents: None,
+            updated_at: None,
             unreadable: Vec::new(),
         })
     }
@@ -159,6 +166,11 @@ impl FileSearch {
         }
         let summary = outcome?;
         *self.documents.lock().unwrap() = Some(summary.documents);
+        *self.updated_at.lock().unwrap() = summary
+            .finished_at
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .map(|since| since.as_millis() as u64);
         *self.unreadable.lock().unwrap() = summary
             .unreadable
             .into_iter()

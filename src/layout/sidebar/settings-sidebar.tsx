@@ -15,6 +15,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { useSettings } from '@/hooks/use-settings'
+import { isTauri } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
@@ -24,6 +25,7 @@ import {
   Brain,
   Bot,
   Cpu,
+  FolderSearch,
   Globe,
   Plug,
   SlidersHorizontal,
@@ -65,7 +67,11 @@ const navGroups: { id: string; label: MessageDescriptor; items: NavItem[] }[] = 
       { path: '/settings/memory', label: msg`Memory`, icon: Brain },
       { path: '/settings/connections', label: msg`Connections`, icon: Plug },
       { path: '/settings/models', label: msg`Models`, icon: Cpu, matchPrefix: true },
-      { path: '/settings/search', label: msg`Search`, icon: Globe },
+      { path: '/settings/search', label: msg`Web search`, icon: Globe },
+      // Fork: searching the user's own folders is a different thing from
+      // searching the web, so it is its own entry rather than a row inside that
+      // page. Desktop only — the native commands exist nowhere else.
+      { path: '/settings/file-search', label: msg`File search`, icon: FolderSearch },
       { path: '/settings/voice', label: msg`Voice`, icon: AudioLines },
     ],
   },
@@ -103,9 +109,16 @@ export const SettingsSidebarContent = ({
 
   // Voice settings only exist to configure a custom (non-Thunderbolt) provider,
   // which is gated behind the experimental flag — hide the nav item otherwise.
-  const groups = experimentalFeatureVoice.value
-    ? navGroups
-    : navGroups.map((group) => ({ ...group, items: group.items.filter((item) => item.path !== '/settings/voice') }))
+  // File search is native: on the web there are no folders to open at all.
+  const hidden = new Set(
+    [experimentalFeatureVoice.value ? null : '/settings/voice', isTauri() ? null : '/settings/file-search'].filter(
+      (path): path is string => path !== null,
+    ),
+  )
+  const groups =
+    hidden.size === 0
+      ? navGroups
+      : navGroups.map((group) => ({ ...group, items: group.items.filter((item) => !hidden.has(item.path)) }))
 
   const headerControls = (
     <SidebarHeaderActions onSearchClick={onSearchClick}>

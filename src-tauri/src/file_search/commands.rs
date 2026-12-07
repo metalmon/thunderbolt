@@ -174,6 +174,25 @@ mod tests {
     }
 
     #[test]
+    fn a_finished_pass_stamps_the_row_the_card_reads() {
+        let corpus = corpus_with("note.txt", "текст");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.add(corpus.path()).unwrap();
+        assert!(
+            search.folders()[0].updated_at.is_none(),
+            "штамп стоит до первого прохода"
+        );
+
+        search.refresh_now().unwrap();
+
+        assert!(
+            search.folders()[0].updated_at.is_some(),
+            "после прохода карточке нечего показать"
+        );
+    }
+
+    #[test]
     fn a_vanished_folder_answers_with_an_error_and_stays_in_the_list() {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
