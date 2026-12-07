@@ -69,8 +69,10 @@ export type OfficeToolContext = {
   /** Names of the skills the `skill` tool returned so far in this send. */
   loadedSkills?: ReadonlySet<string>
   /** Fork: what the send knows and a tool cannot — whether the model reads
-   *  images, and the channel a rendered page rides to the following turn. */
-  intake?: { modelSeesImages?: string; pages?: unknown }
+   *  images, and the channel a rendered page rides to the following turn. A
+   *  FUNCTION, read when a tool runs: the channel it names is declared further
+   *  down the send, and only the assembled tree shows that order. */
+  intake?: () => { modelSeesImages?: string; pages?: unknown }
 }
 
 export const getAvailableTools = async (
