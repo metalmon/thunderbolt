@@ -45,17 +45,20 @@ const location = {
 }
 
 describe('onboarding drafts', () => {
-  it('starts on privacy with no valid fields', () => {
+  // Fork: the walk opens on the language step, not on privacy — every screen after
+  // it is prose, so the question has to come before them.
+  it('starts on the language step with no valid fields', () => {
     const { result } = mount()
     expect(result.current.state).toMatchObject({
-      currentStep: 1,
+      currentStep: 5,
       privacyAgreed: false,
       nameValue: '',
       isNameValid: false,
       locationValue: '',
       isLocationValid: false,
       canGoBack: false,
-      canGoNext: false,
+      // The language step carries no requirement of its own.
+      canGoNext: true,
       canSkip: false,
     })
   })
@@ -141,6 +144,9 @@ describe('onboarding drafts', () => {
 
   it('derives name validity and never enables another step from a field edit', () => {
     const { result } = mount()
+    // Park on a step with a requirement of its own; the walk now opens on the
+    // language step, which continues freely.
+    act(() => result.current.actions.setCurrentStep(1))
     act(() => result.current.actions.setNameValue('Alice'))
     expect(result.current.state.canGoNext).toBe(false)
     act(() => result.current.actions.setCurrentStep(3))
@@ -282,8 +288,9 @@ describe('onboarding persistence', () => {
     await act(async () => {
       await Promise.all([result.current.actions.nextStep(), result.current.actions.nextStep()])
     })
-    expect(result.current.state.currentStep).toBe(2)
-    expect(await stored('onboarding_current_step')).toBe('2')
+    // One advance from the language step reaches privacy.
+    expect(result.current.state.currentStep).toBe(1)
+    expect(await stored('onboarding_current_step')).toBe('1')
   })
 
   it('leaves navigation at its original step when persistence fails', async () => {
@@ -338,7 +345,7 @@ describe('onboarding persistence', () => {
   it('clamps navigation at both boundaries', async () => {
     const { result } = mount()
     await act(() => result.current.actions.prevStep())
-    expect(result.current.state.currentStep).toBe(1)
+    expect(result.current.state.currentStep).toBe(5)
     act(() => result.current.actions.setCurrentStep(7))
     await act(() => result.current.actions.nextStep())
     expect(result.current.state.currentStep).toBe(7)
@@ -397,6 +404,10 @@ describe('standalone flow', () => {
   it('offers server selection and permits skipping AI and search setup', async () => {
     const { result } = renderHook(() => useOnboardingState({ isStandalone: true }), {
       wrapper: createTestProvider(),
+    })
+    // Language, then privacy, then the server step.
+    await act(async () => {
+      await result.current.actions.nextStep()
     })
     await act(async () => {
       await result.current.actions.nextStep()

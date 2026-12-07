@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { useEffect } from 'react'
 import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'bun:test'
 import '@testing-library/jest-dom'
 import { OnboardingPrivacyStep } from './onboarding-privacy-step'
@@ -19,6 +20,12 @@ const TestOnboardingPrivacyStep = () => {
 // Test component that exposes state for validation
 const TestOnboardingPrivacyStepWithState = () => {
   const { state, actions } = useOnboardingState()
+  // The walk opens on the language step, so park on privacy — otherwise
+  // `canGoNext` reports the language step's rule and the checkbox proves nothing.
+  useEffect(() => {
+    actions.setCurrentStep(1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   return (
     <div>
       <OnboardingPrivacyStep state={state} actions={actions} />
