@@ -790,7 +790,7 @@ export const prepareAiRequestConfig = async ({
           loadedSkills,
           // Fork: the file-search read hands a scanned page over only when the
           // model can actually see it, down the same channel Mini App pages use.
-          intake: { modelSeesImages: getKnownImageSupport(model), pages: pageChannel },
+          intake: () => ({ modelSeesImages: getKnownImageSupport(model), pages: pageChannel }),
         },
       )
     : []

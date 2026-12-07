@@ -58,14 +58,15 @@ export const createFileSearchTools = (context?: { modelSeesImages?: string; page
       // A scan has no text layer, and for a model that reads pictures the page
       // itself is the answer. Only ask for it when that is true: the bytes are
       // expensive and a model that cannot see them gains nothing.
-      if (context?.modelSeesImages !== 'supported') {
+      const intake = context?.()
+      if (intake?.modelSeesImages !== 'supported') {
         return call('read', path)
       }
       try {
         const out = await invoke<{ text: string; images: PageImage[] }>('file_search_read_page', {
           reference: path,
         })
-        return handOverPages(out.text, out.images, options?.toolCallId ?? `files_read:${path}`, context.pages)
+        return handOverPages(out.text, out.images, options?.toolCallId ?? `files_read:${path}`, intake.pages)
       } catch (error) {
         return error instanceof Error ? error.message : String(error)
       }
