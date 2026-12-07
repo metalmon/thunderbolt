@@ -8,7 +8,7 @@ import { forkToolDisplayName } from './tool-display-descriptions'
 
 describe('forkToolDisplayName', () => {
   it('называет каждый инструмент поиска по файлам, а не отдаёт их английскому форматтеру', () => {
-    for (const name of ['files_search', 'files_read', 'files_grep', 'files_glob', 'files_source']) {
+    for (const name of ['files_search', 'files_read', 'files_grep', 'files_glob', 'files_find', 'files_source']) {
       expect(forkToolDisplayName(name, i18n)).toBeTruthy()
     }
   })

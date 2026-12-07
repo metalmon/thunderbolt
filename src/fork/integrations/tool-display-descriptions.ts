@@ -62,6 +62,7 @@ const displayNames: Record<string, ReturnType<typeof msg>> = {
   files_read: msg`Read document`,
   files_grep: msg`Search text`,
   files_glob: msg`Find documents`,
+  files_find: msg`Find by name`,
   files_source: msg`Fetch document`,
 }
 
