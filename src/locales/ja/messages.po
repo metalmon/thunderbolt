@@ -3801,6 +3801,10 @@ msgstr ""
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "バージョンのプレフィックス（例: /v1）を含めてください。その後「モデルを読み込む」を押すと、下の選択肢が設定されます。"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Indexing disabled"
+msgstr ""
+
 #: src/fork/file-search/settings/index.tsx
 msgid "Indexing your folders…"
 msgstr ""
@@ -4756,8 +4760,8 @@ msgid "Not now"
 msgstr "後で"
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "Not searched"
-msgstr ""
+#~ msgid "Not searched"
+#~ msgstr ""
 
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"

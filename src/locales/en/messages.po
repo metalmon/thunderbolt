@@ -3820,6 +3820,10 @@ msgstr "In your own words: what were you trying to do, and what did the agent do
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Indexing disabled"
+msgstr "Indexing disabled"
+
 #: src/fork/file-search/settings/index.tsx
 msgid "Indexing your folders…"
 msgstr "Indexing your folders…"
@@ -4775,8 +4779,8 @@ msgid "Not now"
 msgstr "Not now"
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "Not searched"
-msgstr "Not searched"
+#~ msgid "Not searched"
+#~ msgstr "Not searched"
 
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"
