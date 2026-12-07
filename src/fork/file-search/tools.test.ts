@@ -97,10 +97,17 @@ describe('createFileSearchTools', () => {
     }
     spyOn(core, 'invoke').mockResolvedValue(delivered)
 
-    const answer = await byName('files_source').execute({ path: 'Документы/записка.docx' })
+    const tool = byName('files_source')
+    const answer = (await tool.execute({ path: 'Документы/записка.docx' })) as {
+      text: string
+      deliveredFiles: unknown[]
+    }
 
-    expect(answer).toBe(delivered.note)
-    expect(answer).not.toContain(delivered.base64)
+    // Чип рисуется по `deliveredFiles` у вывода инструмента; голая строка его не даёт.
+    expect(Array.isArray(answer.deliveredFiles)).toBe(true)
+    expect(JSON.stringify(answer)).not.toContain(delivered.base64)
+    // Модель читает проекцию — строку, а не ссылки на вложения.
+    expect(tool.toModelOutput?.({ output: answer })).toEqual({ type: 'text', value: answer.text })
   })
 
   it('файл не кешируется: каждый вызов пишет вложение заново', () => {

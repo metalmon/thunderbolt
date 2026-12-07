@@ -59,15 +59,30 @@ export const noteFor = (outcome: { files: unknown[]; output: unknown }, delivere
   return notes && notes.length > 0 ? notes.join(' ') : `The document ${delivered.name} was not delivered to the user.`
 }
 
-export const deliverSource = async (delivered: DeliveredSource, callId: string): Promise<string> => {
+/**
+ * Put the delivered document into the user's attachment store and answer with
+ * the shape a tool part must have for the chip to be drawn: `deliveredFiles`
+ * beside the text (`isDeliveredToolPart`, src/components/chat/assistant-message.tsx).
+ * Returning a bare string is what made the first build deliver nothing while
+ * the model announced a file — the part had no files to render.
+ *
+ * The intake lives on `fork/additive`, which owns `src/fork/mcp/**`; this branch
+ * does not carry it and a fork branch only ever runs as part of the assembled
+ * master, hence the deferred import. When it cannot be reached NOTHING was
+ * delivered, so the text says exactly that rather than glossa's "in full".
+ */
+export const deliverSource = async (
+  delivered: DeliveredSource,
+  callId: string,
+): Promise<{ text: string; deliveredFiles: unknown[] }> => {
   try {
     const { takeInMcpResult } = await import('@/fork/mcp/resource-intake')
     const outcome = takeInMcpResult(asMcpResult(delivered), 'files_source', callId)
-    // The chip renders as soon as the result does, and the card reads the store
-    // once with no retry, so the file must be in it before the answer goes on.
+    // The chip renders as soon as this output does, and the card that draws an
+    // image reads the store once with no retry, so wait for the write.
     await outcome.written
-    return noteFor(outcome, delivered)
+    return { text: noteFor(outcome, delivered), deliveredFiles: outcome.files }
   } catch {
-    return delivered.note
+    return { text: `The document ${delivered.name} was not delivered to the user.`, deliveredFiles: [] }
   }
 }

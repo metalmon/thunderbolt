@@ -102,17 +102,24 @@ export const createFileSearchTools = (): ToolConfig[] => [
       'Отдать человеку оригинал документа целиком. Это доставка файла, а не чтение: применять, когда просят именно файл или когда человеку нужен первоисточник. Файл уйдёт человеку вложением, тебе придёт только строка о том, что отдано.',
     verb: 'Delivering document',
     parameters: z.object({ path: z.string().describe('реф документа или его путь') }),
+    // The model reads the note; the `deliveredFiles` beside it are the chip's,
+    // and handing them over as JSON would be noise it cannot act on.
+    toModelOutput: ({ output }: { output: unknown }) => ({
+      type: 'text' as const,
+      value: typeof output === 'object' && output !== null && 'text' in output ? String(output.text) : String(output),
+    }),
     // Not cacheable: it writes a file into the user's store on every call.
-    execute: async ({ path }: { path: string }) => {
+    execute: async ({ path }: { path: string }, options?: { toolCallId?: string }) => {
+      const callId = options?.toolCallId
       let delivered: DeliveredSource
       try {
         delivered = await invoke<DeliveredSource>('file_search_source', { reference: path })
       } catch (error) {
         return error instanceof Error ? error.message : String(error)
       }
-      // The document goes to the person; the model gets glossa's note and never
-      // the bytes — a base64 document in the context window is the whole budget.
-      return deliverSource(delivered, `files_source:${path}`)
+      // The document goes to the person; the model gets the note and never the
+      // bytes — a base64 document in the context window is the whole budget.
+      return deliverSource(delivered, callId ?? `files_source:${path}`)
     },
   },
 ]
