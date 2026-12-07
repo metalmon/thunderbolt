@@ -38,7 +38,7 @@ const call = async (kind: string, argument: string): Promise<string> => {
  * @param context - What the send knows and a tool cannot: whether the model
  *   reads images, and the channel a page rides to the following turn.
  */
-export const createFileSearchTools = (context?: { modelSeesImages?: string; pages?: unknown }): ToolConfig[] => [
+export const createFileSearchTools = (context?: () => { modelSeesImages?: string; pages?: unknown }): ToolConfig[] => [
   {
     name: 'files_search',
     description: 'Смысловой поиск по файлам в папках, открытых для поиска. Возвращает куски с рефами вида путь#номер.',
