@@ -90,13 +90,19 @@ mod tests {
         );
     }
 
-    /// `get_ontology` stays in glossa's catalogue even with `graph_on: false` — it
-    /// describes the graph's type system, which an agent with no graph tools has
-    /// nothing to do with. Reported upstream; meanwhile our own surface is the five
-    /// tools the client builds, and this pins that the catalogue is not that list.
+    /// The catalogue is wider than the surface the client builds, and that gap is
+    /// deliberate: the model is given six named tools with Russian descriptions,
+    /// not glossa's whole register.
+    ///
+    /// ⚠ Anchored on `fd`, which no feature gates. This case used to assert
+    /// `get_ontology`, and that was a tripwire on a defect we reported: the
+    /// catalogue advertised it with `graph_on: false`, so an agent could call a
+    /// tool that had nothing to answer with. glossa closed the gate (and three
+    /// more tools with it), the tripwire fired on the revision bump exactly as it
+    /// was meant to, and the anchor moved to one that does not depend on a gate.
     #[test]
     fn the_catalogue_is_wider_than_what_the_client_exposes() {
-        assert!(advertised_tool_names().contains(&"get_ontology"));
+        assert!(advertised_tool_names().contains(&"fd"));
     }
 
     #[test]

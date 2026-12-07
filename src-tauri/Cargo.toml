@@ -74,7 +74,7 @@ rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] 
 # The server half stays out: `default-features = false` drops `server` (and with
 # it rmcp, tokio, axum, tower), which glossa made optional for exactly this
 # consumer. Never enable `tls`: it pulls `tokio-rustls`, and tokio comes back.
-glossa = { git = "https://github.com/metalmon/glossa.git", rev = "604479aa70f2d631668e6bf91fbfbd2b9a1c091e", default-features = false }
+glossa = { git = "https://github.com/metalmon/glossa.git", rev = "d59176a26eba8b4dde5c858fed4eb86c54b5725a", default-features = false }
 tauri-plugin-single-instance = "2"
 # Decodes the bytes platform_utils::save_to_downloads receives. Already in the lock via tauri.
 base64 = "0.22.1"
