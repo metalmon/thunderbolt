@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { Trans } from '@lingui/react/macro'
 import { useMCP } from '@/lib/mcp-provider'
 import { AlertCircle, CheckCircle, XCircle } from 'lucide-react'
 
@@ -34,7 +35,9 @@ export const MCPStatus = () => {
     return (
       <div className="flex items-center gap-2 text-warning">
         <AlertCircle className="h-4 w-4" />
-        <span className="text-sm">MCP Connecting...</span>
+        <span className="text-sm">
+          <Trans>MCP Connecting…</Trans>
+        </span>
       </div>
     )
   }
