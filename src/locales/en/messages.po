@@ -1154,10 +1154,18 @@ msgstr "Chats from this app"
 msgid "Chats in a project inherit its instructions."
 msgstr "Chats in a project inherit its instructions."
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Check calendar"
+msgstr "Check calendar"
+
 #: src/hooks/use-desktop-update.ts
 #: src/settings/app-version-section.tsx
 msgid "Check for updates"
 msgstr "Check for updates"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Check inbox"
+msgstr "Check inbox"
 
 #: src/components/sync-setup/approval-waiting-step.tsx
 msgid "Check now"
@@ -2971,6 +2979,10 @@ msgstr "Downloading update… {downloadProgress}%"
 msgid "Downloading…"
 msgstr "Downloading…"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Draft email"
+msgstr "Draft email"
+
 #: src/layout/sidebar/project-drop-row.tsx
 msgid "Drop"
 msgstr "Drop"
@@ -3405,7 +3417,6 @@ msgid "Fetching the document…"
 msgstr "Fetching the document…"
 
 #: src/fork/file-search/settings/index.tsx
-#: src/fork/integrations/tool-display-descriptions.ts
 #: src/layout/sidebar/settings-sidebar.tsx
 msgid "File search"
 msgstr "File search"
@@ -3463,8 +3474,8 @@ msgid "Foggy"
 msgstr "Foggy"
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "Folder"
-msgstr "Folder"
+#~ msgid "Folder"
+#~ msgstr "Folder"
 
 #: src/fork/file-search/settings/folder-card.tsx
 #~ msgid "Folder actions"
@@ -3477,6 +3488,10 @@ msgstr "Font for reading chat messages."
 #: src/projects/emoji-catalog.ts
 msgid "Food & drink"
 msgstr "Food & drink"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Forecast"
+msgstr "Forecast"
 
 #. placeholder {0}: app.name
 #: src/mini-apps/mini-app-chat-badge.tsx
@@ -4006,6 +4021,10 @@ msgstr "Light mode"
 msgid "Line chart"
 msgstr "Line chart"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "List messages"
+msgstr "List messages"
+
 #: src/voice/ui/voice-mode-composer.tsx
 msgid "Listening"
 msgstr "Listening"
@@ -4452,6 +4471,10 @@ msgstr "Network"
 msgid "Network request failed (the browser blocked the request or the server is unreachable)."
 msgstr "Network request failed (the browser blocked the request or the server is unreachable)."
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "never"
+msgstr "never"
+
 #: src/routes/settings/agents/index.tsx
 msgid "New Agent"
 msgstr "New Agent"
@@ -4740,8 +4763,8 @@ msgid "Not tested"
 msgstr "Not tested"
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "not yet"
-msgstr "not yet"
+#~ msgid "not yet"
+#~ msgstr "not yet"
 
 #. placeholder {0}: app.url
 #: src/mini-apps/mini-app-frame.tsx
@@ -4808,6 +4831,10 @@ msgstr "Off sends own-key model and MCP requests directly from this device. On r
 #: src/settings/preferences.tsx
 #~ msgid "Off sends own-key model and MCP requests directly from this device. On routes them through Thunderbolt's backend. Local (loopback) models always connect directly."
 #~ msgstr "Off sends own-key model and MCP requests directly from this device. On routes them through Thunderbolt's backend. Local (loopback) models always connect directly."
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Office file"
+msgstr "Office file"
 
 #: src/components/sidebar-footer.tsx
 msgid "Offline. Changes will sync when back online."
@@ -4893,6 +4920,10 @@ msgstr "Open app"
 #~ msgid "Open chat"
 #~ msgstr "Open chat"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Open email"
+msgstr "Open email"
+
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open External Link"
 msgstr "Open External Link"
@@ -4933,6 +4964,10 @@ msgstr "Open it in the Volt desktop app, or in a desktop browser. Your chats fro
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open Link"
 msgstr "Open Link"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Open message"
+msgstr "Open message"
 
 #: src/components/otari-connection/otari-connection.tsx
 msgid "Open Otari"
@@ -5389,6 +5424,14 @@ msgid "Read document"
 msgstr "Read document"
 
 #: src/fork/integrations/tool-display-descriptions.ts
+msgid "Read memory"
+msgstr "Read memory"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Read OneDrive file"
+msgstr "Read OneDrive file"
+
+#: src/fork/integrations/tool-display-descriptions.ts
 msgid "Read page"
 msgstr "Read page"
 
@@ -5822,6 +5865,10 @@ msgstr "Save connection"
 msgid "Save failed"
 msgstr "Save failed"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Save memory"
+msgstr "Save memory"
+
 #: src/settings/connections/provider-connection-detail.tsx
 #~ msgid "Save name"
 #~ msgstr "Save name"
@@ -5938,6 +5985,10 @@ msgstr "Search connections…"
 msgid "Search currencies…"
 msgstr "Search currencies…"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search email"
+msgstr "Search email"
+
 #: src/projects/emoji-picker.tsx
 msgid "Search emoji"
 msgstr "Search emoji"
@@ -5945,6 +5996,10 @@ msgstr "Search emoji"
 #: src/components/ui/command.tsx
 msgid "Search for a command to run…"
 msgstr "Search for a command to run…"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search in files"
+msgstr "Search in files"
 
 #: src/components/location-search-combobox.tsx
 msgid "Search locations…"
@@ -5965,6 +6020,10 @@ msgstr "Search Models"
 #: src/settings/models/edit-model-form.tsx
 msgid "Search models…"
 msgstr "Search models…"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search OneDrive"
+msgstr "Search OneDrive"
 
 #: src/projects/move-chat-to-project-dialog.tsx
 #: src/projects/project-badge.tsx
@@ -5996,6 +6055,10 @@ msgstr "Search tasks…"
 #: src/fork/integrations/tool-display-descriptions.ts
 msgid "Search text"
 msgstr "Search text"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search the web"
+msgstr "Search the web"
 
 #: src/settings/search/index.tsx
 #~ msgid "Search through your Otari workspace"
@@ -8221,11 +8284,14 @@ msgstr "We sent an 8-digit code to your account email. Enter it to permanently d
 msgid "We've sent an email to <0>{email}</0> with your next steps."
 msgstr "We've sent an email to <0>{email}</0> with your next steps."
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Weather"
+msgstr "Weather"
+
 #: src/widgets/weather-forecast/display.tsx
 msgid "Weather data provided by Open-Meteo.com"
 msgstr "Weather data provided by Open-Meteo.com"
 
-#: src/fork/integrations/tool-display-descriptions.ts
 #: src/layout/sidebar/settings-sidebar.tsx
 msgid "Web search"
 msgstr "Web search"

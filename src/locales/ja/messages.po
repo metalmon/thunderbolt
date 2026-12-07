@@ -1135,10 +1135,18 @@ msgstr ""
 msgid "Chats in a project inherit its instructions."
 msgstr "プロジェクト内のチャットは、そのプロジェクトの指示を継承します。"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Check calendar"
+msgstr ""
+
 #: src/hooks/use-desktop-update.ts
 #: src/settings/app-version-section.tsx
 msgid "Check for updates"
 msgstr "更新を確認"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Check inbox"
+msgstr ""
 
 #: src/components/sync-setup/approval-waiting-step.tsx
 msgid "Check now"
@@ -2952,6 +2960,10 @@ msgstr "更新をダウンロードしています… {downloadProgress}%"
 msgid "Downloading…"
 msgstr "ダウンロード中…"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Draft email"
+msgstr ""
+
 #: src/layout/sidebar/project-drop-row.tsx
 msgid "Drop"
 msgstr "ドロップ"
@@ -3386,7 +3398,6 @@ msgid "Fetching the document…"
 msgstr ""
 
 #: src/fork/file-search/settings/index.tsx
-#: src/fork/integrations/tool-display-descriptions.ts
 #: src/layout/sidebar/settings-sidebar.tsx
 msgid "File search"
 msgstr ""
@@ -3444,8 +3455,8 @@ msgid "Foggy"
 msgstr "霧"
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "Folder"
-msgstr ""
+#~ msgid "Folder"
+#~ msgstr ""
 
 #: src/fork/file-search/settings/folder-card.tsx
 #~ msgid "Folder actions"
@@ -3458,6 +3469,10 @@ msgstr ""
 #: src/projects/emoji-catalog.ts
 msgid "Food & drink"
 msgstr "食べ物と飲み物"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Forecast"
+msgstr ""
 
 #. placeholder {0}: app.name
 #: src/mini-apps/mini-app-chat-badge.tsx
@@ -3987,6 +4002,10 @@ msgstr "ライトモード"
 msgid "Line chart"
 msgstr "折れ線グラフ"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "List messages"
+msgstr ""
+
 #: src/voice/ui/voice-mode-composer.tsx
 msgid "Listening"
 msgstr "聞いています"
@@ -4433,6 +4452,10 @@ msgstr "ネットワーク"
 msgid "Network request failed (the browser blocked the request or the server is unreachable)."
 msgstr "ネットワークリクエストに失敗しました（ブラウザーがリクエストをブロックしたか、サーバーに到達できません）。"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "never"
+msgstr ""
+
 #: src/routes/settings/agents/index.tsx
 msgid "New Agent"
 msgstr "新しいエージェント"
@@ -4721,8 +4744,8 @@ msgid "Not tested"
 msgstr "未テスト"
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "not yet"
-msgstr ""
+#~ msgid "not yet"
+#~ msgstr ""
 
 #. placeholder {0}: app.url
 #: src/mini-apps/mini-app-frame.tsx
@@ -4789,6 +4812,10 @@ msgstr "オフにすると、独自キーのモデルと MCP のリクエスト�
 #: src/settings/preferences.tsx
 #~ msgid "Off sends own-key model and MCP requests directly from this device. On routes them through Thunderbolt's backend. Local (loopback) models always connect directly."
 #~ msgstr ""
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Office file"
+msgstr ""
 
 #: src/components/sidebar-footer.tsx
 msgid "Offline. Changes will sync when back online."
@@ -4874,6 +4901,10 @@ msgstr ""
 #~ msgid "Open chat"
 #~ msgstr ""
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Open email"
+msgstr ""
+
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open External Link"
 msgstr "外部リンクを開く"
@@ -4914,6 +4945,10 @@ msgstr ""
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open Link"
 msgstr "リンクを開く"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Open message"
+msgstr ""
 
 #: src/components/otari-connection/otari-connection.tsx
 msgid "Open Otari"
@@ -5370,6 +5405,14 @@ msgid "Read document"
 msgstr ""
 
 #: src/fork/integrations/tool-display-descriptions.ts
+msgid "Read memory"
+msgstr ""
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Read OneDrive file"
+msgstr ""
+
+#: src/fork/integrations/tool-display-descriptions.ts
 msgid "Read page"
 msgstr ""
 
@@ -5803,6 +5846,10 @@ msgstr ""
 msgid "Save failed"
 msgstr "保存に失敗しました"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Save memory"
+msgstr ""
+
 #: src/settings/connections/provider-connection-detail.tsx
 #~ msgid "Save name"
 #~ msgstr ""
@@ -5919,6 +5966,10 @@ msgstr ""
 msgid "Search currencies…"
 msgstr "通貨を検索…"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search email"
+msgstr ""
+
 #: src/projects/emoji-picker.tsx
 msgid "Search emoji"
 msgstr "絵文字を検索"
@@ -5926,6 +5977,10 @@ msgstr "絵文字を検索"
 #: src/components/ui/command.tsx
 msgid "Search for a command to run…"
 msgstr "実行するコマンドを検索…"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search in files"
+msgstr ""
 
 #: src/components/location-search-combobox.tsx
 msgid "Search locations…"
@@ -5946,6 +6001,10 @@ msgstr "モデルを検索"
 #: src/settings/models/edit-model-form.tsx
 msgid "Search models…"
 msgstr "モデルを検索…"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search OneDrive"
+msgstr ""
 
 #: src/projects/move-chat-to-project-dialog.tsx
 #: src/projects/project-badge.tsx
@@ -5976,6 +6035,10 @@ msgstr "タスクを検索…"
 
 #: src/fork/integrations/tool-display-descriptions.ts
 msgid "Search text"
+msgstr ""
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Search the web"
 msgstr ""
 
 #: src/settings/search/index.tsx
@@ -8202,11 +8265,14 @@ msgstr ""
 msgid "We've sent an email to <0>{email}</0> with your next steps."
 msgstr "次の手順を記載したメールを <0>{email}</0> に送信しました。"
 
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Weather"
+msgstr ""
+
 #: src/widgets/weather-forecast/display.tsx
 msgid "Weather data provided by Open-Meteo.com"
 msgstr "気象データの提供元: Open-Meteo.com"
 
-#: src/fork/integrations/tool-display-descriptions.ts
 #: src/layout/sidebar/settings-sidebar.tsx
 msgid "Web search"
 msgstr ""
