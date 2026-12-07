@@ -55,13 +55,13 @@ describe('the file-search settings page', () => {
    * «числа нет» как «считаю…», и человек видел вечный подсчёт там, где считать
    * нечего.
    */
-  it('у выключенной папки не считает, а говорит, что она не ищется', () => {
+  it('у выключенной папки не считает, а говорит, что индексация отключена', () => {
     show([folder({ enabled: false, documents: null })], true)
     fireEvent.click(screen.getByText('Документы'))
 
     // В тестах макросы отдают ИСХОДНУЮ строку, не перевод.
     expect(screen.queryByText('counting…')).toBeNull()
-    expect(screen.getByText('Not searched')).toBeTruthy()
+    expect(screen.getByText('Indexing disabled')).toBeTruthy()
   })
 
   it('показывает один ход индексации на весь список, а не по строке на папку', () => {

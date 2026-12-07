@@ -71,7 +71,7 @@ export const FolderCard = ({
               either: a zero would read as "nothing found here". */}
           {!folder.enabled ? (
             <p className="text-base text-muted-foreground">
-              <Trans>Not searched</Trans>
+              <Trans>Indexing disabled</Trans>
             </p>
           ) : folder.documents === null ? (
             <p className="text-base text-muted-foreground">
