@@ -431,6 +431,7 @@ msgstr "Текущая учётная запись"
 msgid "Activity"
 msgstr "Активность"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/settings/encryption/passkey-section.tsx
 msgid "Add"
 msgstr "Добавить"
@@ -489,6 +490,7 @@ msgstr "Добавить подключение"
 msgid "Add failed"
 msgstr "Ошибка добавления"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/fork/file-search/settings/index.tsx
 msgid "Add folder"
 msgstr "Добавить папку"
@@ -1171,6 +1173,10 @@ msgstr "Выберите подключение"
 msgid "Choose a folder"
 msgstr "Выбрать папку"
 
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Choose a folder on this computer"
+msgstr "Выберите папку на этом компьютере"
+
 #: src/components/chat/effort-selector/effort-selector.tsx
 #: src/components/otari-connection/otari-connection.tsx
 msgid "Choose a model"
@@ -1260,6 +1266,10 @@ msgstr "Выберите почтовый провайдер, чтобы пол�
 #: src/components/onboarding/onboarding-server-step.tsx
 msgid "Choose your setup"
 msgstr "Выберите вариант установки"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Choose…"
+msgstr "Выбрать…"
 
 #: src/settings/preferences.tsx
 msgid "City or region"
@@ -1851,6 +1861,10 @@ msgstr "Чтобы подключиться к этому серверу, вой
 #: src/fork/local-mode/server-unavailable-screen.tsx
 msgid "Continue without a server"
 msgstr "Продолжить без сервера"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Contracts"
+msgstr "Договоры"
 
 #: src/components/sync-setup/approval-waiting-step.tsx
 #: src/components/sync-setup/recovery-key-display-step.tsx
@@ -4195,6 +4209,7 @@ msgstr "Мой агент"
 #: src/components/onboarding/onboarding-name-step.tsx
 #: src/components/settings/agents/add-custom-agent-form.tsx
 #: src/components/settings/agents/agent-detail.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
 #: src/settings/connections/mcp-server-form.tsx
@@ -4235,7 +4250,7 @@ msgstr "Сетевой запрос не удался (браузер забло
 
 #: src/fork/file-search/settings/folder-card.tsx
 msgid "never"
-msgstr ""
+msgstr "никогда"
 
 #: src/routes/settings/agents/index.tsx
 msgid "New Agent"
@@ -4911,6 +4926,10 @@ msgstr "Вставьте конфиг <0>mcpServers</0>. Поддерживаю�
 msgid "Paste the agent access token"
 msgstr "Вставьте токен доступа агента"
 
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Path"
+msgstr "Путь"
+
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Peer-to-peer via iroh — the connection is verified when a chat starts."
 msgstr "Peer-to-peer через iroh — соединение проверяется при старте чата."
@@ -5327,6 +5346,7 @@ msgstr "Удалить ключ доступа?"
 msgid "Removing…"
 msgstr "Удаляем…"
 
+#: src/fork/file-search/settings/folder-card.tsx
 #: src/layout/sidebar/chat-list-item.tsx
 msgid "Rename"
 msgstr "Переименовать"
@@ -5334,6 +5354,10 @@ msgstr "Переименовать"
 #: src/layout/sidebar/rename-chat-dialog.tsx
 msgid "Rename chat"
 msgstr "Переименовать чат"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Rename folder"
+msgstr "Переименовать папку"
 
 #: src/fork/integrations/tool-display-descriptions.ts
 msgid "Render page"
@@ -5507,6 +5531,7 @@ msgstr "Выполните это на машине с мостом, затем 
 #: src/components/set-node-id-dialog.tsx
 #: src/components/settings/agents/agent-token-field.tsx
 #: src/components/settings/agents/editable-field.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/mini-apps/mini-app-download-prompt.tsx
 #: src/settings/memory/memory-document-panel.tsx

@@ -439,6 +439,7 @@ msgstr "Active account"
 msgid "Activity"
 msgstr "Activity"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/settings/encryption/passkey-section.tsx
 msgid "Add"
 msgstr "Add"
@@ -509,6 +510,7 @@ msgstr "Add connection"
 msgid "Add failed"
 msgstr "Add failed"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/fork/file-search/settings/index.tsx
 msgid "Add folder"
 msgstr "Add folder"
@@ -1238,6 +1240,10 @@ msgstr "Choose a connection"
 msgid "Choose a folder"
 msgstr "Choose a folder"
 
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Choose a folder on this computer"
+msgstr "Choose a folder on this computer"
+
 #: src/components/chat/effort-selector/effort-selector.tsx
 #: src/components/otari-connection/otari-connection.tsx
 msgid "Choose a model"
@@ -1331,6 +1337,10 @@ msgstr "Choose your email provider to access your email and calendar"
 #: src/components/onboarding/onboarding-server-step.tsx
 msgid "Choose your setup"
 msgstr "Choose your setup"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Choose…"
+msgstr "Choose…"
 
 #: src/settings/preferences.tsx
 msgid "City or region"
@@ -1974,6 +1984,10 @@ msgstr "Continue with your organization's sign-in to connect to this server."
 #: src/fork/local-mode/server-unavailable-screen.tsx
 msgid "Continue without a server"
 msgstr "Continue without a server"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Contracts"
+msgstr "Contracts"
 
 #: src/components/sync-setup/approval-waiting-step.tsx
 #: src/components/sync-setup/recovery-key-display-step.tsx
@@ -4433,6 +4447,7 @@ msgstr "My Agent"
 #: src/components/onboarding/onboarding-name-step.tsx
 #: src/components/settings/agents/add-custom-agent-form.tsx
 #: src/components/settings/agents/agent-detail.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
 #: src/settings/connections/mcp-server-form.tsx
@@ -5210,6 +5225,10 @@ msgstr "Paste an <0>mcpServers</0> config. Only remote (http/sse) servers are su
 msgid "Paste the agent access token"
 msgstr "Paste the agent access token"
 
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Path"
+msgstr "Path"
+
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Peer-to-peer via iroh — the connection is verified when a chat starts."
 msgstr "Peer-to-peer via iroh — the connection is verified when a chat starts."
@@ -5651,6 +5670,7 @@ msgstr "Remove your passkey?"
 msgid "Removing…"
 msgstr "Removing…"
 
+#: src/fork/file-search/settings/folder-card.tsx
 #: src/layout/sidebar/chat-list-item.tsx
 msgid "Rename"
 msgstr "Rename"
@@ -5658,6 +5678,10 @@ msgstr "Rename"
 #: src/layout/sidebar/rename-chat-dialog.tsx
 msgid "Rename chat"
 msgstr "Rename chat"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Rename folder"
+msgstr "Rename folder"
 
 #: src/fork/integrations/tool-display-descriptions.ts
 msgid "Render page"
@@ -5835,6 +5859,7 @@ msgstr "Run this on the machine hosting the bridge, then add it — the connecti
 #: src/components/set-node-id-dialog.tsx
 #: src/components/settings/agents/agent-token-field.tsx
 #: src/components/settings/agents/editable-field.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/mini-apps/mini-app-download-prompt.tsx
 #: src/settings/memory/memory-document-panel.tsx
