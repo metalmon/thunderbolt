@@ -109,3 +109,27 @@ export const sniffFormatMime = (filename: string, bytes: Uint8Array): string | u
   // docx.
   return extension !== 'rtf' && looksLikeRtf(bytes) ? rtfMime : undefined
 }
+
+/**
+ * The same answer for a file the person just attached.
+ *
+ * ⚠ Reads the file ONLY when its extension is one of the three worth checking.
+ * The OOXML answer needs the whole blob (the zip directory is at the end), so
+ * sniffing everything would mean reading every attachment into memory to learn
+ * nothing about almost all of them. RTF is checked inside the same three for the
+ * same reason — a `.doc` holding RTF is the shape that actually occurs.
+ *
+ * @param file As the composer prepared it.
+ */
+export const sniffFileFormat = async (file: File): Promise<string | undefined> => {
+  if (!secondGuessed.has(extensionOf(file.name))) {
+    return undefined
+  }
+  try {
+    return sniffFormatMime(file.name, new Uint8Array(await file.arrayBuffer()))
+  } catch {
+    // An unreadable blob is the storage layer's problem to report, not ours to
+    // turn into a wrong type.
+    return undefined
+  }
+}
