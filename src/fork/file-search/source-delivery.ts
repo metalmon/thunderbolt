@@ -44,6 +44,21 @@ export const asMcpResult = (delivered: DeliveredSource) => ({
  * delivered and the model still gets an honest note; it never throws, because a
  * missing chip must not cost the answer.
  */
+/**
+ * What the model is told once the intake has run. glossa's own note says the
+ * document was delivered IN FULL — true of what glossa produced, not of what
+ * reached the user: the attachment store refuses an oversized blob without
+ * throwing, so a swallowed refusal had the model reporting a file the person
+ * never got. When nothing landed, the intake's own note is the honest answer.
+ */
+export const noteFor = (outcome: { files: unknown[]; output: unknown }, delivered: DeliveredSource): string => {
+  if (outcome.files.length > 0) {
+    return delivered.note
+  }
+  const notes = (outcome.output as { intake?: { notes?: string[] } } | null)?.intake?.notes
+  return notes && notes.length > 0 ? notes.join(' ') : `The document ${delivered.name} was not delivered to the user.`
+}
+
 export const deliverSource = async (delivered: DeliveredSource, callId: string): Promise<string> => {
   try {
     const { takeInMcpResult } = await import('@/fork/mcp/resource-intake')
@@ -51,8 +66,8 @@ export const deliverSource = async (delivered: DeliveredSource, callId: string):
     // The chip renders as soon as the result does, and the card reads the store
     // once with no retry, so the file must be in it before the answer goes on.
     await outcome.written
+    return noteFor(outcome, delivered)
   } catch {
     return delivered.note
   }
-  return delivered.note
 }

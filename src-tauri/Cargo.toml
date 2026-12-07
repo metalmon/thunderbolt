@@ -26,18 +26,7 @@ path = "src/main.rs"
 [build-dependencies]
 tauri-build = { version = "2.7.4", features = [] }
 
-[features]
-# Fork: file search over the user's folders. On for the desktop targets, off for
-# Android — there is no folder to index there, and the extractor tree is large.
-file-search = ["dep:glossa"]
-
 [dependencies]
-# Fork: file search runs glossa IN this process — no second binary, no port. The server
-# half stays out: `default-features = false` drops `server` (and with it rmcp, tokio,
-# axum, tower), which glossa made optional for exactly this consumer. Never enable
-# `tls`: it pulls `tokio-rustls`, and tokio comes back with it.
-glossa = { git = "https://github.com/metalmon/glossa.git", rev = "604479aa70f2d631668e6bf91fbfbd2b9a1c091e", default-features = false, optional = true }
-
 tauri = { version = "2.12.5", features = [
     "tray-icon",
     "devtools",
@@ -76,6 +65,16 @@ tauri-plugin-passkey = { path = "plugins/tauri-plugin-passkey" }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Fork: file search runs glossa IN this process — no second binary, no port. A
+# DESKTOP dependency rather than an opt-in feature: nothing in CI or in
+# build-all.yml passes `--features`, so a feature-gated file search would have
+# compiled nowhere, shipped nowhere, and had its tests run nowhere. Android gets
+# none of it, which is the only platform split that was ever wanted.
+#
+# The server half stays out: `default-features = false` drops `server` (and with
+# it rmcp, tokio, axum, tower), which glossa made optional for exactly this
+# consumer. Never enable `tls`: it pulls `tokio-rustls`, and tokio comes back.
+glossa = { git = "https://github.com/metalmon/glossa.git", rev = "604479aa70f2d631668e6bf91fbfbd2b9a1c091e", default-features = false }
 tauri-plugin-single-instance = "2"
 # Decodes the bytes platform_utils::save_to_downloads receives. Already in the lock via tauri.
 base64 = "0.22.1"

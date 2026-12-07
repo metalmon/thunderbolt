@@ -98,7 +98,14 @@ const FileSearchSettingsPage = () => {
       </div>
       <DetailPanelSurface open={selected !== null} onClose={page.closeCard}>
         {selected && (
-          <FolderCard folder={selected} onRemove={() => void page.remove(selected.label)} onClose={page.closeCard} />
+          // Keyed by folder: without it the "could not be read" list stays
+          // expanded when the user opens a different folder's card.
+          <FolderCard
+            key={selected.label}
+            folder={selected}
+            onRemove={() => void page.remove(selected.label)}
+            onClose={page.closeCard}
+          />
         )}
       </DetailPanelSurface>
     </div>

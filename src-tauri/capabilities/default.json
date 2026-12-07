@@ -7,7 +7,6 @@
     "core:default",
     "core:app:allow-default-window-icon",
     "opener:default",
-    "dialog:allow-open",
     "os:default",
     "deep-link:default",
     "updater:default",

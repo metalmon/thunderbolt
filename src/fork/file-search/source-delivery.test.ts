@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { describe, expect, it } from 'bun:test'
-import { asMcpResult } from './source-delivery'
+import { asMcpResult, noteFor } from './source-delivery'
 
 const delivered = {
   note: 'отдан целиком: записка.docx',
@@ -32,5 +32,26 @@ describe('asMcpResult', () => {
 
   it('строка о выдаче идёт текстом, чтобы модель её прочитала', () => {
     expect(asMcpResult(delivered).content[0]).toEqual({ type: 'text', text: delivered.note })
+  })
+})
+
+describe('noteFor', () => {
+  it('когда файл дошёл, модель читает строку glossa', () => {
+    expect(noteFor({ files: [{}], output: {} }, delivered)).toBe(delivered.note)
+  })
+
+  it('когда хранилище отказало, модель НЕ говорит, что документ отдан', () => {
+    const refusal = 'files_source: the file is larger than 10 MiB and was not stored'
+    const answer = noteFor({ files: [], output: { intake: { notes: [refusal] } } }, delivered)
+
+    expect(answer).toBe(refusal)
+    expect(answer).not.toBe(delivered.note)
+  })
+
+  it('отказ без объяснения всё равно называет документ недоставленным', () => {
+    const answer = noteFor({ files: [], output: {} }, delivered)
+
+    expect(answer).toContain(delivered.name)
+    expect(answer).not.toBe(delivered.note)
   })
 })

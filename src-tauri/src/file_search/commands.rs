@@ -44,6 +44,9 @@ pub fn file_search_add(
 ) -> Result<FolderView, String> {
     let view = search.add(Path::new(&path))?;
     let state = search.inner().clone();
+    // Marked here, not in the thread: the page asks for the status as soon as
+    // this returns, and an unmarked pass leaves it showing "idle".
+    state.mark_pass_pending();
     tauri::async_runtime::spawn_blocking(move || {
         let _ = state.refresh_now();
     });
@@ -51,13 +54,18 @@ pub fn file_search_add(
 }
 
 #[tauri::command]
-pub fn file_search_remove(search: State<'_, FileSearchState>, label: String) -> Result<(), String> {
-    search.remove(&label)?;
+pub async fn file_search_remove(
+    search: State<'_, FileSearchState>,
+    label: String,
+) -> Result<(), String> {
+    // Removal reconciles the index itself (see `FileSearch::remove`), so it is
+    // awaited rather than fired off: until it has run, the folder the user just
+    // took away still answers every search.
     let state = search.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let _ = state.refresh_now();
-    });
-    Ok(())
+    state.mark_pass_pending();
+    tauri::async_runtime::spawn_blocking(move || state.remove(&label))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 /// Awaits the pass: turning a folder off is only true once the index agrees, and
@@ -228,6 +236,121 @@ mod tests {
             delivered.name.contains("note"),
             "имя файла потеряно: {}",
             delivered.name
+        );
+    }
+
+    #[test]
+    fn the_page_is_told_a_pass_is_coming_before_the_thread_that_runs_it_exists() {
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+        assert!(!search.status().running);
+
+        search.mark_pass_pending();
+
+        assert!(
+            search.status().running,
+            "страница не узнает о проходе и не начнёт опрос"
+        );
+        search.refresh_now().unwrap();
+        assert!(
+            !search.status().running,
+            "проход кончился, а страница опрашивает вечно"
+        );
+    }
+
+    #[test]
+    fn the_folders_outlive_the_process_that_added_them() {
+        let corpus = corpus_with("note.txt", "текст");
+        let state = tempfile::tempdir().unwrap();
+        let first = FileSearch::new(state.path().to_path_buf());
+        let view = first.add(corpus.path()).unwrap();
+        first.set_enabled(&view.label, false).unwrap();
+
+        // A fresh process over the same installation directory.
+        let second = FileSearch::new(state.path().to_path_buf());
+
+        let folders = second.folders();
+        assert_eq!(folders.len(), 1, "список папок не пережил перезапуск");
+        assert_eq!(folders[0].label, view.label);
+        assert!(!folders[0].enabled, "выключатель не пережил перезапуск");
+        assert_eq!(folders[0].path, corpus.path().display().to_string());
+    }
+
+    #[test]
+    fn one_pass_at_a_time_and_the_card_is_not_stamped_for_a_pass_that_never_ran() {
+        let corpus = corpus_with("note.txt", "текст");
+        let state = tempfile::tempdir().unwrap();
+        let search = std::sync::Arc::new(FileSearch::new(state.path().to_path_buf()));
+        search.add(corpus.path()).unwrap();
+
+        // Two passes at once: glossa's writer lock is non-blocking, so the loser
+        // would silently index nothing while the card claimed it had.
+        let a = std::sync::Arc::clone(&search);
+        let b = std::sync::Arc::clone(&search);
+        let one = std::thread::spawn(move || a.refresh_now());
+        let two = std::thread::spawn(move || b.refresh_now());
+        one.join().unwrap().unwrap();
+        two.join().unwrap().unwrap();
+
+        assert!(
+            search
+                .query("search", "текст")
+                .unwrap()
+                .contains("note.txt"),
+            "проход, проигравший гонку, оставил индекс пустым"
+        );
+    }
+
+    #[test]
+    fn removing_a_folder_takes_its_documents_out_of_the_search() {
+        // Two folders on purpose: with one, removal cannot be told apart from
+        // "nothing is configured", which answers without touching the index.
+        let kept = corpus_with("kept.txt", "перпендикулярности в допуске");
+        let gone = corpus_with("gone.txt", "перпендикулярности в чертеже");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.add(kept.path()).unwrap();
+        let view = search.add(gone.path()).unwrap();
+        search.refresh_now().unwrap();
+        assert!(search
+            .query("search", "перпендикулярности")
+            .unwrap()
+            .contains("gone.txt"));
+
+        search.remove(&view.label).unwrap();
+
+        let answer = search.query("search", "перпендикулярности").unwrap();
+        assert!(
+            !answer.contains("gone.txt"),
+            "убранная папка всё ещё отвечает: {answer}"
+        );
+        assert!(
+            answer.contains("kept.txt"),
+            "оставленная папка перестала отвечать: {answer}"
+        );
+    }
+
+    #[test]
+    fn each_card_counts_only_its_own_folder() {
+        let one = corpus_with("a.txt", "первый документ");
+        let two = corpus_with("b.txt", "второй документ");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.add(one.path()).unwrap();
+        search.add(two.path()).unwrap();
+        search.refresh_now().unwrap();
+
+        let folders = search.folders();
+
+        assert_eq!(
+            folders[0].documents,
+            Some(1),
+            "карточка считает чужие документы"
+        );
+        assert_eq!(
+            folders[1].documents,
+            Some(1),
+            "карточка считает чужие документы"
         );
     }
 

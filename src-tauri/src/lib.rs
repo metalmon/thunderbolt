@@ -9,7 +9,7 @@
 pub mod cli_installer;
 #[allow(dead_code)]
 pub mod commands;
-#[cfg(feature = "file-search")]
+#[cfg(desktop)]
 pub mod file_search;
 pub mod oauth_server;
 pub mod platform_utils;
@@ -20,12 +20,7 @@ mod tray;
 #[cfg(any(target_os = "macos", target_os = "ios", test))]
 mod webview_recovery;
 
-#[cfg(any(
-    target_os = "windows",
-    target_os = "linux",
-    target_os = "ios",
-    feature = "file-search"
-))]
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "ios", desktop))]
 use tauri::Manager;
 
 // Shared app builder function
@@ -72,19 +67,19 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             commands::install_thunderbolt_cli,
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             webview_recovery::native::retry_webview_after_crash,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_folders,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_status,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_add,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_remove,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_set_enabled,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_query,
-            #[cfg(feature = "file-search")]
+            #[cfg(desktop)]
             file_search::commands::file_search_source,
         ]);
 
@@ -132,9 +127,11 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
         }
 
         // Fork: the file search's folders and the index beside the installation.
-        #[cfg(feature = "file-search")]
-        {
-            let app_data = _app.path().app_data_dir()?;
+        // A failed data directory must not abort startup: this is now the ONE
+        // setup closure, so `?` here would take every other platform's startup
+        // work down with it and leave the app with no window at all.
+        #[cfg(desktop)]
+        if let Ok(app_data) = _app.path().app_data_dir() {
             _app.manage(file_search::commands::state_for(app_data));
             // One pass at boot, so a folder changed while the app was closed is
             // searchable without the user having to touch anything.

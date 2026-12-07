@@ -4,6 +4,7 @@
 
 //! Implementation half of `commands.rs` (its tests drive this directly).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -13,6 +14,78 @@ use serde::Serialize;
 
 use super::config::{label_for, reject_overlap, state_dir, FolderSpec};
 use super::engine::{Engine, SourceFile};
+
+/// Clears one pending mark however `refresh_now` leaves — early return, error
+/// or success. A pass that forgot to clear it leaves the settings page polling
+/// and its progress line up for the life of the process.
+struct PassGuard<'a>(&'a FileSearch);
+
+impl Drop for PassGuard<'_> {
+    fn drop(&mut self) {
+        self.0.pass_finished();
+    }
+}
+
+/// Where the folder list lives between runs, beside the index it describes.
+fn folders_file(state_base: &Path) -> PathBuf {
+    state_base.join("folders.json")
+}
+
+/// The folders this installation was told to search. A list that did not
+/// survive a restart would be worse than merely empty: the next pass's roots
+/// would exclude the folders already indexed, and glossa drops the documents of
+/// every root no walk reached — so the whole corpus would be thrown away and
+/// re-extracted the first time the user added a folder again.
+fn load_folders(state_base: &Path) -> Vec<FolderSpec> {
+    let Ok(text) = std::fs::read_to_string(folders_file(state_base)) else {
+        return Vec::new();
+    };
+    serde_json::from_str::<Vec<StoredFolder>>(&text)
+        .map(|stored| {
+            stored
+                .into_iter()
+                .map(|folder| FolderSpec {
+                    label: folder.label,
+                    path: folder.path,
+                    enabled: folder.enabled,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Written on every change. A failure here does not refuse the change the user
+/// just made: it costs them the list at the next start, and this run already
+/// holds the folders in memory.
+fn save_folders(state_base: &Path, folders: &[FolderSpec]) {
+    let stored: Vec<StoredFolder> = folders
+        .iter()
+        .map(|folder| StoredFolder {
+            label: folder.label.clone(),
+            path: folder.path.clone(),
+            enabled: folder.enabled,
+        })
+        .collect();
+    let Ok(text) = serde_json::to_string_pretty(&stored) else {
+        return;
+    };
+    let _ = std::fs::create_dir_all(state_base);
+    let _ = std::fs::write(folders_file(state_base), text);
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct StoredFolder {
+    label: String,
+    path: PathBuf,
+    enabled: bool,
+}
+
+/// Whether a document key or an unreadable file's path came from this folder.
+/// Keys are `<label>/<relative path>`, so the label plus a separator is the test.
+fn belongs_to(path: &str, label: &str) -> bool {
+    path.strip_prefix(label)
+        .is_some_and(|rest| rest.starts_with('/') || rest.starts_with('\\'))
+}
 
 /// One folder as the settings page shows it.
 #[derive(Debug, Clone, Serialize)]
@@ -61,29 +134,43 @@ pub struct DeliveredSource {
     pub base64: String,
 }
 
-/// As much of one document as is worth sending through the IPC. glossa cuts a
-/// large PDF down to the cited page itself, so this is a backstop, not the
-/// normal path.
-const MAX_SOURCE_BYTES: u64 = 24 * 1024 * 1024;
+/// As much of one document as the attachment store will take. It must not
+/// exceed `maxOutboundBlobBytes` in `src/fork/zeroclaw/outbound-resource-blob.ts`
+/// (fork/additive, 10 MiB): the store refuses a larger blob WITHOUT throwing, so
+/// a bigger cap here only buys a base64 payload over the IPC that is then
+/// dropped, while the model reports the document as delivered. glossa cuts a
+/// large PDF down to the cited page, so this is a backstop, not the normal path.
+const MAX_SOURCE_BYTES: u64 = 10 * 1024 * 1024;
 
 /// The folders, their index, and the rules about both.
 pub struct FileSearch {
     folders: Mutex<Vec<FolderSpec>>,
-    documents: Mutex<Option<usize>>,
+    /// Documents per folder label, as the last pass left the index.
+    documents: Mutex<HashMap<String, usize>>,
     updated_at: Mutex<Option<u64>>,
     unreadable: Mutex<Vec<UnreadableFile>>,
-    status: Mutex<IndexingStatus>,
+    /// How many passes are queued or running. A COUNT, not a flag: the command
+    /// marks one before it spawns the work (otherwise the page reads "idle" in
+    /// the window between the call and the thread starting, and never arms its
+    /// poll), and a finishing pass must not report idle while another waits.
+    pending: Mutex<usize>,
+    /// Held for the whole of one indexing pass. glossa's own writer lock is
+    /// cross-process and NON-BLOCKING — the second writer silently indexes
+    /// nothing — so two passes of ours must never overlap, or one of them
+    /// stamps the cards for work that never happened.
+    pass: Mutex<()>,
     state_base: PathBuf,
 }
 
 impl FileSearch {
     pub fn new(state_base: PathBuf) -> Self {
         Self {
-            folders: Mutex::new(Vec::new()),
-            documents: Mutex::new(None),
+            folders: Mutex::new(load_folders(&state_base)),
+            documents: Mutex::new(HashMap::new()),
             updated_at: Mutex::new(None),
             unreadable: Mutex::new(Vec::new()),
-            status: Mutex::new(IndexingStatus::default()),
+            pending: Mutex::new(0),
+            pass: Mutex::new(()),
             state_base,
         }
     }
@@ -95,7 +182,7 @@ impl FileSearch {
     }
 
     pub fn folders(&self) -> Vec<FolderView> {
-        let documents = *self.documents.lock().unwrap();
+        let documents = self.documents.lock().unwrap().clone();
         let updated_at = *self.updated_at.lock().unwrap();
         let unreadable = self.unreadable.lock().unwrap().clone();
         self.folders
@@ -107,9 +194,15 @@ impl FileSearch {
                 name: folder.label.clone(),
                 path: folder.path.display().to_string(),
                 enabled: folder.enabled,
-                documents,
+                // Per folder, not per corpus: one shared number had every card
+                // claiming all the documents and listing the others' bad files.
+                documents: documents.get(&folder.label).copied(),
                 updated_at,
-                unreadable: unreadable.clone(),
+                unreadable: unreadable
+                    .iter()
+                    .filter(|file| belongs_to(&file.path, &folder.label))
+                    .cloned()
+                    .collect(),
             })
             .collect()
     }
@@ -122,6 +215,7 @@ impl FileSearch {
         let label = label_for(path, &taken);
         let spec = FolderSpec::new(label, path);
         folders.push(spec.clone());
+        save_folders(&self.state_base, &folders);
         Ok(FolderView {
             label: spec.label.clone(),
             name: spec.label,
@@ -133,14 +227,21 @@ impl FileSearch {
         })
     }
 
+    /// Drop a folder and the share of the index that came from it. The pass is
+    /// part of removing it, not an afterthought: until it has run, every
+    /// retrieval still answers out of a folder the user just took away.
     pub fn remove(&self, label: &str) -> Result<(), String> {
-        let mut folders = self.folders.lock().unwrap();
-        let before = folders.len();
-        folders.retain(|folder| folder.label != label);
-        if folders.len() == before {
-            return Err(format!("no folder labelled {label}"));
+        {
+            let mut folders = self.folders.lock().unwrap();
+            let before = folders.len();
+            folders.retain(|folder| folder.label != label);
+            if folders.len() == before {
+                return Err(format!("no folder labelled {label}"));
+            }
+            save_folders(&self.state_base, &folders);
         }
-        Ok(())
+        self.documents.lock().unwrap().remove(label);
+        self.forget()
     }
 
     /// Turning a folder off is not a filter on the way out: glossa answers from
@@ -159,32 +260,68 @@ impl FileSearch {
                 return Ok(());
             }
             folder.enabled = enabled;
+            save_folders(&self.state_base, &folders);
         }
-        self.refresh_now()
+        if enabled {
+            return self.refresh_now();
+        }
+        self.documents.lock().unwrap().remove(label);
+        self.forget()
+    }
+
+    /// Reconcile the index with the folders as they now stand. A pass over the
+    /// remaining roots is what drops a folder's documents — glossa counts a key
+    /// no walk reached as removed — and with nothing left to walk there is no
+    /// pass to run, so the index is deleted outright rather than left holding
+    /// the extracted text of folders the user has taken away.
+    fn forget(&self) -> Result<(), String> {
+        if !self.enabled_folders().is_empty() {
+            return self.refresh_now();
+        }
+        let index = self.state_base.join(".glossa");
+        if index.exists() {
+            std::fs::remove_dir_all(&index).map_err(|error| error.to_string())?;
+        }
+        self.documents.lock().unwrap().clear();
+        *self.updated_at.lock().unwrap() = None;
+        self.unreadable.lock().unwrap().clear();
+        Ok(())
     }
 
     pub fn status(&self) -> IndexingStatus {
-        self.status.lock().unwrap().clone()
+        IndexingStatus {
+            running: *self.pending.lock().unwrap() > 0,
+        }
+    }
+
+    /// Say that a pass is coming, before the thread that runs it exists. The
+    /// settings page polls while a pass is running, and it asks right after the
+    /// call that started one.
+    pub fn mark_pass_pending(&self) {
+        *self.pending.lock().unwrap() += 1;
+    }
+
+    fn pass_finished(&self) {
+        let mut pending = self.pending.lock().unwrap();
+        *pending = pending.saturating_sub(1);
     }
 
     /// Index every enabled folder, synchronously. The command layer runs this
     /// off the UI thread; a test calls it directly.
     pub fn refresh_now(&self) -> Result<(), String> {
+        // Whoever called is now the owner of one pending mark, whether a pass
+        // actually runs or not — the page must not be left polling forever.
+        let _done = PassGuard(self);
         if self.enabled_folders().is_empty() {
             return Ok(());
         }
-        {
-            let mut status = self.status.lock().unwrap();
-            status.running = true;
-        }
-        let outcome =
-            self.with_engine(|engine| engine.refresh().map_err(|error| error.to_string()));
-        {
-            let mut status = self.status.lock().unwrap();
-            status.running = false;
-        }
-        let summary = outcome?;
-        *self.documents.lock().unwrap() = Some(summary.documents);
+        // One pass at a time. Waiting costs the queued caller some seconds;
+        // not waiting costs a folder its index while the card claims otherwise,
+        // because glossa's writer lock does not wait — it declines.
+        let _pass = self.pass.lock().unwrap();
+        let summary =
+            self.with_engine(|engine| engine.refresh().map_err(|error| error.to_string()))?;
+        *self.documents.lock().unwrap() = self.count_per_folder();
         *self.updated_at.lock().unwrap() = summary
             .finished_at
             .duration_since(std::time::UNIX_EPOCH)
@@ -250,6 +387,23 @@ impl FileSearch {
         }
         let engine = Engine::open(&folders, &self.state_base).map_err(|error| error.to_string())?;
         run(&engine)
+    }
+
+    /// How many documents each enabled folder has in the index, asked of the
+    /// index itself: one pass reports a single total for every root together.
+    fn count_per_folder(&self) -> HashMap<String, usize> {
+        let mut counts = HashMap::new();
+        for folder in self.enabled_folders() {
+            let found = self
+                .with_engine(|engine| {
+                    engine
+                        .count_under(&folder.label)
+                        .map_err(|error| error.to_string())
+                })
+                .unwrap_or(0);
+            counts.insert(folder.label.clone(), found);
+        }
+        counts
     }
 
     fn enabled_folders(&self) -> Vec<FolderSpec> {
