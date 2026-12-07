@@ -420,6 +420,7 @@ msgstr ""
 msgid "Activity"
 msgstr "アクティビティ"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/settings/encryption/passkey-section.tsx
 msgid "Add"
 msgstr ""
@@ -490,6 +491,7 @@ msgstr ""
 msgid "Add failed"
 msgstr "追加できませんでした"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/fork/file-search/settings/index.tsx
 msgid "Add folder"
 msgstr ""
@@ -1219,6 +1221,10 @@ msgstr ""
 msgid "Choose a folder"
 msgstr ""
 
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Choose a folder on this computer"
+msgstr ""
+
 #: src/components/chat/effort-selector/effort-selector.tsx
 #: src/components/otari-connection/otari-connection.tsx
 msgid "Choose a model"
@@ -1311,6 +1317,10 @@ msgstr "メールとカレンダーにアクセスするためにメールプロ
 
 #: src/components/onboarding/onboarding-server-step.tsx
 msgid "Choose your setup"
+msgstr ""
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Choose…"
 msgstr ""
 
 #: src/settings/preferences.tsx
@@ -1954,6 +1964,10 @@ msgstr ""
 
 #: src/fork/local-mode/server-unavailable-screen.tsx
 msgid "Continue without a server"
+msgstr ""
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Contracts"
 msgstr ""
 
 #: src/components/sync-setup/approval-waiting-step.tsx
@@ -4414,6 +4428,7 @@ msgstr "マイエージェント"
 #: src/components/onboarding/onboarding-name-step.tsx
 #: src/components/settings/agents/add-custom-agent-form.tsx
 #: src/components/settings/agents/agent-detail.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
 #: src/settings/connections/mcp-server-form.tsx
@@ -5191,6 +5206,10 @@ msgstr "<0>mcpServers</0> の設定を貼り付けてください。対応して
 msgid "Paste the agent access token"
 msgstr ""
 
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Path"
+msgstr ""
+
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Peer-to-peer via iroh — the connection is verified when a chat starts."
 msgstr "iroh によるピアツーピア接続 — 接続はチャット開始時に検証されます。"
@@ -5632,6 +5651,7 @@ msgstr "パスキーを削除しますか？"
 msgid "Removing…"
 msgstr "削除しています…"
 
+#: src/fork/file-search/settings/folder-card.tsx
 #: src/layout/sidebar/chat-list-item.tsx
 msgid "Rename"
 msgstr "名前を変更"
@@ -5639,6 +5659,10 @@ msgstr "名前を変更"
 #: src/layout/sidebar/rename-chat-dialog.tsx
 msgid "Rename chat"
 msgstr "チャットの名前を変更"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Rename folder"
+msgstr ""
 
 #: src/fork/integrations/tool-display-descriptions.ts
 msgid "Render page"
@@ -5816,6 +5840,7 @@ msgstr "ブリッジをホストしているマシンでこれを実行してか
 #: src/components/set-node-id-dialog.tsx
 #: src/components/settings/agents/agent-token-field.tsx
 #: src/components/settings/agents/editable-field.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/mini-apps/mini-app-download-prompt.tsx
 #: src/settings/memory/memory-document-panel.tsx
