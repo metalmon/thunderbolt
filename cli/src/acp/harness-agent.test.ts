@@ -217,7 +217,16 @@ describe('createHarnessAgent (ACP server)', () => {
     expect(prompt.stopReason).toBe('end_turn')
   })
 
-  test('session/resume never opens a session created in another workspace that shares its session directory', async () => {
+  /*
+   * POSIX-only by construction, not by preference. The collision it pins needs a
+   * directory whose own NAME contains a backslash (one segment literally called
+   * `a\\b`) sitting beside the nested `a/b` — two different paths that a key built
+   * by flattening separators would conflate. Windows has no such filename: a
+   * backslash is always a separator there, so `join(base, 'a\\b')` normalises to the
+   * nested path and the second `mkdir` hits the first directory with EEXIST. Same
+   * reason as `posixOnly` in `src/lib/secure-fs.test.ts`.
+   */
+  test.skipIf(process.platform === 'win32')('session/resume never opens a session created in another workspace that shares its session directory', async () => {
     const base = await realpath(await mkdtemp(join(tmpdir(), 'thunderbolt-workspaces-')))
     const victimDir = join(base, 'a', 'b')
     const collidingDir = join(base, 'a\\b')
