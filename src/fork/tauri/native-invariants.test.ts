@@ -58,6 +58,16 @@ describe('desktop capabilities', () => {
     expect(identifiers).not.toContain('dialog:allow-save')
   })
 
+  /**
+   * Nor one of its own to CHOOSE a path. The folder picker is the Rust command's
+   * (`file_search_pick_folder`): the dialog runs where the path cannot be
+   * substituted for the one the person actually clicked, and the webview receives
+   * a directory it may show rather than a destination it named.
+   */
+  it('does not let the webview raise an open dialog of its own', () => {
+    expect(identifiers).not.toContain('dialog:allow-open')
+  })
+
   /** Writing is fine where it is scoped; unscoped write is not. */
   it('keeps every granted file write inside a scope', () => {
     for (const identifier of identifiers.filter((id) => id.startsWith('fs:allow-write'))) {
