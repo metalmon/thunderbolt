@@ -104,6 +104,21 @@ Per-branch apply-order rationale lives as comments in `dev-local/fork-branches.p
    `commands::save_bytes_to_path` to `invoke_handler!` long after the command itself
    had been replaced, and `type-check`, `lint`, the test suites and the build were all
    green over it. The failure reads `error[E0433]: cannot find __cmd__<name> in commands`.
+6b. **Regenerate the lock files; never resolve a lock conflict by taking a side.**
+   `bun.lock` and `src-tauri/Cargo.lock` are DERIVED: each branch's copy holds only its
+   own dependency graph, so "ours"/"theirs" silently ships a graph that resolves for
+   nobody. On 2026-12-07 this failed twice in one day — `bun install --frozen-lockfile`
+   (the FIRST step of build-all.yml) died on missing `react-file-icon`/`colord` entries,
+   and all three Rust legs died in RESOLUTION, not compilation: Windows and Linux on
+   `bytes` (pdf_oxide needs ^1.12, the lock pinned 1.11.1 through reqwest), Android on
+   `regex`. Both repairs then had to be committed straight to `master`, where the next
+   rebuild would have thrown them away.
+   Acceptance, and it needs no compiling:
+   - `bun install --frozen-lockfile` — one command, and it is the gate CI runs first;
+   - `cd src-tauri && cargo metadata --locked --filter-platform <target> >/dev/null`
+     for each of `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu` and
+     `aarch64-linux-android`. `--locked` is the point: it fails rather than quietly
+     rewriting the lock, and `--filter-platform` is what catches the Android-only break.
 7. Re-run the orphan check against the rebuilt master (`-Current master`) and read every
    line: upstream superseding it, a deliberate drop, or a loss — only the third is a bug.
 
