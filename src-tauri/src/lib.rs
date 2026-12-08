@@ -87,6 +87,8 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             file_search::commands::file_search_find,
             #[cfg(desktop)]
             file_search::commands::file_search_source,
+            #[cfg(desktop)]
+            file_search::commands::file_search_pick_folder,
         ]);
 
     #[cfg(debug_assertions)]

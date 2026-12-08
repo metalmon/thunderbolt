@@ -158,6 +158,29 @@ pub async fn file_search_source(
         .map_err(|error| error.to_string())?
 }
 
+/// The folder picker, raised from here rather than from the webview.
+///
+/// Why Rust: `src/fork/tauri/native-invariants.test.ts` holds the rule that the
+/// webview never chooses a native path, and `dialog:allow-open` is exactly that
+/// right. Here the path the person clicked is the path that comes back — a script
+/// in the app origin can still CALL this, but it then has to wait for a human to
+/// pick a directory, which is the whole difference.
+///
+/// Read-only either way: the answer only seeds the form's field, and indexing
+/// still goes through `file_search_add`.
+///
+/// @returns the chosen directory, or `None` when the person cancelled.
+#[tauri::command]
+pub async fn file_search_pick_folder(app: tauri::AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    app.dialog()
+        .file()
+        .blocking_pick_folder()
+        .and_then(|chosen| chosen.into_path().ok())
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
