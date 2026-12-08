@@ -102,6 +102,8 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             file_search::commands::file_search_find,
             #[cfg(desktop)]
             file_search::commands::file_search_source,
+            #[cfg(desktop)]
+            file_search::commands::file_search_pick_folder,
             fork_page_fetch::fork_resolve_host,
             fork_page_fetch::fork_fetch_pinned,
             commands::add_cli_dir_to_path,

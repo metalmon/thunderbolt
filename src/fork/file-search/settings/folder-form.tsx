@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { Trans, useLingui } from '@lingui/react/macro'
-import { open } from '@tauri-apps/plugin-dialog'
+import { invoke } from '@tauri-apps/api/core'
 import { FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 
@@ -45,8 +45,14 @@ export const FolderForm = ({
   const [path, setPath] = useState(initialPath)
   const creating = mode === 'create'
 
+  /*
+   * The dialog is raised in Rust (`file_search_pick_folder`), not here: the fork's
+   * native invariant is that the webview never chooses a native path, so
+   * `dialog:allow-open` is not granted to it. See
+   * `src/fork/tauri/native-invariants.test.ts`.
+   */
   const browse = async () => {
-    const picked = await open({ directory: true, multiple: false })
+    const picked = await invoke<string | null>('file_search_pick_folder')
     if (typeof picked !== 'string') {
       return
     }
