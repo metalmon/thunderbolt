@@ -13,6 +13,7 @@ import { memoryMcpTransportUrl } from '@/memory/providers'
 import { getAuthToken } from './auth-token'
 import { createMcpIrohTransport } from './mcp-iroh-transport'
 import { createProxyFetch } from './proxy-fetch'
+import { irohDisabledReason, isIrohEnabled } from '@/acp/iroh/iroh-transport'
 
 /** Remote transport kind. `iroh` dials a peer-to-peer CLI bridge by NodeId/ticket;
  *  http/sse use `createProxyFetch`: direct on Tauri with Use Cloud Proxy off or for loopback
@@ -82,6 +83,11 @@ export const createMcpTransport = (
   // proxy, or bearer applies (the link is e2e-encrypted and allowlist-gated), so
   // `cloudUrl`/`headers` are unused. `url` carries the NodeId/ticket.
   if (type === 'iroh') {
+    // Fork: covers rows saved BEFORE the relay was removed and rows restored
+    // from a backup — neither passes through the input checks above.
+    if (!isIrohEnabled()) {
+      throw new Error(irohDisabledReason)
+    }
     return createMcpIrohTransport({ target: url, httpClient })
   }
   const urlObj = new URL(memoryMcpTransportUrl(url))

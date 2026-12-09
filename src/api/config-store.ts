@@ -11,6 +11,14 @@ export type AppConfig = {
   /** Public authentication capabilities for servers selected at runtime. */
   authMode?: 'consumer' | 'oidc' | 'saml'
   authAllowAnonymous?: boolean
+  /**
+   * Fork: the iroh relay this deployment runs, if it runs one.
+   *
+   * ⚠ Absent means bridge connections are OFF, not "use the public n0 relays".
+   * Inside a closed perimeter that old default reached the open internet
+   * silently. The rule is in `@/fork/iroh/relay`.
+   */
+  irohRelayUrl?: string
   captchaProvider?: 'none' | 'altcha'
   /**
    * Whether the deployment escrows every AK to an operator-held key (THU-804).

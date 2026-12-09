@@ -6,6 +6,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import type { CustomAgentTransport } from '@/dal/agents'
 import { isIrohTarget } from '@/lib/iroh-target'
+import { isIrohEnabled } from '@/acp/iroh/iroh-transport'
 import { getPlatform, isTauri } from '@/lib/platform'
 
 /** Maps a user-entered endpoint to the ACP transport flavor we support, or `null`
@@ -39,6 +40,12 @@ export const validateAgentUrl = (
   isIos: () => boolean = defaultIsTauriIOS,
 ): { transport: CustomAgentTransport } | { error: MessageDescriptor } => {
   const transport = inferTransport(url)
+  // Fork: a perfectly good ticket must not be called invalid. When the
+  // deployment declares no relay there is nothing to dial, and saying so here
+  // stops the operator from hunting for a typo that is not there.
+  if (transport === 'iroh' && !isIrohEnabled()) {
+    return { error: msg`Peer-to-peer connections are off: this deployment declares no relay.` }
+  }
   if (!transport) {
     // ws:// is accepted too (except on iOS, below) for LAN/dev agents without
     // TLS — the copy leads with wss:// because that's what remote endpoints

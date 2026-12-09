@@ -25,6 +25,11 @@ import { ensureSelfEnrollment } from '@/lib/iroh-enrollment'
 import { TransportTerminationError } from '../termination'
 import type { AcpTransport } from '../types'
 import { createNdjsonDecoder, encodeNdjsonFrame } from './ndjson'
+// Fork: the relay address is a deployment setting now; see the module for why
+// an absent one turns bridge dialling off rather than falling back to n0.
+import { resolveRelayUrl } from '@/fork/iroh/relay'
+import { useConfigStore } from '@/api/config-store'
+import { useLocalSettingsStore } from '@/stores/local-settings-store'
 import type { IrohClientLike, IrohClientLoader, IrohConnectionLike } from './types'
 
 /** ALPN of the CLI ACP bridge (`cli/src/iroh/endpoint.ts`,
@@ -114,10 +119,26 @@ const bindAndPersist = async (
  *  through it (n0 DNS discovery + crypto are kept, only the relay hop changes).
  *  Vite inlines this at build time, so switching relays is an env change + redeploy
  *  — no code edit. */
-export const irohRelayUrl = (): string | undefined => {
-  const url = import.meta.env.VITE_IROH_RELAY_URL?.trim()
-  return url ? url : undefined
-}
+export const irohRelayUrl = (): string | undefined =>
+  // Fork: the address is a DEPLOYMENT setting read at runtime, not a constant
+  // baked into the bundle — one web image has to serve several installations.
+  // ⚠ And an absent address now means iroh is off rather than "use the public
+  // n0 relays": inside a closed perimeter that old default reached the open
+  // internet silently. The rule and its reasons live in @/fork/iroh/relay.
+  resolveRelayUrl({
+    declared: useConfigStore.getState().config.irohRelayUrl,
+    buildTime: import.meta.env.VITE_IROH_RELAY_URL,
+    isDev: import.meta.env.DEV,
+    backendUrl: useLocalSettingsStore.getState().cloudUrl,
+  })
+
+/** Fork: is a bridge dial possible at all? No relay, no iroh — see above. */
+export const isIrohEnabled = (): boolean => irohRelayUrl() !== undefined
+
+/** Fork: one sentence for every refusal, so the operator is told what to fix
+ *  rather than being sent to check a ticket that is perfectly good. */
+export const irohDisabledReason =
+  'Peer-to-peer connections are turned off: this deployment declares no iroh relay.'
 
 /** The wasm `IrohClient.create` factory, narrowed to the build-time relay
  *  override; the persisted secret is read INSIDE the factory (after wasm init) so
@@ -159,6 +180,14 @@ const defaultLoadClient: IrohClientLoader = () =>
  *  already evicted this entry) is never clobbered by the old bind's late
  *  rejection. */
 const getSharedClient = (load: IrohClientLoader): Promise<IrohClientLike> => {
+  // Fork: the load-bearing gate. Binding an endpoint is a NETWORK act — it
+  // reaches a relay — so refusing here is what actually keeps a deployment with
+  // no relay off the public n0 servers. The refusals in the forms above are for
+  // the person; this one is for the machine, and it also covers rows saved
+  // before the relay was removed and rows restored from a backup.
+  if (!isIrohEnabled()) {
+    return Promise.reject(new Error(irohDisabledReason))
+  }
   if (!sharedClient) {
     const pending: Promise<IrohClientLike> = load().catch((err: unknown) => {
       if (sharedClient === pending) {
