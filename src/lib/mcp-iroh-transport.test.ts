@@ -375,14 +375,17 @@ describe('McpIrohTransport refusal text', () => {
       loadClient: async () => makeFakeClient(fake.connection, []),
     })
     const refusal = 'База 1С не опубликована — опубликуйте её и повторите'
-    let seen: Error | null = null
+    // ⚠ Collected, not assigned to a `let`: TypeScript narrows a `let` the
+    // callback writes to down to `never`, and reading `.message` off it then
+    // fails to compile even though the test is correct.
+    const seen: Error[] = []
     transport.onerror = (error) => {
-      seen = error
+      seen.push(error)
     }
     await transport.start()
     fake.errorReceive(new Error(refusal))
     await flush()
 
-    expect(seen?.message).toBe(refusal)
+    expect(seen.map((error) => error.message)).toEqual([refusal])
   })
 })
