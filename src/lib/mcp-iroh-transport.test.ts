@@ -353,3 +353,31 @@ it('rejects sends after close without writing to the underlying connection', asy
   await expect(transport.send(initialize)).rejects.toMatchObject({ reason: 'remote-close' })
   expect(fake.sent()).toEqual([])
 })
+
+/*
+ * Fork: the bridge refuses in words, closing the QUIC connection with the
+ * sentence in CONNECTION_CLOSE. The crate now digs that sentence out of the
+ * close frame instead of flattening it to noq's "connection lost" stub — and
+ * this is the TypeScript half of the same guarantee: nothing between the read
+ * failure and `onerror` may replace, prefix or summarise the text, because the
+ * card renders it verbatim as the one line a person can act on.
+ */
+describe('McpIrohTransport refusal text', () => {
+  it("hands onerror the peer's own sentence, unchanged", async () => {
+    const fake = makeFakeConnection()
+    const transport = createMcpIrohTransport({
+      target: 't',
+      loadClient: async () => makeFakeClient(fake.connection, []),
+    })
+    const refusal = 'База 1С не опубликована — опубликуйте её и повторите'
+    let seen: Error | null = null
+    transport.onerror = (error) => {
+      seen = error
+    }
+    await transport.start()
+    fake.errorReceive(new Error(refusal))
+    await flush()
+
+    expect(seen?.message).toBe(refusal)
+  })
+})
