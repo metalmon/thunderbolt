@@ -5,12 +5,16 @@
 import { toCompilableQuery } from '@powersync/drizzle-driver'
 import { useQuery } from '@powersync/tanstack-react-query'
 import { useMemo } from 'react'
-import { useQuery as useReactQuery } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
 
 import { getMcpServerCredentialRows, getRemoteMcpServers, parseMcpCredentialSummary } from '@/dal'
 import type { AnyDrizzleDatabase } from '@/db/database-interface'
 import type { StoredCredentialType } from '@/lib/mcp-auth/auth-decision'
 import type { MCPClient, MCPServerConnection } from '@/lib/mcp-provider'
+// Fork: the tool list is per server, carries our own deadline, and keeps a
+// refusal instead of flattening it to an empty list. See src/fork/mcp/.
+import { toolsOutcomeOf, toolsQueryOptions } from '@/fork/mcp/tools-query'
+import type { ToolsOutcome } from '@/fork/mcp/server-status'
 
 type ServerTools = Record<string, string[]>
 type CredentialSummary = { type: StoredCredentialType; bearerToken?: string }
@@ -65,23 +69,31 @@ export const useMcpServersData = (db: AnyDrizzleDatabase, connections: MCPServer
   const connectedServers = connections
     .flatMap((server) => (server.isConnected && server.client ? [{ id: server.id, client: server.client }] : []))
     .sort((left, right) => left.id.localeCompare(right.id))
-  const { data: serverTools = {} } = useReactQuery<ServerTools>({
-    queryKey: ['mcp-server-tools', connectedServers.map(({ id, client }) => `${id}:${clientGenerationOf(client)}`)],
-    enabled: connectedServers.length > 0,
-    queryFn: async () => {
-      const entries = await Promise.all(
-        connectedServers.map(async ({ id, client }): Promise<[string, string[]]> => {
-          try {
-            return [id, Object.keys(await client.tools())]
-          } catch (error) {
-            console.error('Failed to fetch tools for server:', id, error)
-            return [id, []]
-          }
-        }),
-      )
-      return Object.fromEntries(entries)
-    },
+
+  // Fork: one query per server rather than one for the set — see the imported
+  // module for why the shared query hid both the waiting state and the reason.
+  const toolQueries = useQueries({
+    queries: connectedServers.map(({ id, client }) =>
+      toolsQueryOptions(id, clientGenerationOf(client), () => client.tools()),
+    ),
   })
 
-  return { servers, areServersReady, credentialsById, serverTools }
+  const serverTools: ServerTools = {}
+  const toolsById: Record<string, ToolsOutcome> = {}
+  // Fork: the refusal text is the whole value of the exchange — the bridge
+  // writes it for a person. Upstream swallowed it into an empty list.
+  const toolErrors: Record<string, Error> = {}
+  connectedServers.forEach(({ id }, index) => {
+    const query = toolQueries[index]
+    if (!query) {
+      return
+    }
+    serverTools[id] = query.data ?? []
+    toolsById[id] = toolsOutcomeOf({ isPending: query.isPending, error: query.error, data: query.data })
+    if (query.error) {
+      toolErrors[id] = query.error
+    }
+  })
+
+  return { servers, areServersReady, credentialsById, serverTools, toolsById, toolErrors }
 }

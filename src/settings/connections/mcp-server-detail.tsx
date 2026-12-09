@@ -26,6 +26,11 @@ const statusLabels: Record<string, MessageDescriptor> = {
   connecting: msg`Connecting…`,
   disconnected: msg`Disconnected`,
   error: msg`Connection error`,
+  // Fork: the server is reachable and has given us nothing yet — on a bridge
+  // that means a person has not pressed Allow. ⚠ This map is not exhaustive by
+  // type, so a missing key costs no compile error and shows an empty label.
+  'awaiting-approval': msg`Waiting for approval on the bridge`,
+  'no-answer': msg`No answer from the server`,
 }
 
 const disabledStatusLabel = msg`Disabled`
@@ -94,7 +99,18 @@ export const McpServerDetail = ({
   const isAuthorizing = oauthState?.phase === 'authorizing'
   const showAuthorize = oauthState?.phase === 'needs-auth' || oauthState?.phase === 'error'
   const isAuthorized = oauthState?.phase === 'authorized'
-  const effectiveStatus: StatusState = !isEnabled ? 'neutral' : connectionError ? 'error' : status
+  // Fork: our own states carry a reason of their own and must survive the
+  // generic 'error' — the tool-list failure is fed through `connectionError`
+  // so the message and the Retry button appear, but "waiting for a person" and
+  // "nobody answered" are not the same thing as "connection error".
+  const effectiveStatus: StatusState =
+    !isEnabled
+      ? 'neutral'
+      : status === 'awaiting-approval' || status === 'no-answer'
+        ? status
+        : connectionError
+          ? 'error'
+          : status
 
   const actionsMenu = (
     <DetailActionsMenu>
@@ -166,14 +182,26 @@ export const McpServerDetail = ({
               </span>
             </div>
             {connectionError && (
+              /* Fork: the server's own sentence is the visible one. A bridge
+                 answers a refusal in words written for a person ("the database
+                 is not published yet — publish it first"), and upstream hid
+                 that in a tooltip behind "check the URL", which sends the
+                 operator looking in the wrong place. The generic line stays as
+                 the fallback for errors that carry no readable message. */
               <Tooltip>
                 <TooltipTrigger asChild>
                   <p className="text-sm text-destructive cursor-default">
-                    <Trans>Could not connect to this server. Check the URL and that the server is reachable.</Trans>
+                    {connectionError.message ? (
+                      connectionError.message
+                    ) : (
+                      <Trans>Could not connect to this server. Check the URL and that the server is reachable.</Trans>
+                    )}
                   </p>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                  <p className="max-w-xs break-words">{connectionError.message}</p>
+                  <p className="max-w-xs break-words">
+                    <Trans>Could not connect to this server. Check the URL and that the server is reachable.</Trans>
+                  </p>
                 </TooltipContent>
               </Tooltip>
             )}

@@ -22,6 +22,11 @@ export const statusStates = [
   'connecting',
   'error',
   'neutral',
+  // Fork: a server can be reachable and still give nothing — a bridge holds
+  // every message until a person approves. Painting that "connected" is how a
+  // dead panel came to look like success.
+  'awaiting-approval',
+  'no-answer',
 ] as const
 
 export type StatusState = (typeof statusStates)[number]
@@ -56,6 +61,11 @@ const stateClasses: Record<StatusState, string> = {
   connecting: 'bg-warning',
   error: 'bg-destructive',
   neutral: 'bg-muted-foreground/30',
+  // Fork: waiting on a person is waiting, not failure — same colour as
+  // `connecting`. Silence past the deadline is a dead end the operator must act
+  // on, so it reads as a fault.
+  'awaiting-approval': 'bg-warning',
+  'no-answer': 'bg-destructive',
 }
 
 export const StatusIndicator: FC<StatusIndicatorProps> = ({ status, size = 'md', className }) => {
