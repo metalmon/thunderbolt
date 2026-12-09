@@ -5,18 +5,24 @@
 //! Thunderbolt ACP client — a relay-only [iroh] dialer compiled to WebAssembly.
 //!
 //! The web app can't open UDP sockets, so this crate binds a **relay-only**
-//! iroh endpoint (the n0 preset): every QUIC packet flows over a WebSocket to an
-//! n0 relay, still end-to-end encrypted to the dialed peer. That is exactly the
-//! topology of dialing a `thunderbolt acp --transport iroh` CLI bridge from the
-//! browser — no hole-punching, no direct path.
+//! iroh endpoint: every QUIC packet flows over a WebSocket to a relay, still
+//! end-to-end encrypted to the dialed peer. That is exactly the topology of
+//! dialing a `volt acp --transport iroh` CLI bridge from the browser — no
+//! hole-punching, no direct path.
+//!
+//! ⚠⚠ **Which relay, and whether n0's directory is used at all, is declared by
+//! the deployment** — see [`transport_choice`]. The public n0 network is asked
+//! for by name (`n0`); a self-hosted address means that relay and NO directory,
+//! so nothing is published to `dns.iroh.link` and a bare NodeId stops
+//! resolving; nothing declared means nothing dialled.
 //!
 //! Surface (consumed by `src/acp/iroh/iroh-transport.ts`):
 //!   * [`IrohClient::create`] — bind ONE long-lived endpoint (optionally pinned
 //!     to a persisted secret key so the bridge operator allowlists a stable
-//!     NodeId once, and optionally pointed at a self-hosted relay instead of the
-//!     n0 public ones).
-//!   * [`IrohClient::connect`] — dial a ticket or bare NodeId over an ALPN and
-//!     open ONE bidirectional stream, returning an [`IrohConnection`].
+//!     NodeId once) on the declared transport.
+//!   * [`IrohClient::connect`] — dial a ticket, or a bare NodeId where the
+//!     directory is available, over an ALPN and open ONE bidirectional stream,
+//!     returning an [`IrohConnection`].
 //!   * [`IrohConnection::send`] / [`IrohConnection::readable`] — write bytes into
 //!     and read bytes out of that stream. The JS side carries newline-delimited
 //!     JSON-RPC (ACP) over this raw byte pipe, matching the CLI bridge's ndjson
@@ -93,11 +99,11 @@ impl IrohClient {
     /// to generate a fresh identity, then read it back via
     /// [`IrohClient::secret_key_hex`] to persist for next session.
     ///
-    /// `relay_url` overrides the relay: `None`/empty keeps the n0 preset's public
-    /// relays (today's behavior); a self-hosted iroh-relay URL swaps ONLY the
-    /// relay, leaving the n0 DNS discovery + crypto from `presets::N0` intact so a
-    /// bare NodeId still resolves and tickets still dial. The web app threads
-    /// `VITE_IROH_RELAY_URL` through here.
+    /// `relay_url` answers one question with three answers — see
+    /// [`transport_choice`]. `n0` is the public n0 network by name (relays AND
+    /// directory, upstream's behaviour); an address is that relay with no
+    /// directory at all; nothing is nothing. The web app resolves which of the
+    /// three a deployment declared and threads the answer through here.
     #[wasm_bindgen(js_name = create)]
     pub async fn create(
         secret_key_hex: Option<String>,
@@ -108,16 +114,27 @@ impl IrohClient {
             _ => SecretKey::generate(),
         };
         let stored_hex = hex::encode(secret.to_bytes());
-        let mut builder = Endpoint::builder(presets::N0).secret_key(secret);
-        if let Some(url) = relay_url
-            .as_deref()
-            .map(str::trim)
-            .filter(|u| !u.is_empty())
-        {
-            let relay: RelayUrl = url.parse().map_err(to_js)?;
-            builder = builder.relay_mode(RelayMode::custom([relay]));
-        }
-        let endpoint = builder.bind().await.map_err(to_js)?;
+        let endpoint = match transport_choice(relay_url.as_deref()) {
+            Transport::PublicNetwork => Endpoint::builder(presets::N0)
+                .secret_key(secret)
+                .bind()
+                .await
+                .map_err(to_js)?,
+            Transport::OwnRelay(url) => {
+                let relay: RelayUrl = url.parse().map_err(to_js)?;
+                Endpoint::builder(presets::Minimal)
+                    .secret_key(secret)
+                    .relay_mode(RelayMode::custom([relay]))
+                    .bind()
+                    .await
+                    .map_err(to_js)?
+            }
+            Transport::Off => Endpoint::builder(presets::Minimal)
+                .secret_key(secret)
+                .bind()
+                .await
+                .map_err(to_js)?,
+        };
         Ok(IrohClient {
             endpoint,
             secret_key_hex: stored_hex,
@@ -230,6 +247,51 @@ impl IrohConnection {
     }
 }
 
+/// What transport the declared relay value asks for.
+#[derive(Debug, PartialEq, Eq)]
+enum Transport {
+    /// The public n0 network: its relays and its directory, by name.
+    PublicNetwork,
+    /// This relay, and no directory anywhere.
+    OwnRelay(String),
+    /// Nothing declared, so nothing dialled.
+    Off,
+}
+
+/// The one value that names the public n0 network instead of addressing a relay.
+const PUBLIC_NETWORK: &str = "n0";
+
+/// Read the declared relay value as one of three answers.
+///
+/// ⚠⚠ The middle answer is why this exists. `presets::N0`
+/// (`iroh-1.0.0/src/endpoint/presets.rs:115-140`) is `Minimal` plus a
+/// `PkarrPublisher` and a resolver, both pointed at n0's own server: the
+/// publisher PUTs a signed "my NodeId → my relay URL" record to
+/// `https://dns.iroh.link/pkarr` every five minutes
+/// (`DEFAULT_REPUBLISH_INTERVAL`), unchanged or not. Point the client at a relay
+/// inside a closed perimeter and that record carries an INTERNAL address to a
+/// public server — so when the relay is ours, the preset goes.
+///
+/// Nothing is lost by dropping the publisher: nobody dials this client. We dial
+/// the bridge, the QUIC connection is bidirectional, and the relay learns our
+/// path from that connection. The resolver is the one real cost — only it can
+/// turn a bare NodeId into an address, so with our own relay a ticket dials and
+/// a bare identifier does not.
+///
+/// ⚠ `Off` deliberately produces an endpoint with no relay transport at all:
+/// `relay_mode` is what pushes `TransportConfig::Relay`
+/// (`iroh-1.0.0/src/endpoint.rs:557`), and never calling it leaves a relay-only
+/// wasm build unable to connect. That is a loud failure rather than a silent
+/// dial to the public relays, and it is the last rubber-stamp behind the
+/// TypeScript gate that refuses first.
+fn transport_choice(relay_url: Option<&str>) -> Transport {
+    match relay_url.map(str::trim) {
+        Some(PUBLIC_NETWORK) => Transport::PublicNetwork,
+        Some(url) if !url.is_empty() => Transport::OwnRelay(url.to_string()),
+        _ => Transport::Off,
+    }
+}
+
 /// The text a lost connection should carry.
 ///
 /// ⚠⚠ `ReadError::ConnectionLost` and `WriteError::ConnectionLost` are both
@@ -326,7 +388,12 @@ fn recv_byte_stream(
 }
 
 /// Resolve a dial target: an `EndpointTicket` (NodeId + relay URL) if it parses,
-/// else a bare NodeId relying on n0 DNS discovery to find the relay.
+/// else a bare NodeId, which needs a directory to find the relay.
+///
+/// ⚠ A ticket is self-sufficient and dials on every transport. A bare NodeId is
+/// only resolvable where the n0 directory is in use (see [`transport_choice`]);
+/// with a self-hosted relay it has nowhere to resolve, and the caller refuses it
+/// in words rather than leaving it to time out.
 fn resolve_target(target: &str) -> Result<EndpointAddr, JsValue> {
     if let Ok(ticket) = target.parse::<EndpointTicket>() {
         return Ok(ticket.endpoint_addr().clone());
@@ -356,6 +423,47 @@ fn err_to_jsv(err: impl std::fmt::Display) -> JsValue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ⚠⚠ The relay value answers one question with three answers, and the
+    /// middle one is the whole point: `presets::N0` installs a `PkarrPublisher`
+    /// that PUTs a signed "my NodeId → my relay URL" record to
+    /// `https://dns.iroh.link/pkarr` every five minutes, unchanged or not. With
+    /// a self-hosted relay that record carries an INTERNAL address to a public
+    /// server, so the preset has to go when the relay is ours.
+    #[test]
+    fn the_public_network_is_asked_for_by_name() {
+        assert_eq!(transport_choice(Some("n0")), Transport::PublicNetwork);
+        assert_eq!(transport_choice(Some("  n0  ")), Transport::PublicNetwork);
+    }
+
+    #[test]
+    fn an_address_means_that_relay_and_no_directory() {
+        assert_eq!(
+            transport_choice(Some("wss://relay.pilot.local")),
+            Transport::OwnRelay("wss://relay.pilot.local".to_string()),
+        );
+    }
+
+    /// ⚠ `n0` is a whole value, never a prefix — a host that merely starts with
+    /// those characters is an address like any other.
+    #[test]
+    fn the_keyword_is_not_a_prefix() {
+        assert_eq!(
+            transport_choice(Some("n0.example.com")),
+            Transport::OwnRelay("n0.example.com".to_string()),
+        );
+    }
+
+    /// ⚠⚠ Nothing declared must NOT fall through to the public relays. The
+    /// TypeScript gate refuses first, so this is the last rubber-stamp behind
+    /// it: no relay transport at all, which in a relay-only wasm build cannot
+    /// connect — a loud failure instead of a silent dial to n0.
+    #[test]
+    fn nothing_declared_dials_nothing() {
+        assert_eq!(transport_choice(None), Transport::Off);
+        assert_eq!(transport_choice(Some("   ")), Transport::Off);
+    }
+
     use bytes::Bytes;
     use iroh::endpoint::VarInt;
 
