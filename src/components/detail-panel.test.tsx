@@ -153,7 +153,11 @@ describe('DetailPanelSurface', () => {
 
     expect(document.querySelector('[data-slot="responsive-modal-content"]')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Close details' })).toBeInTheDocument()
-    const surface = screen.getByText('Detail body').closest('.bg-sidebar')
+    // ⚠ `bg-panel`, not `bg-sidebar`: upstream renamed this class (it was
+    // `bg-sidebar` at 2f81a4d98, `bg-panel` from 79dbddf8c on), and the selector
+    // this branch had adapted went stale on the sync. The branch's own content —
+    // no drop-shadow glow, `pb-12` — is what the assertions below are for.
+    const surface = screen.getByText('Detail body').closest('.bg-panel')
     // No drop-shadow glow anywhere — it read as a stray edge shadow and re-rasterized
     // on resize. The panel sits flat on the background, set off by its bg + left border.
     expect(surface?.parentElement).toHaveClass('pb-12')
