@@ -4557,6 +4557,10 @@ msgstr "次の質問"
 msgid "No agents found"
 msgstr "エージェントが見つかりません"
 
+#: src/settings/connections/mcp-server-detail.tsx
+msgid "No answer from the server"
+msgstr ""
+
 #: src/projects/project-detail-panel.tsx
 #~ msgid "No artifacts yet."
 #~ msgstr "まだアーティファクトはありません。"
@@ -5221,6 +5225,15 @@ msgstr ""
 
 #: src/fork/file-search/settings/folder-form.tsx
 msgid "Path"
+msgstr ""
+
+#: src/components/settings/iroh-pairing-panel.tsx
+msgid "Peer-to-peer connections are off"
+msgstr ""
+
+#: src/components/settings/agents/validate-agent-url.ts
+#: src/lib/mcp-url-validation.ts
+msgid "Peer-to-peer connections are off: this deployment declares no relay."
 msgstr ""
 
 #: src/components/settings/agents/agent-detail.tsx
@@ -7234,6 +7247,10 @@ msgstr "この会話はモデルのコンテキストウィンドウに対して
 #~ msgid "This conversation will be sent to {agentName} unencrypted and will no longer be private."
 #~ msgstr "この会話は暗号化されずに{agentName}に送信され、非公開ではなくなります。"
 
+#: src/components/settings/iroh-pairing-panel.tsx
+msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
+msgstr ""
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 #: src/settings/devices.tsx
 msgid "This device"
@@ -8244,6 +8261,10 @@ msgstr "接続を待っています… Thunderbolt は自動で開きます。"
 #: src/settings/devices.tsx
 msgid "Waiting for approval"
 msgstr "承認を待っています"
+
+#: src/settings/connections/mcp-server-detail.tsx
+msgid "Waiting for approval on the bridge"
+msgstr ""
 
 #: src/mini-apps/mini-app-page.tsx
 #~ msgid "Waiting for your approval in the app"
