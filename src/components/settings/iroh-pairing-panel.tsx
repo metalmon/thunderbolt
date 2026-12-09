@@ -14,7 +14,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { irohClientNodeId } from '@/acp/iroh/iroh-transport'
+import { irohClientNodeId, isIrohEnabled } from '@/acp/iroh/iroh-transport'
 import { CopyCommandRow } from './copy-command-row'
 
 /** Load state for this app's own iroh NodeId, shown so the user can authorize it
@@ -69,6 +69,26 @@ export const useAppNodeId = (enabled: boolean, load: () => Promise<string> = iro
 export const IrohPairingPanel = ({ appNodeId }: { appNodeId: AppNodeIdState }) => {
   const { t } = useLingui()
   const error = appNodeId.status === 'error' ? appNodeId.error : ''
+
+  /* Fork: with no relay declared there is nothing to pair with, and the panel
+     would otherwise sit on a spinner forever — the identity loads, but no dial
+     can follow it. Say so instead.
+
+     ⚠ Deliberately an EARLY RETURN, above the loading branch below: that
+     branch's spinner belongs to fork/spinner, which applies after this branch,
+     and editing inside it would conflict on the next upstream sync. */
+  if (!isIrohEnabled()) {
+    return (
+      <div className="grid grid-cols-1 gap-2 rounded-lg border border-border p-3" data-testid="iroh-pairing-panel">
+        <p className="text-[length:var(--font-size-sm)] font-medium">
+          <Trans>Peer-to-peer connections are off</Trans>
+        </p>
+        <p className="text-[length:var(--font-size-xs)] text-muted-foreground">
+          <Trans>This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one.</Trans>
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className="grid grid-cols-1 gap-2 rounded-lg border border-border p-3" data-testid="iroh-pairing-panel">
