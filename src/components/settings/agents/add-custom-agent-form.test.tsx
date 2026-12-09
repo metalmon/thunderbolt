@@ -284,7 +284,8 @@ describe('AddCustomAgentForm — iroh', () => {
     })
 
     const panel = screen.getByTestId('iroh-pairing-panel')
-    await waitFor(() => expect(panel.textContent).toContain(`thunderbolt iroh allow ${appNodeId}`))
+    // Fork: the panel prints the command that actually exists in this product.
+    await waitFor(() => expect(panel.textContent).toContain(`volt iroh allow ${appNodeId}`))
     expect(screen.getByRole('button', { name: /copy allow command/i })).toBeInTheDocument()
   })
 

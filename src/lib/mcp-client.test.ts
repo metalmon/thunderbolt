@@ -93,7 +93,7 @@ it('still authenticates the URL the credential was saved for', async () => {
   expect(proxied[0]).toEqual({ target: savedUrl, authorization: 'Bearer saved-token' })
 })
 
-it('introduces itself as thunderbolt, with the build version, in the initialize handshake', async () => {
+it('introduces itself as volt, with the build version, in the initialize handshake', async () => {
   const env = import.meta.env as Record<string, unknown>
   const savedVersion = env.VITE_APP_VERSION
   env.VITE_APP_VERSION = '7.8.9'
@@ -111,5 +111,6 @@ it('introduces itself as thunderbolt, with the build version, in the initialize 
 
   const initialize = JSON.parse(proxiedBodies[0])
   expect(initialize.method).toBe('initialize')
-  expect(initialize.params.clientInfo).toEqual({ name: 'thunderbolt', version: '7.8.9' })
+  // Fork: `getClientInfo()` names this product, and that name reaches every peer.
+  expect(initialize.params.clientInfo).toEqual({ name: 'volt', version: '7.8.9' })
 })
