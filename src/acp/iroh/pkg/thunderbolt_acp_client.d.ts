@@ -69,11 +69,11 @@ export class IrohClient {
      * to generate a fresh identity, then read it back via
      * [`IrohClient::secret_key_hex`] to persist for next session.
      *
-     * `relay_url` overrides the relay: `None`/empty keeps the n0 preset's public
-     * relays (today's behavior); a self-hosted iroh-relay URL swaps ONLY the
-     * relay, leaving the n0 DNS discovery + crypto from `presets::N0` intact so a
-     * bare NodeId still resolves and tickets still dial. The web app threads
-     * `VITE_IROH_RELAY_URL` through here.
+     * `relay_url` answers one question with three answers — see
+     * [`transport_choice`]. `n0` is the public n0 network by name (relays AND
+     * directory, upstream's behaviour); an address is that relay with no
+     * directory at all; nothing is nothing. The web app resolves which of the
+     * three a deployment declared and threads the answer through here.
      */
     static create(secret_key_hex?: string | null, relay_url?: string | null): Promise<IrohClient>;
     /**
@@ -153,15 +153,15 @@ export interface InitOutput {
     readonly intounderlyingbytesource_start: (a: number, b: number) => void;
     readonly intounderlyingbytesource_type: (a: number) => number;
     readonly ring_core_0_17_14__bn_mul_mont: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
-    readonly __wasm_bindgen_func_elem_16176: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_16174: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_5319: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_4193: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_7187: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_5150: (a: number, b: number) => void;
-    readonly __wasm_bindgen_func_elem_6309: (a: number, b: number) => void;
-    readonly __wasm_bindgen_func_elem_6436: (a: number, b: number) => void;
-    readonly __wasm_bindgen_func_elem_14848: (a: number, b: number) => void;
+    readonly __wasm_bindgen_func_elem_16181: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_16179: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_5324: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_4198: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_7192: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_5155: (a: number, b: number) => void;
+    readonly __wasm_bindgen_func_elem_6314: (a: number, b: number) => void;
+    readonly __wasm_bindgen_func_elem_6441: (a: number, b: number) => void;
+    readonly __wasm_bindgen_func_elem_14853: (a: number, b: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number) => void;
