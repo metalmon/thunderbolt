@@ -1532,3 +1532,94 @@ describe('ConnectionsPage add-form error labeling', () => {
     expect(screen.queryByText(importMessage)).not.toBeInTheDocument()
   })
 })
+
+/*
+ * Fork: the tool list is a second input to the card's state, and these are the
+ * three outcomes upstream had no way to show. All of them start from a
+ * connection that is genuinely up — which is exactly how "connected, no tools"
+ * came to read as success.
+ */
+describe('ConnectionsPage tool-list outcomes', () => {
+  beforeAll(async () => {
+    spyOn(console, 'error').mockImplementation(() => {})
+    await setupTestDatabase()
+  })
+
+  afterAll(async () => {
+    await teardownTestDatabase()
+  })
+
+  beforeEach(async () => {
+    await resetTestDatabase()
+    mcpContextRef.current = null
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  /** A client that connects but whose tool list never arrives. */
+  const silentClient = (): MCPClient => ({
+    tools: () => new Promise(() => {}),
+    close: async () => {},
+  })
+
+  /** Renders the page with one server of the given type and opens its card. */
+  const openWith = async (type: MCPTransportType, url: string, createClient: CreateClientFn) => {
+    const serverId = uuidv7()
+    await createMcpServer(getDb(), { id: serverId, name: 'srv', url, type, enabled: 1 })
+    renderWithReactivity(<ConnectionsPage />, {
+      tables: ['mcp_servers', 'mcp_secrets'],
+      wrapper: makeMcpWrapper(createClient),
+    })
+    const connecting = getMcp().addServer({ id: serverId, name: 'srv', url, type, enabled: true })
+    await openServerDetail('srv')
+    return { serverId, connecting }
+  }
+
+  const irohUrl = 'iroh://0000000000000000000000000000000000000000000000000000000000000000'
+
+  it('says the bridge is waiting for a person while the tool list is outstanding', async () => {
+    const { connecting } = await openWith('iroh', irohUrl, async () => silentClient())
+    await act(async () => {
+      await connecting
+    })
+
+    // ⚠ The clock is deliberately NOT run out: inside the deadline, an iroh
+    // bridge holding our request means a human has not decided yet, and calling
+    // that "connecting" or "error" is what sent operators looking at the URL.
+    expect(await waitForElement(() => screen.queryByText('Waiting for approval on the bridge'))).toBeVisible()
+    expect(screen.queryByText('Connected to srv')).toBeNull()
+  })
+
+  it('says nobody answered once the deadline passes', async () => {
+    const { connecting } = await openWith('iroh', irohUrl, async () => silentClient())
+    await act(async () => {
+      await connecting
+      await getClock().runAllAsync()
+    })
+
+    expect(await waitForElement(() => screen.queryByText('No answer from the server'))).toBeVisible()
+  })
+
+  it("shows the server's own refusal instead of advice about the URL", async () => {
+    const refusal = 'База 1С не опубликована — опубликуйте её и повторите'
+    const { connecting } = await openWith('http', 'http://localhost:8000/mcp/', async () => ({
+      tools: async () => {
+        throw new Error(refusal)
+      },
+      close: async () => {},
+    }))
+    await act(async () => {
+      await connecting
+      await getClock().runAllAsync()
+    })
+
+    // The sentence a person can act on is the visible one; the generic advice
+    // survives only inside the tooltip, which is closed here.
+    expect(await waitForElement(() => screen.queryByText(refusal))).toBeVisible()
+    expect(
+      screen.queryByText('Could not connect to this server. Check the URL and that the server is reachable.'),
+    ).toBeNull()
+  })
+})
