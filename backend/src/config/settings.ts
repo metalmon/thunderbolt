@@ -280,6 +280,7 @@ const settingsSchema = z
     // Surfaced to the frontend via GET /config; clients below this hard-block until they update.
     // Trimmed + semver-validated at startup so typos (`banana`, `0,2,0`) fail fast
     // instead of reaching every client and breaking the version comparison.
+    irohRelayUrl: z.string().default(''),
     minAppVersion: z
       .string()
       .trim()
@@ -679,6 +680,10 @@ const parseSettings = (): Settings => {
     cliDeviceRegistrationEnabled: process.env.CLI_DEVICE_REGISTRATION_ENABLED === 'true',
     confidentialApiKeysEnabled: process.env.CONFIDENTIAL_API_KEYS_ENABLED === 'true',
     minAppVersion: process.env.MIN_APP_VERSION || '',
+    // Fork: the iroh relay this deployment runs, if it runs one. Empty means
+    // peer-to-peer connections are OFF on the clients — deliberately, so a
+    // closed perimeter cannot drift onto the public n0 relays unnoticed.
+    irohRelayUrl: process.env.IROH_RELAY_URL || '',
     swaggerEnabled: process.env.SWAGGER_ENABLED === 'true',
     rateLimitEnabled: process.env.RATE_LIMIT_ENABLED !== 'false',
     anonymousSignInRateLimitMax: process.env.ANONYMOUS_SIGN_IN_RATE_LIMIT_MAX || undefined,

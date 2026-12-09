@@ -29,7 +29,7 @@ import { createProxyWebSocket } from '@/lib/proxy-fetch'
 import { useLocalSettingsStore } from '@/stores/local-settings-store'
 import type { AgentType } from '@shared/acp-types'
 import { encodeWsBearer, wsBearerSubprotocolPrefix, wsCarrierSubprotocol } from '@shared/ws-bearer'
-import { openIrohTransport } from '../iroh/iroh-transport'
+import { irohDisabledReason, isIrohEnabled, openIrohTransport } from '../iroh/iroh-transport'
 import type { AcpTransport } from '../types'
 import { openWebSocketTransport, type WebSocketFactory, type WebSocketLike } from './websocket'
 
@@ -71,6 +71,10 @@ export const openTransport = async (inputs: OpenTransportInputs): Promise<AcpTra
   // iroh dials a peer bridge by NodeId/ticket over an n0 relay — no URL, proxy,
   // or bearer routing applies. `inputs.url` carries the NodeId/ticket.
   if (inputs.transport === 'iroh') {
+    // Fork: same reason as the MCP dial — a saved agent row outlives the form.
+    if (!isIrohEnabled()) {
+      throw new Error(irohDisabledReason)
+    }
     return openIrohTransport({ target: inputs.url, signal: inputs.signal, httpClient: inputs.httpClient })
   }
   const webSocketFactory = inputs.webSocketFactory ?? resolveWebSocketFactory(inputs)

@@ -4,6 +4,8 @@
 
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import { isIrohTarget } from '@/lib/iroh-target'
+import { isIrohEnabled } from '@/acp/iroh/iroh-transport'
 
 /**
  * Result of validating an MCP server URL. `reason` explains why an invalid URL
@@ -92,6 +94,14 @@ const isLocalOrPrivateHost = (rawHost: string): boolean => {
  * private LAN addresses (RFC-1918 10/8, 172.16/12, 192.168/16; IPv6 ULA fc00::/7).
  */
 export const validateMcpServerUrl = (url: string): McpUrlValidation => {
+  // Fork: an iroh ticket is not a URL and must not be judged as one — and when
+  // the deployment declares no relay, the honest answer is that bridge
+  // connections are off, not that the ticket is malformed.
+  if (isIrohTarget(url.trim())) {
+    return isIrohEnabled()
+      ? { ok: true }
+      : { ok: false, reason: msg`Peer-to-peer connections are off: this deployment declares no relay.` }
+  }
   const parsed = URL.canParse(url) ? new URL(url) : null
   if (!parsed) {
     return { ok: false, reason: msg`Enter a valid URL` }
