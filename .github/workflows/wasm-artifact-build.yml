@@ -1,0 +1,80 @@
+# Fork-owned: builds the committed wasm artifact for `crates/thunderbolt-acp-client`.
+#
+# Why this exists. CI's `wasm-artifact` job only VERIFIES — it diffs `SOURCES.txt`
+# and checks `CHECKSUMS.txt` — so the artifact has to be produced somewhere, and
+# `build.sh` needs a wasm-capable clang (Apple's has no wasm backend; Windows has
+# no usable path at all). Linux runners ship one, so the build happens here and the
+# result is downloaded and committed beside the crate change, exactly as the
+# acceptance requires. The crate README named this "possible future work"; this is it.
+#
+# Nothing here should spend Actions minutes on an ordinary push.
+#
+# ⚠ `workflow_dispatch` alone is not enough: GitHub only registers a dispatchable
+# workflow once it exists on the DEFAULT branch, which here is `master` — the one
+# ref that is reassembled rather than committed to. So the build is also reachable
+# by pushing a throwaway `ci/wasm-*` branch, which is how it runs before the
+# workflow has ever reached master. That pattern matches nothing anyone works on.
+name: Build wasm artifact (fork)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'ci/wasm-*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Must match crates/thunderbolt-acp-client/rust-toolchain.toml: rustc bakes
+      # its sysroot hash into the wasm, so a different channel is a different artifact.
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
+        with:
+          toolchain: '1.94.0'
+          target: wasm32-unknown-unknown
+          cache: false
+
+      # Prebuilt releases, pinned to the versions the crate README records. Not
+      # `cargo install` — that compiles wasm-pack from source on every run and
+      # resolves to whatever is newest, which is the opposite of a pinned build.
+      - name: Install wasm-pack and binaryen
+        run: |
+          set -euo pipefail
+          curl -sSfL "https://github.com/rustwasm/wasm-pack/releases/download/v0.13.1/wasm-pack-v0.13.1-x86_64-unknown-linux-musl.tar.gz" \
+            | tar -xz -C /tmp
+          sudo install -m 0755 /tmp/wasm-pack-v0.13.1-x86_64-unknown-linux-musl/wasm-pack /usr/local/bin/wasm-pack
+          curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_130/binaryen-version_130-x86_64-linux.tar.gz" \
+            | tar -xz -C /tmp
+          sudo install -m 0755 /tmp/binaryen-version_130/bin/wasm-opt /usr/local/bin/wasm-opt
+          wasm-pack --version
+          wasm-opt --version
+
+      - name: Build the artifact
+        run: bash crates/thunderbolt-acp-client/build.sh
+
+      # Printed so the downloaded artifact can be checked against this log before
+      # anything is committed — the manifest is what CI will verify against.
+      - name: Show the manifests
+        run: |
+          echo '--- SOURCES.txt ---'
+          cat src/acp/iroh/pkg/SOURCES.txt
+          echo '--- CHECKSUMS.txt ---'
+          cat src/acp/iroh/pkg/CHECKSUMS.txt
+          ls -l src/acp/iroh/pkg
+
+      - name: Upload pkg/
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: acp-client-pkg
+          path: src/acp/iroh/pkg
+          if-no-files-found: error
+          retention-days: 7

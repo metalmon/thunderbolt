@@ -40,6 +40,12 @@ getrandom = { version = "0.3", features = ["wasm_js"] }
 hex = "0.4"
 console_error_panic_hook = "0.1"
 
+[dev-dependencies]
+# Only to build an `ApplicationClose` in the close-reason tests: its `reason`
+# field is a `bytes::Bytes`, and the type cannot be named without the crate.
+# Already in the tree through iroh, so this adds an edge, not a download.
+bytes = "1"
+
 # Disable wasm-pack's BUNDLED wasm-opt — it's too old to validate the bulk-memory
 # ops rustc emits. build.sh runs a current Homebrew `wasm-opt -Oz` instead, which
 # reads the target-features section and needs no manual feature flags.

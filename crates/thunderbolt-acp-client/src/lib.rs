@@ -33,7 +33,10 @@ use std::cell::RefCell;
 
 use async_channel::{Receiver, Sender};
 use futures_channel::oneshot;
-use iroh::endpoint::{Connection, RecvStream, SendStream, presets};
+use iroh::endpoint::{
+    ApplicationClose, Connection, ConnectionError, ReadError, RecvStream, SendStream, WriteError,
+    presets,
+};
 use iroh::{Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey};
 use iroh_tickets::endpoint::EndpointTicket;
 use js_sys::{Promise, Uint8Array};
@@ -106,7 +109,11 @@ impl IrohClient {
         };
         let stored_hex = hex::encode(secret.to_bytes());
         let mut builder = Endpoint::builder(presets::N0).secret_key(secret);
-        if let Some(url) = relay_url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        if let Some(url) = relay_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|u| !u.is_empty())
+        {
             let relay: RelayUrl = url.parse().map_err(to_js)?;
             builder = builder.relay_mode(RelayMode::custom([relay]));
         }
@@ -223,6 +230,49 @@ impl IrohConnection {
     }
 }
 
+/// The text a lost connection should carry.
+///
+/// ⚠⚠ `ReadError::ConnectionLost` and `WriteError::ConnectionLost` are both
+/// declared `#[error("connection lost")]` in noq — a stub with no substitution
+/// — so `to_string()` on either discards everything the peer said. The bridge
+/// refuses **in words**, and it delivers them by closing the whole QUIC
+/// connection with the sentence in `CONNECTION_CLOSE`; flattening that leaves
+/// the operator with three words that name no cause.
+///
+/// ⚠ The reason is taken as **bytes**, not through `Display`: `ApplicationClosed`
+/// prints `closed by peer: {0}` and `ApplicationClose` appends ` (code N)`, and
+/// a sentence written for a person should reach them undecorated.
+///
+/// Every other variant renders itself more precisely than "connection lost"
+/// already (`timed out`, `reset by peer`, `closed by peer: 3` for a close that
+/// carried a code and no words), so each keeps its own text.
+fn connection_loss_text(err: &ConnectionError) -> String {
+    match err {
+        ConnectionError::ApplicationClosed(ApplicationClose { reason, .. })
+            if !reason.is_empty() =>
+        {
+            String::from_utf8_lossy(reason).into_owned()
+        }
+        other => other.to_string(),
+    }
+}
+
+/// Message for a failed read, preserving a closing peer's own words.
+fn read_error_text(err: &ReadError) -> String {
+    match err {
+        ReadError::ConnectionLost(inner) => connection_loss_text(inner),
+        other => other.to_string(),
+    }
+}
+
+/// Message for a failed write, preserving a closing peer's own words.
+fn write_error_text(err: &WriteError) -> String {
+    match err {
+        WriteError::ConnectionLost(inner) => connection_loss_text(inner),
+        other => other.to_string(),
+    }
+}
+
 /// Drain the outbound queue into the send half, finishing the stream when the
 /// queue closes (on [`IrohConnection::close`] or drop) or a write fails. Each
 /// frame's `oneshot` is fulfilled with the write outcome so its `send()` promise
@@ -236,7 +286,7 @@ async fn drive_send(mut send: SendStream, rx: Receiver<OutboundFrame>) {
                 let _ = done.send(Ok(()));
             }
             Err(err) => {
-                let msg = err.to_string();
+                let msg = write_error_text(&err);
                 let _ = done.send(Err(msg.clone()));
                 // Fail every frame already accepted into the queue rather than
                 // dropping it silently; frames that race in after this drop their
@@ -267,7 +317,7 @@ fn recv_byte_stream(
                 }
                 Ok(None) => break,
                 Err(err) => {
-                    yield Err(JsValue::from(JsError::new(&err.to_string())));
+                    yield Err(JsValue::from(JsError::new(&read_error_text(&err))));
                     break;
                 }
             }
@@ -301,4 +351,60 @@ fn to_js(err: impl std::fmt::Display) -> JsError {
 
 fn err_to_jsv(err: impl std::fmt::Display) -> JsValue {
     JsValue::from(JsError::new(&err.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bytes::Bytes;
+    use iroh::endpoint::VarInt;
+
+    /// ⚠⚠ The bridge refuses in words, and it delivers them by closing the whole
+    /// QUIC connection with the sentence in `CONNECTION_CLOSE`. Both halves of
+    /// the stream flatten that to `ReadError::ConnectionLost` /
+    /// `WriteError::ConnectionLost`, and both are declared
+    /// `#[error("connection lost")]` in noq — a stub with no substitution. So
+    /// `to_string()` throws the sentence away and the operator is told nothing.
+    #[test]
+    fn a_closing_peer_keeps_the_words_it_sent() {
+        let refusal = "База 1С не опубликована — опубликуйте её и повторите";
+        let closed = ConnectionError::ApplicationClosed(ApplicationClose {
+            error_code: VarInt::from_u32(1),
+            reason: Bytes::from(refusal),
+        });
+
+        assert_eq!(connection_loss_text(&closed), refusal);
+    }
+
+    /// ⚠ And NOT via `inner.to_string()`, which the Display impls decorate:
+    /// `ConnectionError::ApplicationClosed` prints `closed by peer: {0}` and
+    /// `ApplicationClose` appends ` (code N)`. The reason bytes are the message.
+    #[test]
+    fn the_reason_arrives_undecorated() {
+        let closed = ConnectionError::ApplicationClosed(ApplicationClose {
+            error_code: VarInt::from_u32(7),
+            reason: Bytes::from_static(b"no"),
+        });
+
+        let text = connection_loss_text(&closed);
+        assert!(!text.contains("closed by peer"), "decorated: {text}");
+        assert!(!text.contains("code 7"), "decorated: {text}");
+    }
+
+    /// A peer that closed with a code and no words said nothing to quote, and a
+    /// connection that timed out was never closed by anyone. Both are more
+    /// specific than "connection lost", so neither falls back to it.
+    #[test]
+    fn a_wordless_close_still_beats_connection_lost() {
+        let wordless = ConnectionError::ApplicationClosed(ApplicationClose {
+            error_code: VarInt::from_u32(3),
+            reason: Bytes::new(),
+        });
+        assert_eq!(connection_loss_text(&wordless), "closed by peer: 3");
+
+        assert_eq!(
+            connection_loss_text(&ConnectionError::TimedOut),
+            "timed out"
+        );
+    }
 }
