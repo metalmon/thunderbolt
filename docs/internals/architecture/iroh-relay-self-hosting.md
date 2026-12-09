@@ -33,10 +33,33 @@ and skip DNS; a custom discovery service removes that last n0 dependency.
 
 ## Client configuration
 
-| Client         | Variable                               | Configuration path                                                                         |
-| -------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
-| CLI (Bun)      | `THUNDERBOLT_IROH_RELAY_URL` (runtime) | `cli/src/iroh/endpoint.ts` `configureTransport`, replacing only the relay in the n0 preset |
-| Web and desktop app | `IROH_RELAY_URL` on the backend, served in `/config` and read at start-up. Declaring none turns peer-to-peer connections OFF rather than falling back to the public relays. `VITE_IROH_RELAY_URL` survives for development only. | `src/acp/iroh/iroh-transport.ts` → `crates/thunderbolt-acp-client` relay-only endpoint |
+| Client              | Variable                                                                                                                                                      | Configuration path                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| CLI (Bun)           | `THUNDERBOLT_IROH_RELAY_URL` (runtime)                                                                                                                        | `cli/src/iroh/endpoint.ts` `configureTransport`                                        |
+| Web and desktop app | `IROH_RELAY_URL` on the backend, served in `/config` and read at start-up; `VITE_IROH_RELAY_URL` is the build-time declaration for local mode and development | `src/acp/iroh/iroh-transport.ts` → `crates/thunderbolt-acp-client` relay-only endpoint |
+
+The value answers one question — what transport this deployment may use — with three answers,
+and the same three on both sides:
+
+| Value                  | Relay              | n0 directory | Bare NodeId           | Ticket                                                           |
+| ---------------------- | ------------------ | ------------ | --------------------- | ---------------------------------------------------------------- |
+| unset                  | —                  | —            | —                     | peer-to-peer is **off** (the app) / the public network (the CLI) |
+| `n0`                   | n0's public relays | on           | dials                 | dials                                                            |
+| `wss://…`, `https://…` | that one           | **off**      | refused with a reason | dials                                                            |
+
+The directory is separate from the relay and worth naming: `presets::N0` installs a
+`PkarrPublisher` that PUTs a signed "my NodeId → my relay URL" record to
+`https://dns.iroh.link/pkarr` every five minutes, changed or not, plus a resolver that reads it
+back. A self-hosted relay therefore drops the preset entirely — otherwise the record would carry
+an **internal** address to a public server on a timer. Tickets are unaffected (they embed the
+relay URL); a bare NodeId has nowhere to resolve, and both input fields say so when one is typed
+rather than letting the dial time out.
+
+The app's declared address is pinned to the backend's own host **and port**, since the relay is a
+place the client opens a socket to; `n0` is a keyword with no host in it and so is exempt by
+construction. Only `wss:` and `https:` are accepted. In a **server** build the build-time variable
+is ignored: the deployment answers through `/config`, and "it said nothing" is an answer a
+compile-time constant must not override.
 
 ## Local development
 
