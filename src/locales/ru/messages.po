@@ -4337,6 +4337,10 @@ msgstr "Следующий вопрос"
 msgid "No agents found"
 msgstr "Агенты не найдены"
 
+#: src/settings/connections/mcp-server-detail.tsx
+msgid "No answer from the server"
+msgstr "Сервер не ответил"
+
 #: src/projects/project-detail-panel.tsx
 #~ msgid "No artifacts yet."
 #~ msgstr "Пока нет артефактов."
@@ -4942,6 +4946,15 @@ msgstr "Вставьте токен доступа агента"
 #: src/fork/file-search/settings/folder-form.tsx
 msgid "Path"
 msgstr "Путь"
+
+#: src/components/settings/iroh-pairing-panel.tsx
+msgid "Peer-to-peer connections are off"
+msgstr "Прямые подключения выключены"
+
+#: src/components/settings/agents/validate-agent-url.ts
+#: src/lib/mcp-url-validation.ts
+msgid "Peer-to-peer connections are off: this deployment declares no relay."
+msgstr "Прямые подключения выключены: в этой установке не задан адрес ретранслятора."
 
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Peer-to-peer via iroh — the connection is verified when a chat starts."
@@ -6917,6 +6930,10 @@ msgstr "Разговор слишком большой для окна конт�
 #~ msgid "This conversation will be sent to {agentName} unencrypted and will no longer be private."
 #~ msgstr "Эта переписка будет отправлена агенту {agentName} без шифрования и перестанет быть приватной."
 
+#: src/components/settings/iroh-pairing-panel.tsx
+msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
+msgstr "В этой установке не задан адрес ретранслятора, поэтому до моста не дотянуться. Попросите администратора его указать."
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 #: src/settings/devices.tsx
 msgid "This device"
@@ -7890,6 +7907,10 @@ msgstr "Ждём искру… Вольт откроется сам."
 #: src/settings/devices.tsx
 msgid "Waiting for approval"
 msgstr "Ожидание подтверждения"
+
+#: src/settings/connections/mcp-server-detail.tsx
+msgid "Waiting for approval on the bridge"
+msgstr "Ожидает разрешения на мосте"
 
 #: src/components/sync-setup/approval-waiting-step.tsx
 msgid "Waiting for your other device…"

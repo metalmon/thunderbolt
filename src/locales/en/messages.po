@@ -4576,6 +4576,10 @@ msgstr "Next question"
 msgid "No agents found"
 msgstr "No agents found"
 
+#: src/settings/connections/mcp-server-detail.tsx
+msgid "No answer from the server"
+msgstr "No answer from the server"
+
 #: src/projects/project-detail-panel.tsx
 #~ msgid "No artifacts yet."
 #~ msgstr "No artifacts yet."
@@ -5241,6 +5245,15 @@ msgstr "Paste the agent access token"
 #: src/fork/file-search/settings/folder-form.tsx
 msgid "Path"
 msgstr "Path"
+
+#: src/components/settings/iroh-pairing-panel.tsx
+msgid "Peer-to-peer connections are off"
+msgstr "Peer-to-peer connections are off"
+
+#: src/components/settings/agents/validate-agent-url.ts
+#: src/lib/mcp-url-validation.ts
+msgid "Peer-to-peer connections are off: this deployment declares no relay."
+msgstr "Peer-to-peer connections are off: this deployment declares no relay."
 
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Peer-to-peer via iroh — the connection is verified when a chat starts."
@@ -7253,6 +7266,10 @@ msgstr "This conversation is too large for the model's context window. Start a n
 #~ msgid "This conversation will be sent to {agentName} unencrypted and will no longer be private."
 #~ msgstr "This conversation will be sent to {agentName} unencrypted and will no longer be private."
 
+#: src/components/settings/iroh-pairing-panel.tsx
+msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
+msgstr "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 #: src/settings/devices.tsx
 msgid "This device"
@@ -8263,6 +8280,10 @@ msgstr "Waiting for a spark… Volt opens on its own."
 #: src/settings/devices.tsx
 msgid "Waiting for approval"
 msgstr "Waiting for approval"
+
+#: src/settings/connections/mcp-server-detail.tsx
+msgid "Waiting for approval on the bridge"
+msgstr "Waiting for approval on the bridge"
 
 #: src/mini-apps/mini-app-page.tsx
 #~ msgid "Waiting for your approval in the app"

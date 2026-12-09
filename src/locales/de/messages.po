@@ -4576,6 +4576,10 @@ msgstr "Nächste Frage"
 msgid "No agents found"
 msgstr "Keine Agenten gefunden"
 
+#: src/settings/connections/mcp-server-detail.tsx
+msgid "No answer from the server"
+msgstr ""
+
 #: src/projects/project-detail-panel.tsx
 #~ msgid "No artifacts yet."
 #~ msgstr "Noch keine Artefakte."
@@ -5240,6 +5244,15 @@ msgstr ""
 
 #: src/fork/file-search/settings/folder-form.tsx
 msgid "Path"
+msgstr ""
+
+#: src/components/settings/iroh-pairing-panel.tsx
+msgid "Peer-to-peer connections are off"
+msgstr ""
+
+#: src/components/settings/agents/validate-agent-url.ts
+#: src/lib/mcp-url-validation.ts
+msgid "Peer-to-peer connections are off: this deployment declares no relay."
 msgstr ""
 
 #: src/components/settings/agents/agent-detail.tsx
@@ -7253,6 +7266,10 @@ msgstr "Diese Unterhaltung ist zu groß für das Kontextfenster des Modells. Sta
 #~ msgid "This conversation will be sent to {agentName} unencrypted and will no longer be private."
 #~ msgstr "Diese Unterhaltung wird unverschlüsselt an {agentName} gesendet und ist danach nicht mehr privat."
 
+#: src/components/settings/iroh-pairing-panel.tsx
+msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
+msgstr ""
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 #: src/settings/devices.tsx
 msgid "This device"
@@ -8263,6 +8280,10 @@ msgstr "Warten auf den Funken… Thunderbolt öffnet sich von selbst."
 #: src/settings/devices.tsx
 msgid "Waiting for approval"
 msgstr "Warten auf Genehmigung"
+
+#: src/settings/connections/mcp-server-detail.tsx
+msgid "Waiting for approval on the bridge"
+msgstr ""
 
 #: src/mini-apps/mini-app-page.tsx
 #~ msgid "Waiting for your approval in the app"
