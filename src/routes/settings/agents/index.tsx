@@ -14,6 +14,7 @@ import { AgentDetail } from '@/components/settings/agents/agent-detail'
 import { AgentList } from '@/components/settings/agents/agent-list'
 import { CreateAgentDetailPanel } from '@/components/settings/agents/create-agent-detail-panel'
 import { ThunderboltCliDetail, ThunderboltCliRow } from '@/components/settings/agents/thunderbolt-cli'
+import { isCliAgentEnabled } from '@/fork/cli-agent/cli-agent-enabled'
 import { SettingsListBody, settingsListBodyRowsClass, SettingsListPane } from '@/components/settings/settings-list'
 import { PageCreateAction } from '@/components/ui/page-create-action'
 import { PageHeader } from '@/components/ui/page-header'
@@ -156,7 +157,10 @@ const AgentsSettingsPage = ({ loadAppNodeId, enrollIroh }: AgentsSettingsPagePro
               onOpenAgent={(agent) => toggleAgentPanel(agent.id)}
             />
 
-            <ThunderboltCliRow isSelected={cliOpen} onOpen={toggleCliPanel} />
+            {/* Fork: the row is the ONLY thing that opens the CLI panel
+                (`toggleCliPanel` has no other caller), so one gate here hides
+                the feature whole. */}
+            {isCliAgentEnabled() && <ThunderboltCliRow isSelected={cliOpen} onOpen={toggleCliPanel} />}
           </SettingsListBody>
         </SettingsListPane>
       </div>

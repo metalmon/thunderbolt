@@ -140,6 +140,36 @@ describe('AgentsSettingsPage — availability', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }))
     expect(screen.queryByRole('button', { name: 'Close details' })).not.toBeInTheDocument()
   })
+
+  /*
+   * Fork: the terminal-agent row is hidden by a build switch until the binary is
+   * useful on an ordinary office machine — on Windows its shell tool needs a real
+   * `bash.exe` and throws without one, and a model has to be reachable. Hidden,
+   * not removed, so both positions of the switch are what these pin.
+   */
+  describe('the terminal-agent row', () => {
+    const env = import.meta.env as Record<string, string | undefined>
+
+    afterEach(() => {
+      delete env.VITE_CLI_AGENT_ENABLED
+    })
+
+    it('is offered by a build that says nothing', () => {
+      delete env.VITE_CLI_AGENT_ENABLED
+      renderPage(createMockAuthClient({ session: authedSession }))
+
+      expect(screen.getByRole('button', { name: /Open .* CLI/ })).toBeInTheDocument()
+    })
+
+    it('is gone from a build that opted out', () => {
+      env.VITE_CLI_AGENT_ENABLED = 'false'
+      renderPage(createMockAuthClient({ session: authedSession }))
+
+      // The page itself still renders — only the row is missing.
+      expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Open .* CLI/ })).toBeNull()
+    })
+  })
 })
 
 describe('AgentsSettingsPage — transparent same-account enrollment', () => {
