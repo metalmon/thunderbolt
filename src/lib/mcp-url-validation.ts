@@ -5,7 +5,8 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { isIrohTarget } from '@/lib/iroh-target'
-import { isIrohEnabled } from '@/acp/iroh/iroh-transport'
+import { irohRelayUrl, isIrohEnabled } from '@/acp/iroh/iroh-transport'
+import { bareNodeIdRefusal } from '@/fork/iroh/dialable'
 
 /**
  * Result of validating an MCP server URL. `reason` explains why an invalid URL
@@ -98,9 +99,13 @@ export const validateMcpServerUrl = (url: string): McpUrlValidation => {
   // the deployment declares no relay, the honest answer is that bridge
   // connections are off, not that the ticket is malformed.
   if (isIrohTarget(url.trim())) {
-    return isIrohEnabled()
-      ? { ok: true }
-      : { ok: false, reason: msg`Peer-to-peer connections are off: this deployment declares no relay.` }
+    if (!isIrohEnabled()) {
+      return { ok: false, reason: msg`Peer-to-peer connections are off: this deployment declares no relay.` }
+    }
+    // Fork: a bare identifier needs n0's directory, which our own relay does not
+    // use — refusing it here beats letting the dial hang until it times out.
+    const bare = bareNodeIdRefusal(url, irohRelayUrl())
+    return bare ? { ok: false, reason: bare } : { ok: true }
   }
   const parsed = URL.canParse(url) ? new URL(url) : null
   if (!parsed) {

@@ -101,3 +101,20 @@ describe('validateAgentUrl', () => {
     expect(validateAgentUrl('a'.repeat(52), isIos)).toEqual({ transport: 'iroh' })
   })
 })
+
+/*
+ * Fork: same rule as the MCP form, at the other place an operator types an
+ * identifier. `seedDeclaredRelay()` above stands in for a self-hosted relay.
+ */
+describe('validateAgentUrl — iroh identifiers', () => {
+  const bareNodeId = 'a'.repeat(52)
+  const ticket = 'a'.repeat(120)
+
+  it('accepts a ticket, which carries its own relay', () => {
+    expect(validateAgentUrl(ticket, () => false)).toEqual({ transport: 'iroh' })
+  })
+
+  it('refuses a bare identifier, naming the reason rather than timing out', () => {
+    expect(validateAgentUrl(bareNodeId, () => false)).toHaveProperty('error')
+  })
+})

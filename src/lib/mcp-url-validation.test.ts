@@ -5,6 +5,11 @@
 import { i18n } from '@/i18n'
 import { describe, expect, it } from 'bun:test'
 import { isLoopbackHost, validateMcpServerUrl } from './mcp-url-validation'
+import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
+
+/* Fork: an iroh target is only judged against a declared transport, so the
+   suite stands in for a deployment that declares its own relay. */
+seedDeclaredRelay()
 
 describe('validateMcpServerUrl', () => {
   it('accepts https for a public host', () => {
@@ -115,5 +120,30 @@ describe('isLoopbackHost', () => {
     '126.255.255.255',
   ])('classifies %s as NOT loopback', (host) => {
     expect(isLoopbackHost(host)).toBe(false)
+  })
+})
+
+/*
+ * Fork: the deployment's transport decides which identifiers can be dialled at
+ * all, and the form has to say so while the operator is still looking at it.
+ * `seedDeclaredRelay()` above stands in for a self-hosted relay, so the n0
+ * directory is not in use here.
+ */
+describe('validateMcpServerUrl — iroh identifiers', () => {
+  const bareNodeId = 'a'.repeat(52)
+  const ticket = 'a'.repeat(120)
+
+  it('accepts a ticket, which carries its own relay', () => {
+    expect(validateMcpServerUrl(ticket)).toEqual({ ok: true })
+  })
+
+  /*
+   * ⚠⚠ Only n0's directory can turn a bare identifier into an address, and a
+   * deployment on its own relay does not use it. Left accepted, the dial hangs
+   * until it times out and the operator reads that as a dead bridge.
+   */
+  it('refuses a bare identifier, naming the reason rather than timing out', () => {
+    const result = validateMcpServerUrl(bareNodeId)
+    expect(result.ok).toBe(false)
   })
 })
