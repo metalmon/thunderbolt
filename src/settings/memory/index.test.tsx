@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bu
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { Link, Route, Routes } from 'react-router'
-import { defaultModelId, defaultModels } from '@shared/defaults/models'
+import { defaultModelId, defaultModelOpenRouterFree } from '@shared/defaults/models'
 import { getClock } from '@/testing-library'
 import { resetTestDatabase, setupTestDatabase, teardownTestDatabase } from '@/dal/test-utils'
 import { getDb } from '@/db/database'
@@ -700,8 +700,8 @@ describe('Memory settings document', () => {
 
   it('cancels an unfinished Compact request when memory is turned off elsewhere', async () => {
     await seed('Prefers short answers. Prefers brief answers.')
-    await createModel(getDb(), { ...defaultModels[0], provider: 'openai', apiKey: 'test-key', enabled: 1 })
-    await updateSettings(getDb(), { memory_enabled: true, selected_model: defaultModels[0].id })
+    await createModel(getDb(), { ...defaultModelOpenRouterFree, provider: 'openai', apiKey: 'test-key', enabled: 1 })
+    await updateSettings(getDb(), { memory_enabled: true, selected_model: defaultModelOpenRouterFree.id })
     const pending = Promise.withResolvers<string>()
     const rewrite = spyOn(compaction, 'compactMemories').mockReturnValue(pending.promise)
     try {
@@ -728,8 +728,8 @@ describe('Memory settings document', () => {
   it('leaves the page and cancels an unfinished Compact request', async () => {
     const before = 'Prefers short answers. Prefers brief answers.'
     await seed(before)
-    await createModel(getDb(), { ...defaultModels[0], provider: 'openai', apiKey: 'test-key', enabled: 1 })
-    await updateSettings(getDb(), { memory_enabled: true, selected_model: defaultModels[0].id })
+    await createModel(getDb(), { ...defaultModelOpenRouterFree, provider: 'openai', apiKey: 'test-key', enabled: 1 })
+    await updateSettings(getDb(), { memory_enabled: true, selected_model: defaultModelOpenRouterFree.id })
     const pending = Promise.withResolvers<string>()
     const rewrite = spyOn(compaction, 'compactMemories').mockReturnValue(pending.promise)
     try {
