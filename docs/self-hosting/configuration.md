@@ -505,7 +505,7 @@ longer connection ticket, and only the ticket carries the relay address inside i
 directory a bare node ID cannot be resolved, so the app refuses one on entry and asks for the
 ticket. Run the relay itself as described in
 [iroh relay self-hosting](../internals/architecture/iroh-relay-self-hosting.md); the bridge side
-takes the same three answers in `THUNDERBOLT_IROH_RELAY_URL`, except that leaving it unset keeps
+takes the same three answers in `VOLT_IROH_RELAY_URL`, except that leaving it unset keeps
 the public network, since it is launched by hand with no deployment to ask.
 
 ## Analytics and tracing

@@ -35,7 +35,7 @@ and skip DNS; a custom discovery service removes that last n0 dependency.
 
 | Client              | Variable                                                                                                                                                      | Configuration path                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| CLI (Bun)           | `THUNDERBOLT_IROH_RELAY_URL` (runtime)                                                                                                                        | `cli/src/iroh/endpoint.ts` `configureTransport`                                        |
+| CLI (Bun)           | `VOLT_IROH_RELAY_URL` (runtime)                                                                                                                               | `cli/src/iroh/endpoint.ts` `configureTransport`                                        |
 | Web and desktop app | `IROH_RELAY_URL` on the backend, served in `/config` and read at start-up; `VITE_IROH_RELAY_URL` is the build-time declaration for local mode and development | `src/acp/iroh/iroh-transport.ts` → `crates/thunderbolt-acp-client` relay-only endpoint |
 
 The value answers one question — what transport this deployment may use — with three answers,
@@ -71,7 +71,7 @@ The service runs `n0computer/iroh-relay:v1.4.1 --dev` over plain HTTP on port `3
 QUIC address discovery, localhost only. Point both clients at it:
 
 ```sh
-THUNDERBOLT_IROH_RELAY_URL=http://localhost:3340 thunderbolt iroh id
+VOLT_IROH_RELAY_URL=http://localhost:3340 volt iroh id
 VITE_IROH_RELAY_URL=http://localhost:3340 bun run dev
 ```
 
@@ -89,7 +89,7 @@ It must print `http://localhost:3340/` and no n0 relay URL. Then run a round-tri
 directories, one identity each:
 
 1. Set `THUNDERBOLT_HOME=/tmp/thunderbolt-a` for identity A and `THUNDERBOLT_HOME=/tmp/thunderbolt-b`
-   for identity B, plus `THUNDERBOLT_IROH_RELAY_URL=http://localhost:3340` for both.
+   for identity B, plus `VOLT_IROH_RELAY_URL=http://localhost:3340` for both.
 2. Run `thunderbolt iroh id` as identity B and copy its NodeId.
 3. Run `thunderbolt iroh allow <B_NODE_ID>` as identity A.
 4. Start `thunderbolt acp --transport iroh -- cat` as identity A and copy its ticket.
