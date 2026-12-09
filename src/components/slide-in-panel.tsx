@@ -85,14 +85,14 @@ export const SlideInPanel = ({
         }
       }}
     >
-      <div
-        className="h-full transition-transform duration-300 will-change-transform motion-reduce:transition-none"
-        style={{
-          width,
-          transform: open ? 'translateX(0)' : 'translateX(100%)',
-          transitionTimingFunction: slideEasing,
-        }}
-      >
+      {/* ⚠ No translation here, deliberately. This branch once slid the content in
+          as well as growing the frame, which double-offsets it: for part of the
+          opening the panel is already wide and still empty. Upstream pins the
+          absence of that second translation with a test, this branch's own commit
+          never justified it (its GPU-smoothness rationale is about the sidebar's
+          offcanvas, which keeps its `translateX`), and nothing asserted it. The
+          frame's width is the one animation. */}
+      <div className="h-full" style={{ width }}>
         {children}
       </div>
     </aside>
