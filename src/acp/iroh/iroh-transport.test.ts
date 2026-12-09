@@ -21,6 +21,7 @@ import {
   resetSharedIrohClientForTests,
   acpIrohAlpn,
   openIrohTransport,
+  isIrohEnabled,
 } from './iroh-transport'
 import type { IrohClientLike, IrohConnectionLike } from './types'
 
@@ -671,19 +672,29 @@ describe('irohRelayUrl', () => {
     delete viteEnv.VITE_IROH_RELAY_URL
   })
 
-  it('is undefined when VITE_IROH_RELAY_URL is unset', () => {
+  /* Fork: the address is a deployment setting now. These cases describe what
+     is left of the build-time variable — a development convenience — and the
+     rule itself is unit-tested in `src/fork/iroh/relay.test.ts`. */
+  it('is undefined when nothing declares a relay', () => {
     delete viteEnv.VITE_IROH_RELAY_URL
     expect(irohRelayUrl()).toBeUndefined()
   })
 
-  it('is undefined when VITE_IROH_RELAY_URL is empty or whitespace', () => {
+  it('is undefined when the build-time value is empty or whitespace', () => {
     viteEnv.VITE_IROH_RELAY_URL = '   '
     expect(irohRelayUrl()).toBeUndefined()
   })
 
-  it('returns the trimmed url when VITE_IROH_RELAY_URL is set', () => {
+  it('falls back to the trimmed build-time value while developing', () => {
     viteEnv.VITE_IROH_RELAY_URL = '  wss://relay.example  '
     expect(irohRelayUrl()).toBe('wss://relay.example')
+  })
+
+  /* ⚠ The point of the whole change: with no relay declared there is nothing
+     to dial, and the app must not quietly fall back to the public relays. */
+  it('reports iroh as off when no relay is declared', () => {
+    delete viteEnv.VITE_IROH_RELAY_URL
+    expect(isIrohEnabled()).toBe(false)
   })
 })
 
