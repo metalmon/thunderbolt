@@ -16,6 +16,7 @@ import type { IrohClientLike, IrohConnectionLike } from '@/acp/iroh/types'
 import { TransportTerminationError } from '@/acp/termination'
 import { ensureSelfEnrollment, resetSelfEnrollmentForTests } from './iroh-enrollment'
 import { createMcpIrohTransport, mcpIrohAlpn } from './mcp-iroh-transport'
+import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
 
 type FakeConnection = {
   connection: IrohConnectionLike
@@ -79,6 +80,10 @@ afterEach(() => {
   resetSharedIrohClientForTests()
   resetSelfEnrollmentForTests()
 })
+
+/* Fork: these tests dial a peer, so they stand in for a deployment that
+   declares a relay — without one, iroh is off and the dial refuses. */
+seedDeclaredRelay()
 
 describe('createMcpIrohTransport', () => {
   it('rejects sending before startup without implicitly opening a connection', async () => {

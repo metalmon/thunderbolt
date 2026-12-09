@@ -4,6 +4,11 @@
 
 import { describe, expect, it } from 'bun:test'
 import { inferTransport, validateAgentUrl } from './validate-agent-url'
+import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
+
+/* Fork: these tests dial a peer, so they stand in for a deployment that
+   declares a relay — without one, iroh is off and the dial refuses. */
+seedDeclaredRelay()
 
 describe('inferTransport', () => {
   it('returns websocket for wss:// URLs', () => {

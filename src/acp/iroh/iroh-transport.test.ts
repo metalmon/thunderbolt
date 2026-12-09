@@ -9,7 +9,7 @@
  */
 
 import type { AnyMessage } from '@agentclientprotocol/sdk'
-import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { ensureSelfEnrollment, resetSelfEnrollmentForTests } from '@/lib/iroh-enrollment'
 import { TransportTerminationError } from '../termination'
 import {
@@ -24,6 +24,7 @@ import {
   isIrohEnabled,
 } from './iroh-transport'
 import type { IrohClientLike, IrohConnectionLike } from './types'
+import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
 
 type FakeConnection = {
   connection: IrohConnectionLike
@@ -81,18 +82,9 @@ const flush = async (): Promise<void> => {
   }
 }
 
-/* Fork: binding an endpoint now refuses outright unless the deployment
-   declares a relay — that refusal is what keeps a relay-less install off the
-   public n0 servers. These tests exercise the transport itself, so they stand
-   in for a deployment that does declare one. */
-beforeEach(() => {
-  ;(import.meta.env as Record<string, string | boolean | undefined>).DEV = true
-  ;(import.meta.env as Record<string, string | undefined>).VITE_IROH_RELAY_URL = 'wss://relay.test'
-})
+seedDeclaredRelay()
 
 afterEach(() => {
-  delete (import.meta.env as Record<string, string | boolean | undefined>).DEV
-  delete (import.meta.env as Record<string, string | undefined>).VITE_IROH_RELAY_URL
   resetSharedIrohClientForTests()
   resetSelfEnrollmentForTests()
 })
@@ -679,10 +671,6 @@ describe('clearIrohClientSecret', () => {
 const viteEnv = import.meta.env as Record<string, string | undefined>
 
 describe('irohRelayUrl', () => {
-  beforeEach(() => {
-    ;(viteEnv as Record<string, unknown>).DEV = true
-  })
-
   afterEach(() => {
     delete viteEnv.VITE_IROH_RELAY_URL
   })
@@ -714,10 +702,6 @@ describe('irohRelayUrl', () => {
 })
 
 describe('bindIrohClient', () => {
-  beforeEach(() => {
-    ;(viteEnv as Record<string, unknown>).DEV = true
-  })
-
   afterEach(() => {
     delete viteEnv.VITE_IROH_RELAY_URL
   })

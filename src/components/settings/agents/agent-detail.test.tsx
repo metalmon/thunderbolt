@@ -16,6 +16,7 @@ import { getClock } from '@/testing-library'
 
 import type { Agent } from '@/types/acp'
 import { AgentDetail } from './agent-detail'
+import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
 
 const customAgent = (overrides: Partial<Agent> = {}): Agent => ({
   id: 'agent-1',
@@ -56,6 +57,10 @@ afterEach(async () => {
   cleanup()
   await resetTestDatabase()
 })
+
+/* Fork: these tests dial a peer, so they stand in for a deployment that
+   declares a relay — without one, iroh is off and the dial refuses. */
+seedDeclaredRelay()
 
 describe('AgentDetail — system agents', () => {
   it('renders read-only info with no management affordances', () => {

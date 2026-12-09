@@ -6,9 +6,14 @@ import { describe, expect, it, spyOn } from 'bun:test'
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { buildMcpHeaders, createMcpTransport } from './mcp-transport'
+import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
 
 const url = 'https://mcp.example.com/server'
 const cloudUrl = 'https://cloud.example.com'
+
+/* Fork: these tests dial a peer, so they stand in for a deployment that
+   declares a relay — without one, iroh is off and the dial refuses. */
+seedDeclaredRelay()
 
 describe('createMcpTransport', () => {
   it('returns an SSEClientTransport for the "sse" type', () => {

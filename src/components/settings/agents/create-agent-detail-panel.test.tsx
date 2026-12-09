@@ -12,11 +12,16 @@ import { getClock } from '@/testing-library'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test'
 import { CreateAgentDetailPanel } from './create-agent-detail-panel'
+import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
 
 const AgentOptionsProbe = () => {
   const agents = useAllAgents()
   return <div data-testid="agent-options">{agents.map((agent) => agent.name).join('|')}</div>
 }
+
+/* Fork: these tests dial a peer, so they stand in for a deployment that
+   declares a relay — without one, iroh is off and the dial refuses. */
+seedDeclaredRelay()
 
 describe('CreateAgentDetailPanel', () => {
   beforeAll(async () => {
