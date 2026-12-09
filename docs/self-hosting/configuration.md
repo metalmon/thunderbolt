@@ -424,14 +424,14 @@ The symptom is many users getting `429` at the same moment, most often when a te
 
 Apart from anonymous sign-in, the limits are not configurable:
 
-| Request group                                                                    | Limit          |
-| -------------------------------------------------------------------------------- | -------------- |
-| Standard-tier chat responses                                                     | 60 per minute  |
-| Managed Private models, the bring-your-own-key relay, tools, search, previews    | 100 per minute |
-| Sign-in                                                                          | 10 per minute  |
-| Command-line sign-in checking whether the user has approved it                   | 60 per minute  |
-| Debug transcript upload                                                          | 10 per hour    |
-| Google and Microsoft integration token exchange                                  | 30 per minute  |
+| Request group                                                                 | Limit          |
+| ----------------------------------------------------------------------------- | -------------- |
+| Standard-tier chat responses                                                  | 60 per minute  |
+| Managed Private models, the bring-your-own-key relay, tools, search, previews | 100 per minute |
+| Sign-in                                                                       | 10 per minute  |
+| Command-line sign-in checking whether the user has approved it                | 60 per minute  |
+| Debug transcript upload                                                       | 10 per hour    |
+| Google and Microsoft integration token exchange                               | 30 per minute  |
 
 The second row is one shared bucket per user, not one per group. A Private model on a user's own Tinfoil key goes straight to the enclave and is not counted. Authenticated requests to the chat and upload routes are counted per user, anonymous accounts included, since those have a user record too. Sign-in requests have no session and are counted per IP address, and so are the approval page's code lookup, approve and deny, so two people approving CLI logins behind one address share that budget; when an IP cannot be determined they share a single bucket rather than skipping the limit, so that protection cannot quietly turn itself off.
 
@@ -479,6 +479,34 @@ Exempt, because none of them can set the header: the startup configuration reque
 `CLI_DEVICE_REGISTRATION_ENABLED`, `false` by default, allows the command-line client to register as a device.
 
 Enable it only after every app your users run is new enough to recognise a command-line client in the device list, since an older app cannot display a kind of device it does not know about. Set `MIN_APP_VERSION` first if you cannot be sure.
+
+## Peer-to-peer bridges
+
+`IROH_RELAY_URL` says what transport the app may use to reach a bridge (a command-line ACP or MCP
+bridge, or a connector). One variable, three answers:
+
+| Value         | What the app does                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| unset         | Peer-to-peer connections are **off**. Adding a bridge is refused with that reason; saved bridges stop dialling.          |
+| `n0`          | Uses the public network run by the authors of the networking library: their relays and their directory.                  |
+| `wss://…` URL | Uses that relay and **no** directory — nothing about your bridges is published or looked up outside your own deployment. |
+
+Unset is off rather than "fall back to the public relays" on purpose: a closed network would
+otherwise reach the open internet quietly, which looks like slowness rather than like something to
+configure.
+
+A URL must be on the **same host and port as the backend** and use `wss:` or `https:`. The relay is
+somewhere the app opens a socket to, so pinning it keeps a mistyped or tampered-with value from
+pointing your users at another machine, and leaves you one address to reason about instead of two.
+`n0` is a keyword with no host in it and is exempt.
+
+Turning the directory off changes one visible thing: a bridge offers both a short node ID and a
+longer connection ticket, and only the ticket carries the relay address inside it. Without a
+directory a bare node ID cannot be resolved, so the app refuses one on entry and asks for the
+ticket. Run the relay itself as described in
+[iroh relay self-hosting](../internals/architecture/iroh-relay-self-hosting.md); the bridge side
+takes the same three answers in `THUNDERBOLT_IROH_RELAY_URL`, except that leaving it unset keeps
+the public network, since it is launched by hand with no deployment to ask.
 
 ## Analytics and tracing
 
