@@ -9,7 +9,7 @@
  */
 
 import type { AnyMessage } from '@agentclientprotocol/sdk'
-import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { ensureSelfEnrollment, resetSelfEnrollmentForTests } from '@/lib/iroh-enrollment'
 import { TransportTerminationError } from '../termination'
 import {
@@ -81,7 +81,16 @@ const flush = async (): Promise<void> => {
   }
 }
 
+/* Fork: binding an endpoint now refuses outright unless the deployment
+   declares a relay — that refusal is what keeps a relay-less install off the
+   public n0 servers. These tests exercise the transport itself, so they stand
+   in for a deployment that does declare one. */
+beforeEach(() => {
+  ;(import.meta.env as Record<string, string | undefined>).VITE_IROH_RELAY_URL = 'wss://relay.test'
+})
+
 afterEach(() => {
+  delete (import.meta.env as Record<string, string | undefined>).VITE_IROH_RELAY_URL
   resetSharedIrohClientForTests()
   resetSelfEnrollmentForTests()
 })
