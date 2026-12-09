@@ -6934,6 +6934,10 @@ msgstr "Разговор слишком большой для окна конт�
 msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
 msgstr "В этой установке не задан адрес ретранслятора, поэтому до моста не дотянуться. Попросите администратора его указать."
 
+#: src/fork/iroh/dialable.ts
+msgid "This deployment uses its own relay, so a bare identifier cannot be looked up. Paste the connection ticket the bridge prints instead."
+msgstr "Эта установка работает на своём реле, поэтому голый идентификатор искать негде. Вставьте билет подключения, который печатает мост."
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 #: src/settings/devices.tsx
 msgid "This device"

@@ -7270,6 +7270,10 @@ msgstr "This conversation is too large for the model's context window. Start a n
 msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
 msgstr "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
 
+#: src/fork/iroh/dialable.ts
+msgid "This deployment uses its own relay, so a bare identifier cannot be looked up. Paste the connection ticket the bridge prints instead."
+msgstr "This deployment uses its own relay, so a bare identifier cannot be looked up. Paste the connection ticket the bridge prints instead."
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 #: src/settings/devices.tsx
 msgid "This device"
