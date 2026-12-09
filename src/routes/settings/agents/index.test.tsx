@@ -19,6 +19,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock 
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import AgentsSettingsPage from './index'
+import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
 
 const anonSession = {
   user: { id: 'anon-1', email: '', name: '', isAnonymous: true },
@@ -43,6 +44,10 @@ const renderPage = (authClient: AuthClient, props: PageProps = {}) => {
 // The page is available to everyone: the built-in agent is local-first and
 // custom ACP agents (including iroh targets, which bypass the proxy entirely)
 // work without a real account, so there is no auth-based gating.
+/* Fork: these tests dial a peer, so they stand in for a deployment that
+   declares a relay — without one, iroh is off and the dial refuses. */
+seedDeclaredRelay()
+
 describe('AgentsSettingsPage — availability', () => {
   beforeAll(async () => {
     await setupTestDatabase()

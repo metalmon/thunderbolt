@@ -7,10 +7,15 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import { AddCustomAgentForm, type AddCustomAgentPayload, type TestAcpConnectionFn } from './add-custom-agent-form'
 import { PairingError } from '@/fork/agent-pairing/pair-over-acp'
+import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
 
 afterEach(() => {
   cleanup()
 })
+
+/* Fork: these tests dial a peer, so they stand in for a deployment that
+   declares a relay — without one, iroh is off and the dial refuses. */
+seedDeclaredRelay()
 
 describe('AddCustomAgentForm', () => {
   const notIos = () => false
