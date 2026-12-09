@@ -93,12 +93,16 @@ describe('validateAgentUrl', () => {
     expect(validateAgentUrl('wss://example.com', isIos)).toEqual({ transport: 'websocket' })
   })
 
-  it('accepts a bare iroh NodeId as the iroh transport', () => {
-    expect(validateAgentUrl('a'.repeat(52), notIos)).toEqual({ transport: 'iroh' })
+  /* Fork: a ticket rather than a bare NodeId, because this suite stands in for a
+     deployment on its own relay, where only a ticket can be resolved. What the
+     case is about — that an iroh target routes to the iroh transport instead of
+     being judged as a URL — is unchanged. */
+  it('accepts an iroh ticket as the iroh transport', () => {
+    expect(validateAgentUrl('a'.repeat(120), notIos)).toEqual({ transport: 'iroh' })
   })
 
   it('accepts an iroh target on iOS (QUIC over an encrypted relay — no ATS concern)', () => {
-    expect(validateAgentUrl('a'.repeat(52), isIos)).toEqual({ transport: 'iroh' })
+    expect(validateAgentUrl('a'.repeat(120), isIos)).toEqual({ transport: 'iroh' })
   })
 })
 
