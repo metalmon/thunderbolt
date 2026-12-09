@@ -68,6 +68,8 @@ import {
 import { useConnectionsOAuthCallback } from './use-connections-oauth-callback'
 import { useIntegrationsController } from './use-integrations-controller'
 import { useMcpServersData } from './use-mcp-servers-data'
+// Fork: card state reads the tool list as well as the transport.
+import { mcpServerStatus, type McpServerStatus } from '@/fork/mcp/server-status'
 import { useMcpServerFormController } from './use-mcp-server-form-controller'
 
 /**
@@ -233,7 +235,7 @@ const ConnectionsPage = ({
   const formError =
     formErrorSources.find((source): source is { title: string; body: string } => source.body != null) ?? null
 
-  const { servers, areServersReady, credentialsById, serverTools } = useMcpServersData(db, mcpServers)
+  const { servers, areServersReady, credentialsById, serverTools, toolsById, toolErrors } = useMcpServersData(db, mcpServers)
 
   const { otariEnabled, isProviderVisible } = useProviderVisibility()
   const providerConnections = useAiProviderConnections()
@@ -259,15 +261,23 @@ const ConnectionsPage = ({
   /** The live provider connection for a stored server row, when one exists. */
   const connectionFor = (serverId: string) => mcpServers.find((s) => s.id === serverId)
 
-  const getConnectionStatus = (server: McpServer): 'connected' | 'connecting' | 'disconnected' => {
+  // Fork: the tool list is a second input. A transport that is up says nothing
+  // about a bridge holding every message until a person approves — reading only
+  // `isConnected` is what painted a dead panel green. See src/fork/mcp/.
+  const getConnectionStatus = (server: McpServer): McpServerStatus => {
     if (server.enabled !== 1) {
       return 'disconnected'
     }
     const mcpServer = connectionFor(server.id)
-    if (mcpServer) {
-      return mcpServer.isConnected ? 'connected' : mcpServer.error ? 'disconnected' : 'connecting'
+    if (!mcpServer) {
+      return 'connecting'
     }
-    return 'connecting'
+    return mcpServerStatus({
+      type: server.type ?? 'http',
+      isConnected: mcpServer.isConnected,
+      dialError: mcpServer.error,
+      tools: toolsById[server.id] ?? { state: 'pending' },
+    })
   }
 
   const handleRetryConnection = async (serverId: string) => {
@@ -359,7 +369,18 @@ const ConnectionsPage = ({
   const getConnectionError = (server: McpServer): Error | null => {
     const conn = connectionFor(server.id)
     const oauthState = getOAuthCardState(server)
-    return server.enabled === 1 && !conn?.isConnected && conn?.error && oauthState === null ? conn.error : null
+    if (server.enabled !== 1 || oauthState !== null) {
+      return null
+    }
+    if (!conn?.isConnected && conn?.error) {
+      return conn.error
+    }
+    // Fork: a dial that succeeded can still leave the user with nothing — the
+    // bridge refuses the tool list, or nobody answers before the deadline.
+    // Upstream gates BOTH the message and the Retry button on this one value,
+    // so without it the commonest failure showed no reason and no action.
+    const outcome = toolsById[server.id]
+    return outcome?.state === 'failed' || outcome?.state === 'timed-out' ? (toolErrors[server.id] ?? null) : null
   }
 
   const rowStatus = (server: McpServer): StatusState =>
