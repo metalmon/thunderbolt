@@ -86,10 +86,12 @@ const flush = async (): Promise<void> => {
    public n0 servers. These tests exercise the transport itself, so they stand
    in for a deployment that does declare one. */
 beforeEach(() => {
+  ;(import.meta.env as Record<string, string | boolean | undefined>).DEV = true
   ;(import.meta.env as Record<string, string | undefined>).VITE_IROH_RELAY_URL = 'wss://relay.test'
 })
 
 afterEach(() => {
+  delete (import.meta.env as Record<string, string | boolean | undefined>).DEV
   delete (import.meta.env as Record<string, string | undefined>).VITE_IROH_RELAY_URL
   resetSharedIrohClientForTests()
   resetSelfEnrollmentForTests()
@@ -677,6 +679,10 @@ describe('clearIrohClientSecret', () => {
 const viteEnv = import.meta.env as Record<string, string | undefined>
 
 describe('irohRelayUrl', () => {
+  beforeEach(() => {
+    ;(viteEnv as Record<string, unknown>).DEV = true
+  })
+
   afterEach(() => {
     delete viteEnv.VITE_IROH_RELAY_URL
   })
@@ -708,6 +714,10 @@ describe('irohRelayUrl', () => {
 })
 
 describe('bindIrohClient', () => {
+  beforeEach(() => {
+    ;(viteEnv as Record<string, unknown>).DEV = true
+  })
+
   afterEach(() => {
     delete viteEnv.VITE_IROH_RELAY_URL
   })
@@ -728,7 +738,11 @@ describe('bindIrohClient', () => {
     expect(client.nodeId()).toBe('node')
   })
 
-  it('passes undefined relay (n0 default) when VITE_IROH_RELAY_URL is unset', async () => {
+  /* ⚠ `bindIrohClient` does not gate — `getSharedClient` does, above it. So an
+     undeclared relay still reaches `create` as `undefined` here, and that is
+     deliberate: one gate, on the only path production takes. The name used to
+     call this "the n0 default", which is exactly the behaviour we removed. */
+  it('leaves the gate to its caller and passes an undeclared relay through', async () => {
     delete viteEnv.VITE_IROH_RELAY_URL
     const relays: Array<string | undefined> = []
     await bindIrohClient(async (relay) => {
