@@ -164,12 +164,12 @@ msgstr "выс"
 #. js-lingui-explicit-id
 #: src/ui/tui.ts
 msgid "xhigh"
-msgstr "макс"
+msgstr "оч.выс"
 
 #. js-lingui-explicit-id
 #: src/ui/tui.ts
 msgid "max"
-msgstr ""
+msgstr "макс"
 
 #. js-lingui-explicit-id
 #: src/ui/tui.ts
