@@ -10,6 +10,10 @@ import { isUnauthorizedError } from './mcp-unauthorized-error'
 import { withDeadline } from './timeout'
 import type { MCPTransportType } from './mcp-transport'
 import { bindMcpClientEndpoint } from './mcp-client-identity'
+// Fork: the module singleton rather than `useQueryClient()` — this provider is
+// rendered in tests without a QueryClientProvider above it, and the hook would
+// throw there. Nothing here needs a per-tree client.
+import { queryClient } from './query-client'
 
 type SdkMcpClient = Awaited<ReturnType<typeof createMCPClient>>
 type MCPTools = Awaited<ReturnType<SdkMcpClient['tools']>>
@@ -130,7 +134,28 @@ export const MCPProvider = ({ children, createClient: injectedCreateClient }: MC
     // The provider mounts for every chat, but the SDK, transports and OAuth
     // runtime are only needed once an enabled MCP server actually connects.
     const { connectMcpClient } = await import('./mcp-client')
-    return connectMcpClient({ db, httpClient, serverId, url, type, cloudUrl })
+    return connectMcpClient({
+      db,
+      httpClient,
+      serverId,
+      url,
+      type,
+      cloudUrl,
+      // Fork: the server's tool list changed — re-ask it, do NOT reconnect.
+      // The connection survives the approval that caused the change, and
+      // re-dialling would throw away the very request about to be answered.
+      onToolsChanged: () => void queryClient.invalidateQueries({ queryKey: ['mcp-server-tools', serverId] }),
+      // Fork: a closed connection must stop reading as connected. Nothing did
+      // this before — `isConnected: false` was written only when a DIAL threw,
+      // so a bridge that hung up mid-session left a green card behind. The
+      // reason it hung up with is carried through so the card can show it.
+      onClosed: (reason) =>
+        commitServers((prev) =>
+          prev.map((entry) =>
+            entry.id === serverId ? { ...entry, client: null, isConnected: false, error: reason ?? entry.error } : entry,
+          ),
+        ),
+    })
   }
 
   const createClient = injectedCreateClient ?? defaultCreateClient

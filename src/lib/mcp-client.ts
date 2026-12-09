@@ -9,6 +9,7 @@ import { getAuthToken } from './auth-token'
 import { getClientInfo } from './client-identity'
 import type { HttpClient } from './http'
 import { ensureValidMcpOAuthToken } from './mcp-auth/ensure-valid-token'
+import { filterServerNotifications, type FilterableTransport } from '@/fork/mcp/notification-filter'
 import { buildMcpHeaders, createMcpTransport, type MCPTransportType } from './mcp-transport'
 import { createProxyFetch } from './proxy-fetch'
 
@@ -45,15 +46,38 @@ type ConnectMcpClientOptions = {
   url: string
   type: MCPTransportType
   cloudUrl: string
+  /* Fork: the server's own announcements. `@ai-sdk/mcp` has no handler for
+     them — it turns every one into an "unsupported message" error — so a
+     changed tool list and a close reason both reach us only through the filter
+     installed below. See `src/fork/mcp/notification-filter.ts`. */
+  onToolsChanged?: () => void
+  onClosed?: (reason: Error | null) => void
 }
 
 /** Connect using freshly read credentials so reconnects pick up token rotation. A credential
  *  saved for another URL is left out, so the server sees an unauthenticated request instead. */
-export const connectMcpClient = async ({ db, httpClient, serverId, url, type, cloudUrl }: ConnectMcpClientOptions) => {
+export const connectMcpClient = async ({
+  db,
+  httpClient,
+  serverId,
+  url,
+  type,
+  cloudUrl,
+  onToolsChanged,
+  onClosed,
+}: ConnectMcpClientOptions) => {
   const credentials = await getMcpServerCredentialsFor(db, serverId, url)
   const token = await resolveMcpAccessToken(db, serverId, url, credentials, cloudUrl)
   const headers = buildMcpHeaders(token)
-  const transport = createMcpTransport(url, type, cloudUrl, headers, httpClient)
+  const plain = createMcpTransport(url, type, cloudUrl, headers, httpClient)
+  // Fork: only the bridge transport announces anything, so only it is wrapped.
+  const transport =
+    onToolsChanged || onClosed
+      ? filterServerNotifications(plain as FilterableTransport, {
+          onToolsChanged: onToolsChanged ?? (() => {}),
+          onClosed,
+        })
+      : plain
   const { name, version } = getClientInfo()
-  return createMCPClient({ transport, clientName: name, version })
+  return createMCPClient({ transport: transport as typeof plain, clientName: name, version })
 }
