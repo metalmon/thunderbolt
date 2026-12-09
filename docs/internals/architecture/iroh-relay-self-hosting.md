@@ -36,7 +36,7 @@ and skip DNS; a custom discovery service removes that last n0 dependency.
 | Client         | Variable                               | Configuration path                                                                         |
 | -------------- | -------------------------------------- | ------------------------------------------------------------------------------------------ |
 | CLI (Bun)      | `THUNDERBOLT_IROH_RELAY_URL` (runtime) | `cli/src/iroh/endpoint.ts` `configureTransport`, replacing only the relay in the n0 preset |
-| Web app (wasm) | `VITE_IROH_RELAY_URL` (build time)     | `src/acp/iroh/iroh-transport.ts` → `crates/thunderbolt-acp-client` relay-only endpoint     |
+| Web and desktop app | `IROH_RELAY_URL` on the backend, served in `/config` and read at start-up. Declaring none turns peer-to-peer connections OFF rather than falling back to the public relays. `VITE_IROH_RELAY_URL` survives for development only. | `src/acp/iroh/iroh-transport.ts` → `crates/thunderbolt-acp-client` relay-only endpoint |
 
 ## Local development
 
