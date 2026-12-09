@@ -6,7 +6,8 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import type { CustomAgentTransport } from '@/dal/agents'
 import { isIrohTarget } from '@/lib/iroh-target'
-import { isIrohEnabled } from '@/acp/iroh/iroh-transport'
+import { irohRelayUrl, isIrohEnabled } from '@/acp/iroh/iroh-transport'
+import { bareNodeIdRefusal } from '@/fork/iroh/dialable'
 import { getPlatform, isTauri } from '@/lib/platform'
 
 /** Maps a user-entered endpoint to the ACP transport flavor we support, or `null`
@@ -45,6 +46,14 @@ export const validateAgentUrl = (
   // stops the operator from hunting for a typo that is not there.
   if (transport === 'iroh' && !isIrohEnabled()) {
     return { error: msg`Peer-to-peer connections are off: this deployment declares no relay.` }
+  }
+  if (transport === 'iroh') {
+    // Fork: a bare identifier needs n0's directory, which our own relay does not
+    // use — refusing it here beats letting the dial hang until it times out.
+    const bare = bareNodeIdRefusal(url, irohRelayUrl())
+    if (bare) {
+      return { error: bare }
+    }
   }
   if (!transport) {
     // ws:// is accepted too (except on iOS, below) for LAN/dev agents without
