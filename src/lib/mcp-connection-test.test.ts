@@ -57,10 +57,10 @@ describe('probeMcpServerTools', () => {
       env.VITE_APP_VERSION = savedVersion
     })
 
-    it('identifies as thunderbolt with the build version rather than the library defaults', async () => {
+    it('identifies as volt with the build version rather than the library defaults', async () => {
       const { create, receivedConfig } = fakeClientFactory(async () => ({}))
       await probeMcpServerTools(dummyTransport, create)
-      expect(receivedConfig()).toMatchObject({ clientName: 'thunderbolt', version: '7.8.9' })
+      expect(receivedConfig()).toMatchObject({ clientName: 'volt', version: '7.8.9' })
     })
   })
 
