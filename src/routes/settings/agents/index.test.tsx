@@ -46,8 +46,12 @@ const renderPage = (authClient: AuthClient, props: PageProps = {}) => {
 // custom ACP agents (including iroh targets, which bypass the proxy entirely)
 // work without a real account, so there is no auth-based gating.
 /* Fork: these tests dial a peer, so they stand in for a deployment that
-   declares a relay — without one, iroh is off and the dial refuses. */
-seedDeclaredRelay()
+   declares a relay — without one, iroh is off and the dial refuses.
+   ⚠ The PUBLIC network specifically: their target is a bare NodeId, which only
+   n0's directory can resolve. A self-hosted relay would refuse it, and that
+   refusal is pinned by `validate-agent-url.test.ts` and `dialable.test.ts` —
+   these suites are about the pairing panel and the Add gating instead. */
+seedDeclaredRelay('n0')
 
 describe('AgentsSettingsPage — availability', () => {
   beforeAll(async () => {

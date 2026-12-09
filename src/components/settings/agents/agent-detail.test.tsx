@@ -129,7 +129,10 @@ describe('AgentDetail — custom agents', () => {
     const onUpdate = mock(async () => {})
     renderDetail(customAgent(), { onUpdate })
 
-    const irohTarget = 'a'.repeat(52)
+    // Fork: a ticket, not a bare NodeId — this suite stands in for a deployment
+    // on its own relay, where only a ticket resolves. The case is about inferring
+    // the transport from the target, which a ticket does just as well.
+    const irohTarget = 'a'.repeat(120)
     fireEvent.change(screen.getByLabelText('Endpoint'), { target: { value: irohTarget } })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))

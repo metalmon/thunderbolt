@@ -20,8 +20,11 @@ const AgentOptionsProbe = () => {
 }
 
 /* Fork: these tests dial a peer, so they stand in for a deployment that
-   declares a relay — without one, iroh is off and the dial refuses. */
-seedDeclaredRelay()
+   declares a relay — without one, iroh is off and the dial refuses.
+   ⚠ The PUBLIC network specifically: the target typed here is a bare NodeId,
+   which only n0's directory can resolve. The refusal a self-hosted relay makes
+   necessary is pinned in `validate-agent-url.test.ts` and `dialable.test.ts`. */
+seedDeclaredRelay('n0')
 
 describe('CreateAgentDetailPanel', () => {
   beforeAll(async () => {
