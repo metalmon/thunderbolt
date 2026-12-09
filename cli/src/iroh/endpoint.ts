@@ -14,21 +14,23 @@
  * out-of-band pairing primitive; a bare NodeId also dials via n0 DNS discovery.
  */
 
-import { Endpoint, EndpointAddr, EndpointId, EndpointTicket, RelayMode, presetN0 } from '@number0/iroh'
+import { Endpoint, EndpointAddr, EndpointId, EndpointTicket, RelayMode, presetMinimal, presetN0 } from '@number0/iroh'
 import { envVarNames } from '../fork/identity.ts'
 import type { Connection, EndpointBuilder } from '@number0/iroh'
 import { irohAlpnFor } from '../../../shared/iroh.ts'
 import type { BridgeProtocol } from '../agent/types.ts'
 import { loadOrCreateIdentity } from './identity.ts'
 
-/** Env var that overrides the iroh relay. Unset/empty keeps the n0 public relays
- *  (today's behavior); set it to a self-hosted iroh-relay wss URL to switch with
- *  no code change. Read at runtime, so the CLI binary needs no rebuild. */
+/** Env var that says what transport this bridge uses. Unset/empty keeps the n0
+ *  public network (this is a tool a person launches, with no deployment to ask,
+ *  so its default has to stay the working one); `n0` says the same thing by
+ *  name; a self-hosted iroh-relay URL switches the relay AND drops the n0
+ *  directory. Read at runtime, so the CLI binary needs no rebuild. */
 const relayUrlEnv = envVarNames('IROH_RELAY_URL').current
 
-/** The self-hosted relay override from {@link relayUrlEnv}, or `undefined` to
- *  keep the n0 public relays. Whitespace-only is treated as unset, so an exported
- *  but blank var is byte-for-byte the default. */
+/** The value of {@link relayUrlEnv}, or `undefined` when nothing is set.
+ *  Whitespace-only is treated as unset, so an exported but blank var is
+ *  byte-for-byte the default. */
 export const relayUrlOverride = (env: NodeJS.ProcessEnv = process.env): string | undefined => {
   const url = (env[relayUrlEnv] ?? env[envVarNames('IROH_RELAY_URL').legacy])?.trim()
   return url ? url : undefined
@@ -39,20 +41,37 @@ export const relayUrlOverride = (env: NodeJS.ProcessEnv = process.env): string |
  *  through without binding a native endpoint. Defaults to the real SDK. */
 export type TransportConfigurator = {
   readonly applyPreset: (builder: EndpointBuilder) => void
+  readonly applyMinimalPreset: (builder: EndpointBuilder) => void
   readonly customRelayMode: (urls: string[]) => RelayMode
 }
 
 const defaultConfigurator: TransportConfigurator = {
   applyPreset: presetN0,
+  applyMinimalPreset: presetMinimal,
   customRelayMode: (urls) => RelayMode.customFromUrls(urls),
 }
 
+/** The one value that names the public n0 network instead of addressing a relay. */
+const publicNetwork = 'n0'
+
 /**
- * Apply the n0 transport preset (relays + n0 DNS discovery + crypto), then — only
- * when {@link relayUrlEnv} is set — swap ONLY the relay for that self-hosted
- * URL. n0 DNS discovery + crypto stay intact, so a bare NodeId still resolves and
- * tickets still dial; only the relay hop changes. Unset/empty env leaves the n0
- * default untouched (zero regression to the proven flows).
+ * Configure the transport {@link relayUrlEnv} asks for — one of three answers.
+ *
+ * - **unset or `n0`** — the n0 public network: its relays, its directory, its
+ *   crypto. A bare NodeId resolves and tickets dial.
+ * - **a URL** — that relay and the minimal preset, so there is NO directory.
+ *   ⚠⚠ This is the point of the third answer. `presetN0` installs a publisher
+ *   that PUTs a signed "my NodeId → my relay URL" record to
+ *   `https://dns.iroh.link/pkarr` every five minutes, unchanged or not — so a
+ *   bridge behind a relay inside a closed perimeter published an INTERNAL
+ *   address to a public server, on a timer, invisibly. Tickets still dial
+ *   (they carry the relay URL); a bare NodeId no longer resolves, and the
+ *   client says so when one is typed.
+ *
+ * ⚠ Unset keeps the public network rather than refusing, unlike the app: this
+ * is a tool a person launches by hand, with no deployment to ask, so refusing
+ * by default would break the shipped flow. In a perimeter the operator sets the
+ * URL anyway, and then the directory is off on both sides.
  *
  * @param builder - the endpoint builder to configure in place
  * @param configurator - test seam; production uses the real @number0/iroh SDK
@@ -61,11 +80,13 @@ export const configureTransport = (
   builder: EndpointBuilder,
   configurator: TransportConfigurator = defaultConfigurator,
 ): void => {
-  configurator.applyPreset(builder)
   const relayUrl = relayUrlOverride()
-  if (relayUrl) {
-    builder.relayMode(configurator.customRelayMode([relayUrl]))
+  if (!relayUrl || relayUrl === publicNetwork) {
+    configurator.applyPreset(builder)
+    return
   }
+  configurator.applyMinimalPreset(builder)
+  builder.relayMode(configurator.customRelayMode([relayUrl]))
 }
 
 /** Per-protocol ALPN: one string per protocol version. Both peers must match or

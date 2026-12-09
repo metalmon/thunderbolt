@@ -41,6 +41,7 @@ const makeConfigurator = () => {
   const relayMode = { custom: true } as unknown as RelayMode
   return {
     applyPreset: mock<(builder: EndpointBuilder) => void>(() => {}),
+    applyMinimalPreset: mock<(builder: EndpointBuilder) => void>(() => {}),
     customRelayMode: mock<(urls: string[]) => RelayMode>(() => relayMode),
     relayMode,
   }
@@ -58,14 +59,37 @@ describe('configureTransport', () => {
     expect(builder.relayMode).not.toHaveBeenCalled()
   })
 
-  it('threads the custom relay url through to the builder when the env var is set', () => {
+  /*
+   * ⚠⚠ A self-hosted relay also drops the n0 directory, and that is the point.
+   * `presetN0` installs a publisher that PUTs a signed "my NodeId → my relay
+   * URL" record to `https://dns.iroh.link/pkarr` every five minutes — so a
+   * bridge behind our own relay published an INTERNAL address to a public
+   * server, on a timer. The minimal preset carries crypto and nothing else.
+   */
+  it('drops the n0 directory along with the relay when a relay url is set', () => {
     process.env[relayEnv] = 'wss://relay.example'
     const builder = makeBuilder()
     const cfg = makeConfigurator()
     configureTransport(builder, cfg)
-    expect(cfg.applyPreset).toHaveBeenCalledTimes(1)
+    expect(cfg.applyMinimalPreset).toHaveBeenCalledTimes(1)
+    expect(cfg.applyPreset).not.toHaveBeenCalled()
     expect(cfg.customRelayMode).toHaveBeenCalledWith(['wss://relay.example'])
     expect(builder.relayMode).toHaveBeenCalledWith(cfg.relayMode)
+  })
+
+  /*
+   * ⚠ The public network can be asked for by name, so an operator can write
+   * down what the deployment uses instead of leaving a blank that means it.
+   */
+  it('treats the n0 keyword as the public network, not as a relay address', () => {
+    process.env[relayEnv] = 'n0'
+    const builder = makeBuilder()
+    const cfg = makeConfigurator()
+    configureTransport(builder, cfg)
+    expect(cfg.applyPreset).toHaveBeenCalledTimes(1)
+    expect(cfg.applyMinimalPreset).not.toHaveBeenCalled()
+    expect(cfg.customRelayMode).not.toHaveBeenCalled()
+    expect(builder.relayMode).not.toHaveBeenCalled()
   })
 })
 
