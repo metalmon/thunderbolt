@@ -27,8 +27,17 @@
 
 type AnyMessage = Record<string, unknown>
 
-/** The parts of an MCP transport this wrapper has to stand in front of. */
+/**
+ * The parts of an MCP transport this wrapper has to stand in front of.
+ *
+ * ⚠⚠ The three methods are the contract, not the handlers: `@ai-sdk/mcp`
+ * decides whether an object IS a transport by checking that `start`, `send`
+ * and `close` are callable on it, and reads anything else as a config.
+ */
 export type FilterableTransport = {
+  start: () => Promise<void>
+  send: (message: AnyMessage) => Promise<void>
+  close: () => Promise<void>
   onmessage?: (message: AnyMessage) => void
   onclose?: () => void
   onerror?: (error: Error) => void
@@ -91,6 +100,19 @@ export const filterServerNotifications = <T extends FilterableTransport>(
   }
 
   return {
+    /*
+     * ⚠⚠ These three are not optional decoration: `isCustomMcpTransport` in
+     * `@ai-sdk/mcp` accepts an object as a transport ONLY if all three are
+     * present and callable. Without them the library reads the wrapper as a
+     * transport CONFIG, finds no `type`, and throws «Unsupported or invalid
+     * transport configuration» — for every wrapped server, HTTP and bridge
+     * alike. Arrow functions on purpose: the inner transport is a class with
+     * private fields, so calling its methods with `this` bound to this wrapper
+     * would throw instead.
+     */
+    start: () => inner.start(),
+    send: (message: Parameters<FilterableTransport['send']>[0]) => inner.send(message),
+    close: () => inner.close(),
     get onmessage() {
       return onmessage
     },
