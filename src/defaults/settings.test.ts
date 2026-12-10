@@ -37,8 +37,8 @@ const computeSnapshotHash = () =>
   defaultSettings.map((setting, index) => `${index}:${setting.key}:${hashSetting(setting)}`).join('|')
 
 const expected = {
-  version: 10,
-  hash: '0:data_collection:9xnigq|1:is_triggers_enabled:eonvmh|2:experimental_feature_tasks:-zg8zmz|3:experimental_feature_voice:6l2ce1|4:preferred_name:-5w6dil|5:location_name:27rtqf|6:location_lat:-tpss8p|7:location_lng:-tpsiwv|8:location_country_code:-ee3q2s|9:location_id:-yieo9|10:location_name_display:qbbf38|11:distance_unit:-3esuvm|12:temperature_unit:-dmzg9f|13:time_format:we6fw3|14:currency:avihzf|15:integrations_pro_is_enabled:bbnpv0|16:user_has_completed_onboarding:-hxwxxt|17:content_view_width:8pnzc5|18:artifact_view_width:-pt9kt9|19:integrations_do_not_ask_again:yv9tj5|20:language:p3z19g|21:experimental_feature_otari:55gjoa|22:memory_enabled:uogyjd|23:session_history_enabled:-mfnky9|24:memory_provider:t273e5',
+  version: 11,
+  hash: '0:data_collection:9xnigq|1:is_triggers_enabled:eonvmh|2:experimental_feature_tasks:-zg8zmz|3:experimental_feature_voice:6l2ce1|4:preferred_name:-5w6dil|5:location_name:27rtqf|6:location_lat:-tpss8p|7:location_lng:-tpsiwv|8:location_country_code:-ee3q2s|9:location_id:-yieo9|10:location_name_display:qbbf38|11:distance_unit:-3esuvm|12:temperature_unit:-dmzg9f|13:time_format:we6fw3|14:currency:avihzf|15:integrations_pro_is_enabled:-4c55iz|16:user_has_completed_onboarding:-hxwxxt|17:content_view_width:8pnzc5|18:artifact_view_width:-pt9kt9|19:integrations_do_not_ask_again:yv9tj5|20:language:p3z19g|21:experimental_feature_otari:55gjoa|22:memory_enabled:uogyjd|23:session_history_enabled:-mfnky9|24:memory_provider:t273e5',
 }
 
 describe('defaultSettings version snapshot', () => {
