@@ -16,7 +16,10 @@
 services:
   web:
     restart: unless-stopped
-    image: volt-web:pilot
+    # Source of truth: the image CI published, not a tag someone made on a dev
+    # machine. An air-gapped install `docker load`s an archive carrying this very
+    # name, so the same compose file serves both; override in .env to pin another.
+    image: ${VOLT_WEB_IMAGE:-ghcr.io/metalmon/thunderbolt/volt-frontend:0.1.176}
     depends_on:
       - backend
       - powersync
@@ -81,7 +84,7 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_started
-    image: volt-backend:pilot
+    image: ${VOLT_BACKEND_IMAGE:-ghcr.io/metalmon/thunderbolt/volt-backend:0.1.176}
     env_file:
       - .env
     environment:
@@ -176,7 +179,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    image: docker.io/journeyapps/powersync-service:latest
+    # ⚠ `latest` is not a version: two installs a week apart get different
+    # software from the same file. Pin it before the next pilot ships.
+    image: ${VOLT_POWERSYNC_IMAGE:-docker.io/journeyapps/powersync-service:latest}
     command: ["start", "-r", "unified"]
     volumes:
       - ./conf/powersync/config.yaml:/config/config.yaml:ro
