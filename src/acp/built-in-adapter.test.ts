@@ -74,6 +74,7 @@ import {
   type AgentTool,
 } from '@earendil-works/pi-agent-core'
 import type { AttestedTinfoilClient } from '@/attestation/tinfoil'
+import { seedDeclaredProLane } from '@/fork/integrations/test-pro-lane'
 
 const noopFetch = (async () => new Response('')) as PiModelDescriptor['fetch']
 const compactionStub = {
@@ -109,6 +110,11 @@ const openaiCompat = (
   },
   thinkingLevel: 'medium',
 })
+
+/* Fork: this suite drives the `search` tool, which lives on the Cloud lane, so
+   it stands in for a deployment that declares it — without one the tool is
+   absent and the run produces no citations to carry. */
+seedDeclaredProLane()
 
 describe('isPiModelCandidate', () => {
   it('matches the production provider and tool-usage routing boundary', () => {
