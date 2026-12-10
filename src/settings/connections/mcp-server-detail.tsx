@@ -11,6 +11,7 @@ import { DetailDivider, DetailPanel, DetailSectionTitle } from '@/components/det
 import { AvailableTools } from '@/components/available-tools'
 import { DetailActionsMenu, DetailEditDeleteMenuItems } from '@/components/settings/detail-actions-menu'
 import { StatusIndicator, type StatusState } from '@/components/status-indicator'
+import { connectionErrorText } from '@/fork/mcp/connection-error-text'
 import { Button, mutedIconButtonClass } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
@@ -103,14 +104,15 @@ export const McpServerDetail = ({
   // generic 'error' — the tool-list failure is fed through `connectionError`
   // so the message and the Retry button appear, but "waiting for a person" and
   // "nobody answered" are not the same thing as "connection error".
-  const effectiveStatus: StatusState =
-    !isEnabled
-      ? 'neutral'
-      : status === 'awaiting-approval' || status === 'no-answer'
-        ? status
-        : connectionError
-          ? 'error'
-          : status
+  const effectiveStatus: StatusState = !isEnabled
+    ? 'neutral'
+    : status === 'awaiting-approval' || status === 'no-answer'
+      ? status
+      : connectionError
+        ? 'error'
+        : status
+
+  const errorText = connectionErrorText(connectionError ?? null)
 
   const actionsMenu = (
     <DetailActionsMenu>
@@ -187,14 +189,19 @@ export const McpServerDetail = ({
                  is not published yet — publish it first"), and upstream hid
                  that in a tooltip behind "check the URL", which sends the
                  operator looking in the wrong place. The generic line stays as
-                 the fallback for errors that carry no readable message. */
+                 the fallback for errors that carry no readable message.
+                 ⚠ `connectionErrorText` is what keeps OUR OWN thrown Errors out
+                 of that line: they stay English by project rule, so each is
+                 translated here instead of being printed as control-flow text. */
               <Tooltip>
                 <TooltipTrigger asChild>
                   <p className="text-sm text-destructive cursor-default">
-                    {connectionError.message ? (
-                      connectionError.message
-                    ) : (
+                    {errorText === null ? (
                       <Trans>Could not connect to this server. Check the URL and that the server is reachable.</Trans>
+                    ) : typeof errorText === 'string' ? (
+                      errorText
+                    ) : (
+                      i18n._(errorText)
                     )}
                   </p>
                 </TooltipTrigger>
