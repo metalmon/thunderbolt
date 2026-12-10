@@ -39,7 +39,12 @@ describe('local mode disables the lanes that go through our backend', () => {
     // (0.1.167, `resolveSearchSelection`), so the shape to look for is the `cloud`
     // candidate being offered only when a server session AND `proEnabled` agree —
     // the same predicate the UI reads.
-    const proEnabledGate = /cloud: hasServer(Authentication\(\))? && proEnabled/.test(tools)
+    //
+    // ⚠ A third factor may sit between them: `proLaneDeclared()` asks whether the
+    // DEPLOYMENT offers the lane at all, which local mode answers "no" by having
+    // no `/config`. It narrows this gate further, so the pattern tolerates it
+    // rather than treating a stricter check as a missing one.
+    const proEnabledGate = /cloud: hasServer(Authentication\(\))? && (proLaneDeclared\(\) && )?proEnabled/.test(tools)
     expect(proEnabledGate).toBe(true)
   })
 
