@@ -196,9 +196,18 @@ export const defaultSettingCurrency: Setting = {
   userId: null,
 }
 
+/**
+ * Fork: OFF on a fresh install.
+ *
+ * Pro is a hosted lane this fork's deployments do not reach — a closed
+ * perimeter has no route to it, and the row seeded on by upstream offered a
+ * switch that could only ever fail. Reconcile still honours a value the user
+ * set themselves (`wouldOverwriteUserValue`), so turning it on survives the
+ * upgrade that carries this; only untouched installs move.
+ */
 export const defaultSettingIntegrationsProIsEnabled: Setting = {
   key: 'integrations_pro_is_enabled',
-  value: 'true',
+  value: 'false',
   updatedAt: null,
   defaultHash: null,
   userId: null,
@@ -302,7 +311,7 @@ export const defaultSettings: ReadonlyArray<Setting> = [
  * The paired snapshot test in `settings.test.ts` fails on any change to this
  * file's defaults without a matching version bump.
  */
-export const defaultSettingsVersion = 10
+export const defaultSettingsVersion = 11
 
 /**
  * Whether the bundle ships no value for a setting, leaving something else to
