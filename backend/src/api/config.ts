@@ -126,6 +126,8 @@ export const createConfigRoutes = (settings: Settings, brandingAssets: BrandingA
         minAppVersion: settings.minAppVersion || undefined,
         // Fork: absent means the client keeps peer-to-peer connections off.
         irohRelayUrl: settings.irohRelayUrl || undefined,
+        // Fork: absent or false means the client keeps the Pro lane off.
+        integrationsProEnabled: settings.integrationsProEnabled,
         defaults: { models: await models() },
       }))
       // The light logo for emails: the operator's when email clients can show it,

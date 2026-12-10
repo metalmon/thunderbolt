@@ -279,6 +279,7 @@ const settingsSchema = z
     // Trimmed + semver-validated at startup so typos (`banana`, `0,2,0`) fail fast
     // instead of reaching every client and breaking the version comparison.
     irohRelayUrl: z.string().default(''),
+    integrationsProEnabled: z.boolean().default(false),
     minAppVersion: z
       .string()
       .trim()
@@ -681,6 +682,10 @@ const parseSettings = (): Settings => {
     // peer-to-peer connections are OFF on the clients — deliberately, so a
     // closed perimeter cannot drift onto the public n0 relays unnoticed.
     irohRelayUrl: process.env.IROH_RELAY_URL || '',
+    // Fork: whether this deployment offers the Pro lane at all. Off unless a
+    // deployment says otherwise — Pro is a hosted service a closed perimeter has
+    // no route to, and a switch that can only fail is worse than no switch.
+    integrationsProEnabled: process.env.INTEGRATIONS_PRO_ENABLED === 'true',
     swaggerEnabled: process.env.SWAGGER_ENABLED === 'true',
     rateLimitEnabled: process.env.RATE_LIMIT_ENABLED !== 'false',
     anonymousSignInRateLimitMax: process.env.ANONYMOUS_SIGN_IN_RATE_LIMIT_MAX || undefined,
