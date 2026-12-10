@@ -23,6 +23,7 @@ import * as otariAuth from '@/lib/otari-auth'
 import * as platform from '@/lib/platform'
 import { getClock } from '@/testing-library'
 import * as otariCapabilities from '@/integrations/otari-search/capabilities'
+import { seedDeclaredProLane } from '@/fork/integrations/test-pro-lane'
 
 beforeAll(setupTestDatabase)
 afterAll(teardownTestDatabase)
@@ -69,6 +70,10 @@ const save = (provider: 'tinfoil' | 'otari' | 'exa', name: string) =>
     url: provider === 'otari' ? 'https://otari.example/api/v1' : null,
     credentials: { apiKey: `secret-${name}` },
   })
+
+/* Fork: these cases exercise the Cloud lane, so they stand in for a deployment
+   that declares it — without one the lane is shut and nothing routes. */
+seedDeclaredProLane()
 
 it.each(['not_configured', 'workspace_disabled', 'unknown'] as const)(
   'omits Otari search when live discovery reports %s, even with an old available status',

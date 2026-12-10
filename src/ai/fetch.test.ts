@@ -75,6 +75,7 @@ import {
   selectPromptSkillDefinitions,
   withAppVersionHeader,
 } from './fetch'
+import { seedDeclaredProLane } from '@/fork/integrations/test-pro-lane'
 
 /** Capturing fetch (same shape as `stubProxyFetch`): records the last
  *  (input, init) and returns an empty 200 so the wrapped fetch can be driven
@@ -90,6 +91,10 @@ const capturingFetch = () => {
   )
   return { fn, received: () => received }
 }
+
+/* Fork: these cases exercise the Cloud lane, so they stand in for a deployment
+   that declares it — without one the lane is shut and nothing routes. */
+seedDeclaredProLane()
 
 describe('legacy empty-response retry capture', () => {
   it('records the completed attempt and advances prompt capture to the next attempt', () => {

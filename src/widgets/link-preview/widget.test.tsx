@@ -32,6 +32,7 @@ import { createTestProvider } from '@/test-utils/test-provider'
 import { LinkPreviewWidget } from './widget'
 import { LinkPreview } from './display'
 import type { ReactElement } from 'react'
+import { seedDeclaredProLane } from '@/fork/integrations/test-pro-lane'
 
 const originalLocalSettings = useLocalSettingsStore.getState()
 const originalAuthToken = getAuthToken()
@@ -149,6 +150,10 @@ const settleQueries = async () =>
   act(async () => {
     await getClock().runAllAsync()
   })
+
+/* Fork: these cases exercise the Cloud lane, so they stand in for a deployment
+   that declares it — without one the lane is shut and nothing routes. */
+seedDeclaredProLane()
 
 describe('LinkPreviewWidget', () => {
   describe('instant render path (source + sources available)', () => {
