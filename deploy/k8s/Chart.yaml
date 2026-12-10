@@ -1,5 +1,5 @@
 apiVersion: v2
-name: thunderbolt
+name: volt
 description: Thunderbolt enterprise on-prem deployment
 type: application
 version: 0.1.1

@@ -1,10 +1,10 @@
-{{- if include "thunderbolt.keycloakEnabled" . }}
+{{- if include "volt.keycloakEnabled" . }}
 apiVersion: v1
 kind: Service
 metadata:
   name: keycloak
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   selector:
     app: keycloak
@@ -16,7 +16,7 @@ kind: Deployment
 metadata:
   name: keycloak
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.keycloak.replicas }}
   selector:
@@ -26,10 +26,10 @@ spec:
     metadata:
       labels:
         app: keycloak
-      {{- include "thunderbolt.podAnnotations" (dict "component" .Values.keycloak "root" .) | nindent 6 }}
+      {{- include "volt.podAnnotations" (dict "component" .Values.keycloak "root" .) | nindent 6 }}
     spec:
-      {{- include "thunderbolt.imagePullSecrets" . | nindent 6 }}
-      {{- include "thunderbolt.nodeSelector" . | nindent 6 }}
+      {{- include "volt.imagePullSecrets" . | nindent 6 }}
+      {{- include "volt.nodeSelector" . | nindent 6 }}
       containers:
         - name: keycloak
           image: "{{ .Values.keycloak.image.repository }}:{{ .Values.keycloak.image.tag }}"
@@ -42,13 +42,13 @@ spec:
             - name: KC_BOOTSTRAP_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: keycloak-admin-password
             # The realm import substitutes this for its `${...}` placeholder (templates/configmaps.yaml).
             - name: THUNDERBOLT_OIDC_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: keycloak-client-secret
             - name: KC_HTTP_PORT
               value: "8080"
@@ -62,7 +62,7 @@ spec:
           volumeMounts:
             - name: realm
               mountPath: /opt/keycloak/data/import
-          {{- include "thunderbolt.resources" .Values.keycloak.resources | nindent 10 }}
+          {{- include "volt.resources" .Values.keycloak.resources | nindent 10 }}
           readinessProbe:
             tcpSocket:
               port: 8080

@@ -1,21 +1,21 @@
 {{/*
 Chart name, truncated to 63 chars.
 */}}
-{{- define "thunderbolt.name" -}}
+{{- define "volt.name" -}}
 {{- .Chart.Name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{/*
 Fullname: release-chart, truncated to 63 chars.
 */}}
-{{- define "thunderbolt.fullname" -}}
+{{- define "volt.fullname" -}}
 {{- printf "%s-%s" .Release.Name .Chart.Name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{/*
 Common labels applied to all resources.
 */}}
-{{- define "thunderbolt.labels" -}}
+{{- define "volt.labels" -}}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
@@ -24,7 +24,7 @@ helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 {{/*
 Image pull secrets block.
 */}}
-{{- define "thunderbolt.imagePullSecrets" -}}
+{{- define "volt.imagePullSecrets" -}}
 {{- if .Values.imagePullSecrets }}
 imagePullSecrets:
 {{- range .Values.imagePullSecrets }}
@@ -40,9 +40,9 @@ precedence over chart-wide keys. Renders the full `annotations:` YAML key (or
 nothing, if both maps are empty).
 
 Usage:
-  {{- include "thunderbolt.podAnnotations" (dict "component" .Values.backend "root" .) | nindent 6 }}
+  {{- include "volt.podAnnotations" (dict "component" .Values.backend "root" .) | nindent 6 }}
 */}}
-{{- define "thunderbolt.podAnnotations" -}}
+{{- define "volt.podAnnotations" -}}
 {{- $merged := merge (deepCopy (.component.podAnnotations | default dict)) (.root.Values.podAnnotations | default dict) -}}
 {{- if $merged }}
 annotations:
@@ -57,9 +57,9 @@ node pool, e.g. `kubernetes.io/arch: amd64` to keep them off arm64 nodes, or a
 label of your own for a dedicated pool.
 
 Usage:
-  {{- include "thunderbolt.nodeSelector" . | nindent 6 }}
+  {{- include "volt.nodeSelector" . | nindent 6 }}
 */}}
-{{- define "thunderbolt.nodeSelector" -}}
+{{- define "volt.nodeSelector" -}}
 {{- with .Values.nodeSelector }}
 nodeSelector:
   {{- toYaml . | nindent 2 }}
@@ -71,9 +71,9 @@ Resources block. Renders the full `resources:` YAML key (or nothing, if the
 component has no `resources` set).
 
 Usage:
-  {{- include "thunderbolt.resources" .Values.backend.resources | nindent 10 }}
+  {{- include "volt.resources" .Values.backend.resources | nindent 10 }}
 */}}
-{{- define "thunderbolt.resources" -}}
+{{- define "volt.resources" -}}
 {{- with . }}
 resources:
   {{- toYaml . | nindent 2 }}
@@ -94,12 +94,12 @@ fail only at first sign-in, so reject them here instead:
     credentials to the bundled Keycloak instead, which rejects them.
 
 Usage (call once, before anything else renders):
-  {{- include "thunderbolt.validateOidc" . }}
+  {{- include "volt.validateOidc" . }}
 */}}
-{{- define "thunderbolt.validateOidc" -}}
+{{- define "volt.validateOidc" -}}
 {{- $oidc := .Values.oidc | default dict }}
 {{- $external := ne ($oidc.issuer | default "") "" }}
-{{- if and (not (include "thunderbolt.keycloakEnabled" .)) (not $external) }}
+{{- if and (not (include "volt.keycloakEnabled" .)) (not $external) }}
   {{- fail "keycloak.enabled=false requires oidc.issuer: the backend has no identity provider to point at." }}
 {{- end }}
 {{- if and ($oidc.discoveryUrl) (not $external) }}
@@ -117,7 +117,7 @@ Usage (call once, before anything else renders):
 
 {{/*
 Whether the bundled Keycloak is deployed. Renders "true" or nothing, for use
-as `{{- if include "thunderbolt.keycloakEnabled" . }}`.
+as `{{- if include "volt.keycloakEnabled" . }}`.
 
 `keycloak.enabled` defaults to true, but `helm upgrade --reuse-values` replaces
 the chart's built-in defaults with the previous release's values, so on an
@@ -125,6 +125,6 @@ install that predates the key it is missing rather than true. A plain
 `.Values.keycloak.enabled` would read that as false and drop Keycloak, so test
 for the key explicitly. (`default true` cannot help: it also rewrites false.)
 */}}
-{{- define "thunderbolt.keycloakEnabled" -}}
+{{- define "volt.keycloakEnabled" -}}
 {{- if ternary .Values.keycloak.enabled true (hasKey .Values.keycloak "enabled") }}true{{- end -}}
 {{- end -}}

@@ -9,7 +9,7 @@ appUrl: http://localhost
 # `<component>.podAnnotations`; per-component keys win on conflict.
 # Implementation note: this uses Sprig `merge`, which is dst-wins (counter to
 # many other merge libraries), so the per-component map is passed as the
-# destination — see `thunderbolt.podAnnotations` in `templates/_helpers.tpl`.
+# destination — see `volt.podAnnotations` in `templates/_helpers.tpl`.
 podAnnotations: {}
 
 # -- Node selector applied to every pod in the chart. The published images are
@@ -49,7 +49,7 @@ oidc:
 # =============================================================================
 frontend:
   image:
-    repository: ghcr.io/thunderbird/thunderbolt/thunderbolt-frontend
+    repository: ghcr.io/metalmon/thunderbolt/volt-frontend
     tag: latest
     pullPolicy: IfNotPresent
   replicas: 1
@@ -66,7 +66,7 @@ frontend:
 # =============================================================================
 marketing:
   image:
-    repository: ghcr.io/thunderbird/thunderbolt/thunderbolt-marketing
+    repository: ghcr.io/metalmon/thunderbolt/volt-marketing
     tag: latest
     pullPolicy: IfNotPresent
   replicas: 1
@@ -83,7 +83,7 @@ marketing:
 # =============================================================================
 backend:
   image:
-    repository: ghcr.io/thunderbird/thunderbolt/thunderbolt-backend
+    repository: ghcr.io/metalmon/thunderbolt/volt-backend
     tag: latest
     pullPolicy: IfNotPresent
   replicas: 1
@@ -129,7 +129,7 @@ backend:
   email:
     # -- Verified Resend sender as a bare email address, e.g. "hello@example.com".
     from: ""
-    # -- Base64-encoded Resend API key, stored in thunderbolt-secrets.
+    # -- Base64-encoded Resend API key, stored in volt-secrets.
     # Generate with: printf %s "<your-key>" | base64 | tr -d '\n'
     resendApiKeyBase64: ""
   # -- Base64-encoded AI provider keys. Empty defaults disable each provider
@@ -232,12 +232,12 @@ keycloak:
     port: 8080
   admin:
     username: admin
-    # -- Kept in the `thunderbolt-secrets` Secret. Keycloak reads it only at
+    # -- Kept in the `volt-secrets` Secret. Keycloak reads it only at
     # startup, so a new value takes effect after
     # `kubectl rollout restart deployment/keycloak` (see README.md).
     password: admin
   oidc:
-    clientId: thunderbolt-app
+    clientId: volt-app
     # -- Base64-encoded client secret (default: "thunderbolt-enterprise-secret")
     clientSecretBase64: dGh1bmRlcmJvbHQtZW50ZXJwcmlzZS1zZWNyZXQ=
   # -- Include a `demo@thunderbolt.io` / `demo` user in the imported realm.

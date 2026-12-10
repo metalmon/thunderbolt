@@ -19,7 +19,7 @@ tests:
             value: 'http://keycloak:8080/realms/thunderbolt/.well-known/openid-configuration'
       - contains:
           path: spec.template.spec.containers[0].env
-          content: { name: OIDC_CLIENT_ID, value: thunderbolt-app }
+          content: { name: OIDC_CLIENT_ID, value: volt-app }
       - contains:
           path: spec.template.spec.containers[0].env
           content: { name: TRUSTED_ORIGINS, value: 'http://localhost,http://keycloak:8080' }
@@ -123,7 +123,7 @@ tests:
           content: { name: OIDC_ISSUER, value: 'http://localhost/realms/thunderbolt' }
       - contains:
           path: spec.template.spec.containers[0].env
-          content: { name: OIDC_CLIENT_ID, value: thunderbolt-app }
+          content: { name: OIDC_CLIENT_ID, value: volt-app }
       - contains:
           path: spec.template.spec.containers[0].env
           content: { name: TRUSTED_ORIGINS, value: 'http://localhost,http://keycloak:8080' }

@@ -3,7 +3,7 @@ kind: Service
 metadata:
   name: postgres
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   selector:
     app: postgres
@@ -16,7 +16,7 @@ kind: StatefulSet
 metadata:
   name: postgres
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   serviceName: postgres
   replicas: 1
@@ -27,10 +27,10 @@ spec:
     metadata:
       labels:
         app: postgres
-      {{- include "thunderbolt.podAnnotations" (dict "component" .Values.postgres "root" .) | nindent 6 }}
+      {{- include "volt.podAnnotations" (dict "component" .Values.postgres "root" .) | nindent 6 }}
     spec:
-      {{- include "thunderbolt.imagePullSecrets" . | nindent 6 }}
-      {{- include "thunderbolt.nodeSelector" . | nindent 6 }}
+      {{- include "volt.imagePullSecrets" . | nindent 6 }}
+      {{- include "volt.nodeSelector" . | nindent 6 }}
       containers:
         - name: postgres
           image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
@@ -47,19 +47,19 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: postgres-password
             - name: POWERSYNC_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: powersync-db-password
           volumeMounts:
             - name: pg-data
               mountPath: /var/lib/postgresql/data
             - name: init-scripts
               mountPath: /docker-entrypoint-initdb.d
-          {{- include "thunderbolt.resources" .Values.postgres.resources | nindent 10 }}
+          {{- include "volt.resources" .Values.postgres.resources | nindent 10 }}
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", {{ .Values.postgres.credentials.user | quote }}]

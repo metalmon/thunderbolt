@@ -3,7 +3,7 @@ kind: ConfigMap
 metadata:
   name: powersync-config
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 data:
   config.yaml: |
     replication:
@@ -84,16 +84,16 @@ data:
             kid: {{ .Values.powersync.jwt.kid }}
       telemetry:
         disable_telemetry_sharing: true
-{{- if include "thunderbolt.keycloakEnabled" . }}
+{{- if include "volt.keycloakEnabled" . }}
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: keycloak-realm
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 data:
-  thunderbolt-realm.json: |
+  volt-realm.json: |
     {
       "realm": "thunderbolt",
       "enabled": true,
@@ -146,7 +146,7 @@ kind: ConfigMap
 metadata:
   name: postgres-init
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 data:
   01-powersync.sh: |
     #!/bin/bash
