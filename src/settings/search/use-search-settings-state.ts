@@ -11,6 +11,7 @@ import { canSupplySearch } from '@/integrations/standalone-search/eligibility'
 import { resolveSearchSelection } from '@/integrations/standalone-search/selection'
 import { useSearchProviderAvailability } from '@/integrations/standalone-search/use-search-provider-availability'
 import { useSearchProviderStore } from '@/stores/search-provider-store'
+import { useProLaneDeclared } from '@/fork/integrations/pro-lane'
 
 /** Selects reusable named connections without reading or copying their credentials into Settings. */
 export const useSearchSettingsState = () => {
@@ -21,7 +22,8 @@ export const useSearchSettingsState = () => {
   const { data: proAccess } = useQuery({ queryKey: ['pro-access'], queryFn: hasProAccess })
   const { integrationsProIsEnabled } = useSettings({ integrations_pro_is_enabled: false })
   const cloudVisible = authenticated && Boolean(proAccess)
-  const cloud = cloudVisible && integrationsProIsEnabled.value
+  // Fork: the deployment decides whether the Pro lane exists at all.
+  const cloud = useProLaneDeclared() && cloudVisible && integrationsProIsEnabled.value
   const selected = resolveSearchSelection(stored.selection, { connection: availability.connectionAvailable, cloud })
   return {
     ...availability,

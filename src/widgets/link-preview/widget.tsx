@@ -28,6 +28,7 @@ import type { LinkPreviewData } from '@/integrations/thunderbolt-pro/schemas'
 import type { SourceMetadata } from '@/types/source'
 import { LinkPreview } from './display'
 import { getHostname } from './utils'
+import { useProLaneDeclared } from '@/fork/integrations/pro-lane'
 
 type LinkPreviewWidgetProps = {
   url: string
@@ -81,7 +82,8 @@ const usePreviewFetchMode = (): PreviewFetchMode => {
   const { integrationsProIsEnabled } = useSettings({ integrations_pro_is_enabled: false })
   const proAccess = useQuery({ queryKey: ['pro-access'], queryFn: hasProAccess })
   const settings = integrationsProIsEnabled.query
-  const mayFetch = authenticated && (proxyHop || selection === 'auto' || selection === 'cloud')
+  // Fork: the deployment decides whether the Pro lane exists at all.
+  const mayFetch = useProLaneDeclared() && authenticated && (proxyHop || selection === 'auto' || selection === 'cloud')
   const settledOff = (proAccess.isSuccess && !proAccess.data) || (settings.isSuccess && !integrationsProIsEnabled.value)
   const gateError = proAccess.isError || settings.isError
   const logGateFailure = mayFetch && !settledOff && gateError && !proAccess.isPending && !settings.isPending

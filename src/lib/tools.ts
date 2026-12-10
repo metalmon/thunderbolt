@@ -12,6 +12,7 @@ import { createConfigs as createGoogleConfigs } from '@/integrations/google/tool
 import { createConfigs as createMicrosoftConfigs } from '@/integrations/microsoft/tools'
 import { search } from '@/integrations/thunderbolt-pro/api'
 import { createConfigs as createWebSearchTools } from '@/integrations/thunderbolt-pro/tools'
+import { proLaneDeclared } from '@/fork/integrations/pro-lane'
 import { hasProAccess } from '@/integrations/thunderbolt-pro/utils'
 import type { WebToolApi } from '@/integrations/thunderbolt-pro/tools'
 import { getSearchConnectionApi } from '@/integrations/standalone-search/connection'
@@ -106,7 +107,8 @@ export const getAvailableTools = async (
   const hasServer = hasServerAuthentication()
   const selected = resolveSearchSelection(selection, {
     connection: Boolean(searchApi && connectionId === searchConnectionId),
-    cloud: hasServer && proEnabled && integrationsProIsEnabled,
+    // Fork: the deployment decides whether the Pro lane exists at all.
+    cloud: hasServer && proLaneDeclared() && proEnabled && integrationsProIsEnabled,
   })
   if (selected) {
     const webTools = createWebSearchTools(
@@ -126,7 +128,7 @@ export const getAvailableTools = async (
           const current = useSearchProviderStore.getState()
           const currentSelection = resolveSearchSelection(current.selection, {
             connection: Boolean(searchApi && current.connectionId === searchConnectionId),
-            cloud: hasServerAuthentication() && proEnabled && cloudEnabled,
+            cloud: hasServerAuthentication() && proLaneDeclared() && proEnabled && cloudEnabled,
           })
           if (currentSelection !== selected) {
             throw new Error(
