@@ -23,6 +23,7 @@ import { forkToolDisplayDescription } from '@/fork/integrations/tool-display-des
 import type { OAuthProvider } from '@/lib/auth'
 import type { ConnectionsPageAction } from './page-state'
 import type { Integration } from './types'
+import { useProLaneDeclared } from '@/fork/integrations/pro-lane'
 
 type IntegrationsControllerOptions = {
   db: AnyDrizzleDatabase
@@ -34,6 +35,7 @@ const isOAuthProvider = (provider: Integration['provider']): provider is OAuthPr
 
 /** Owns integration queries, status derivation, OAuth completion, and mutations. */
 export const useIntegrationsController = ({ db, dispatch }: IntegrationsControllerOptions) => {
+  const proLaneDeclared = useProLaneDeclared()
   const { t, i18n } = useLingui()
   const queryClient = useQueryClient()
   const authenticated = useServerAuthentication()
@@ -53,7 +55,8 @@ export const useIntegrationsController = ({ db, dispatch }: IntegrationsControll
         provider: 'thunderbolt-pro',
         connectLabel: t`Get Pro`,
         icon: <AppLogo size={20} />,
-        isEnabled: isProUser && integrationSettings.integrationsProIsEnabled.value,
+        // Fork: and only where the deployment offers the lane at all.
+        isEnabled: proLaneDeclared && isProUser && integrationSettings.integrationsProIsEnabled.value,
         isConnected: isProUser,
       },
       {
