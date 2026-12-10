@@ -2,18 +2,24 @@
  * Fork-owned file (see AGENTS.md: additive fork surface). */
 
 import { describe, expect, it } from 'bun:test'
-import { filterServerNotifications } from './notification-filter'
+import { filterServerNotifications, type FilterableTransport } from './notification-filter'
 
 type Msg = Record<string, unknown>
 
-/** A transport the MCP client would own: it assigns the three handlers itself. */
-const fakeTransport = () => {
-  const transport: {
-    onmessage?: (message: Msg) => void
-    onclose?: () => void
-    onerror?: (error: Error) => void
-    protocolVersion?: string
-  } = {}
+/**
+ * A transport the MCP client would own: it assigns the three handlers itself.
+ *
+ * ⚠ `start`/`send`/`close` are here because they are the contract — the library
+ * decides an object is a transport by finding them — not because these cases
+ * call them. A fake without them is not a transport, and a suite built on one
+ * cannot notice when the wrapper stops being one either.
+ */
+const fakeTransport = (): FilterableTransport => {
+  const transport: FilterableTransport = {
+    start: async () => {},
+    send: async () => {},
+    close: async () => {},
+  }
   return transport
 }
 
@@ -111,5 +117,50 @@ describe('filterServerNotifications', () => {
 
     expect(ended).toHaveLength(1)
     expect(ended[0]?.message).toBe('Доступ к 1С на том компьютере выключен.')
+  })
+})
+
+/*
+ * ⚠⚠ The defect this suite missed, and the one that mattered most: the wrapper
+ * exposed only the four handler accessors, so `isCustomMcpTransport` in
+ * `@ai-sdk/mcp` — `'start' in t && 'send' in t && 'close' in t`, each a
+ * function — said no. The library then read the object as a transport CONFIG,
+ * found no `type` on it, and threw «Unsupported or invalid transport
+ * configuration» for EVERY wrapped server. The probe in the add form builds its
+ * own client and kept working, so the form said "connected, 4 tools" while the
+ * saved row could not connect at all.
+ */
+describe('filterServerNotifications — the transport contract', () => {
+  const makeInner = () => {
+    const calls: string[] = []
+    const inner = {
+      start: async () => void calls.push('start'),
+      send: async (message: unknown) => void calls.push(`send:${JSON.stringify(message)}`),
+      close: async () => void calls.push('close'),
+      onmessage: undefined as ((m: unknown) => void) | undefined,
+      onclose: undefined as (() => void) | undefined,
+      onerror: undefined as ((e: Error) => void) | undefined,
+    }
+    return { inner, calls }
+  }
+
+  it('satisfies the duck type the library checks before anything else', () => {
+    const { inner } = makeInner()
+    const wrapped = filterServerNotifications(inner as never, { onToolsChanged: () => {} })
+
+    for (const member of ['start', 'send', 'close'] as const) {
+      expect(typeof (wrapped as Record<string, unknown>)[member]).toBe('function')
+    }
+  })
+
+  it('forwards each of them to the transport underneath', async () => {
+    const { inner, calls } = makeInner()
+    const wrapped = filterServerNotifications(inner as never, { onToolsChanged: () => {} })
+
+    await wrapped.start()
+    await wrapped.send({ jsonrpc: '2.0', id: 1, method: 'initialize' } as never)
+    await wrapped.close()
+
+    expect(calls).toEqual(['start', 'send:{"jsonrpc":"2.0","id":1,"method":"initialize"}', 'close'])
   })
 })
