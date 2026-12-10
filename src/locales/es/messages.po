@@ -7161,6 +7161,10 @@ msgstr ""
 msgid "The selected provider is not connected on this device. Add it with + to use memory here."
 msgstr ""
 
+#: src/fork/mcp/connection-error-text.ts
+msgid "The server did not answer in time. If approval has since been given, retry the connection."
+msgstr ""
+
 #: src/settings/connections/mcp-server-form.tsx
 msgid "The server rejected the credential. Check your bearer token or API key."
 msgstr "El servidor rechazó la credencial. Revisa tu token Bearer o tu clave de API."
@@ -7286,6 +7290,7 @@ msgstr "Esta conversación es demasiado grande para la ventana de contexto del m
 #~ msgstr "Esta conversación se enviará a {agentName} sin cifrar y dejará de ser privada."
 
 #: src/components/settings/iroh-pairing-panel.tsx
+#: src/fork/mcp/connection-error-text.ts
 msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
 msgstr ""
 

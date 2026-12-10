@@ -6802,6 +6802,10 @@ msgstr "Сохранённые учётные данные отправляют�
 msgid "The selected provider is not connected on this device. Add it with + to use memory here."
 msgstr "Выбранный провайдер не подключён на этом устройстве. Добавьте его кнопкой «+», чтобы пользоваться памятью здесь."
 
+#: src/fork/mcp/connection-error-text.ts
+msgid "The server did not answer in time. If approval has since been given, retry the connection."
+msgstr "Сервер не ответил в отведённое время. Если разрешение уже выдано, повторите подключение."
+
 #: src/settings/connections/mcp-server-form.tsx
 msgid "The server rejected the credential. Check your bearer token or API key."
 msgstr "Сервер отклонил учётные данные. Проверьте bearer-токен или API-ключ."
@@ -6931,12 +6935,13 @@ msgstr "Разговор слишком большой для окна конт�
 #~ msgstr "Эта переписка будет отправлена агенту {agentName} без шифрования и перестанет быть приватной."
 
 #: src/components/settings/iroh-pairing-panel.tsx
+#: src/fork/mcp/connection-error-text.ts
 msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
-msgstr "В этой установке не задан адрес ретранслятора, поэтому до моста не дотянуться. Попросите администратора его указать."
+msgstr "В этой установке не задан адрес ретранслятора, поэтому подключение к мосту невозможно. Обратитесь к администратору, чтобы он задал адрес."
 
 #: src/fork/iroh/dialable.ts
 msgid "This deployment uses its own relay, so a bare identifier cannot be looked up. Paste the connection ticket the bridge prints instead."
-msgstr "Эта установка работает на своём реле, поэтому голый идентификатор искать негде. Вставьте билет подключения, который печатает мост."
+msgstr "Установка использует собственный ретранслятор, поэтому разрешить идентификатор узла невозможно. Вставьте тикет подключения, который выводит мост."
 
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 #: src/settings/devices.tsx

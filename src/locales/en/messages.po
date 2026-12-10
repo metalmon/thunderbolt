@@ -7142,6 +7142,10 @@ msgstr "The saved credential is only sent to the URL it was saved for. Enter it 
 msgid "The selected provider is not connected on this device. Add it with + to use memory here."
 msgstr "The selected provider is not connected on this device. Add it with + to use memory here."
 
+#: src/fork/mcp/connection-error-text.ts
+msgid "The server did not answer in time. If approval has since been given, retry the connection."
+msgstr "The server did not answer in time. If approval has since been given, retry the connection."
+
 #: src/settings/connections/mcp-server-form.tsx
 msgid "The server rejected the credential. Check your bearer token or API key."
 msgstr "The server rejected the credential. Check your bearer token or API key."
@@ -7267,6 +7271,7 @@ msgstr "This conversation is too large for the model's context window. Start a n
 #~ msgstr "This conversation will be sent to {agentName} unencrypted and will no longer be private."
 
 #: src/components/settings/iroh-pairing-panel.tsx
+#: src/fork/mcp/connection-error-text.ts
 msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
 msgstr "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
 
