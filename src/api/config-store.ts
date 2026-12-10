@@ -19,6 +19,14 @@ export type AppConfig = {
    * silently. The rule is in `@/fork/iroh/relay`.
    */
   irohRelayUrl?: string
+  /**
+   * Fork: whether this deployment offers the Pro lane at all.
+   *
+   * ⚠ Absent means OFF — local mode has no `/config`, so the field is simply
+   * missing there and the lane stays shut whatever the user's own switch says.
+   * Read it through `@/fork/integrations/pro-lane`, never directly.
+   */
+  integrationsProEnabled?: boolean
   captchaProvider?: 'none' | 'altcha'
   /**
    * Whether the deployment escrows every AK to an operator-held key (THU-804).
