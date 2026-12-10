@@ -43,6 +43,10 @@ on:
         type: string
         required: false
         default: 'linux/amd64,linux/arm64'
+      read_cache:
+        description: 'Read the :buildcache tags. Turn OFF for the first publish under a new image name — the tag does not exist yet, and a missing cache import FAILS the build instead of warning.'
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths:
@@ -143,7 +147,7 @@ jobs:
           file: deploy/docker/frontend.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-frontend:buildcache
+          cache-from: ${{ (inputs.read_cache == null || inputs.read_cache) && format('type=registry,ref={0}/volt-frontend:buildcache', env.IMAGE_PREFIX) || '' }}
           cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-frontend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
@@ -166,7 +170,7 @@ jobs:
           file: deploy/docker/backend.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-backend:buildcache
+          cache-from: ${{ (inputs.read_cache == null || inputs.read_cache) && format('type=registry,ref={0}/volt-backend:buildcache', env.IMAGE_PREFIX) || '' }}
           cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-backend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
@@ -186,7 +190,7 @@ jobs:
           file: deploy/docker/postgres.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-postgres:buildcache
+          cache-from: ${{ (inputs.read_cache == null || inputs.read_cache) && format('type=registry,ref={0}/volt-postgres:buildcache', env.IMAGE_PREFIX) || '' }}
           cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-postgres:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
@@ -206,7 +210,7 @@ jobs:
           file: deploy/docker/keycloak.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-keycloak:buildcache
+          cache-from: ${{ (inputs.read_cache == null || inputs.read_cache) && format('type=registry,ref={0}/volt-keycloak:buildcache', env.IMAGE_PREFIX) || '' }}
           cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-keycloak:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
@@ -226,7 +230,7 @@ jobs:
           file: deploy/docker/powersync.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-powersync:buildcache
+          cache-from: ${{ (inputs.read_cache == null || inputs.read_cache) && format('type=registry,ref={0}/volt-powersync:buildcache', env.IMAGE_PREFIX) || '' }}
           cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-powersync:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
@@ -260,7 +264,7 @@ jobs:
           file: deploy/docker/marketing.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-marketing:buildcache
+          cache-from: ${{ (inputs.read_cache == null || inputs.read_cache) && format('type=registry,ref={0}/volt-marketing:buildcache', env.IMAGE_PREFIX) || '' }}
           cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-marketing:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
