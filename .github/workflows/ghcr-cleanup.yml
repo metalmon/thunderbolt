@@ -30,7 +30,7 @@ jobs:
       packages: write
       pull-requests: read # gh pr list
     env:
-      PACKAGES: thunderbolt/thunderbolt-frontend,thunderbolt/thunderbolt-backend,thunderbolt/thunderbolt-postgres,thunderbolt/thunderbolt-keycloak,thunderbolt/thunderbolt-powersync,thunderbolt/thunderbolt-marketing
+      PACKAGES: thunderbolt/volt-frontend,thunderbolt/volt-backend,thunderbolt/volt-postgres,thunderbolt/volt-keycloak,thunderbolt/volt-powersync,thunderbolt/volt-marketing
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
       - name: List the preview tags to keep
