@@ -3,7 +3,7 @@ kind: Service
 metadata:
   name: powersync
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   selector:
     app: powersync
@@ -15,7 +15,7 @@ kind: Deployment
 metadata:
   name: powersync
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.powersync.replicas }}
   selector:
@@ -25,10 +25,10 @@ spec:
     metadata:
       labels:
         app: powersync
-      {{- include "thunderbolt.podAnnotations" (dict "component" .Values.powersync "root" .) | nindent 6 }}
+      {{- include "volt.podAnnotations" (dict "component" .Values.powersync "root" .) | nindent 6 }}
     spec:
-      {{- include "thunderbolt.imagePullSecrets" . | nindent 6 }}
-      {{- include "thunderbolt.nodeSelector" . | nindent 6 }}
+      {{- include "volt.imagePullSecrets" . | nindent 6 }}
+      {{- include "volt.nodeSelector" . | nindent 6 }}
       containers:
         - name: powersync
           image: "{{ .Values.powersync.image.repository }}:{{ .Values.powersync.image.tag }}"
@@ -41,19 +41,19 @@ spec:
             - name: PS_JWT_SECRET_B64
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: powersync-jwt-secret-b64
             - name: POWERSYNC_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: powersync-db-password
             # Bare `POSTGRES_PASSWORD` would be auto-consumed by libpq tools
             # (psql, pg_dump) running in this pod, so we namespace it.
             - name: THUNDERBOLT_POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: postgres-password
             - name: PS_PG_URI
               value: "postgresql://powersync_role:$(POWERSYNC_DB_PASSWORD)@postgres:5432/{{ .Values.postgres.credentials.database }}"
@@ -62,7 +62,7 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
-          {{- include "thunderbolt.resources" .Values.powersync.resources | nindent 10 }}
+          {{- include "volt.resources" .Values.powersync.resources | nindent 10 }}
           readinessProbe:
             tcpSocket:
               port: 8080

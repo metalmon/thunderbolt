@@ -62,7 +62,7 @@ tests:
           content:
             name: RESEND_API_KEY
             valueFrom:
-              secretKeyRef: { name: thunderbolt-secrets, key: resend-api-key }
+              secretKeyRef: { name: volt-secrets, key: resend-api-key }
 
   - it: stores the Resend key as base64 secret data
     template: templates/secrets.yaml
@@ -80,7 +80,7 @@ tests:
 
   - it: keeps all marketing paths isolated from the backend
     template: templates/ingress.yaml
-    documentSelector: { path: metadata.name, value: thunderbolt-ingress }
+    documentSelector: { path: metadata.name, value: volt-ingress }
     set:
       ingress.hostnames.marketing: www.example.com
       backend.service.port: 8080
@@ -101,7 +101,7 @@ tests:
 
   - it: keeps the existing path-based backend routing without marketing hostnames
     template: templates/ingress.yaml
-    documentSelector: { path: metadata.name, value: thunderbolt-ingress }
+    documentSelector: { path: metadata.name, value: volt-ingress }
     set:
       ingress.hostnames: null
       ingress.host: app.example.com

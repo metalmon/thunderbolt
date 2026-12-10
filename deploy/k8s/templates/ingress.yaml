@@ -2,9 +2,9 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: thunderbolt-ingress
+  name: volt-ingress
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
   {{- with .Values.ingress.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -60,7 +60,7 @@ spec:
                 port:
                   number: {{ $.Values.backend.service.port }}
     {{- end }}
-    {{- if and .auth (include "thunderbolt.keycloakEnabled" $) }}
+    {{- if and .auth (include "volt.keycloakEnabled" $) }}
     - host: {{ .auth }}
       http:
         paths:
@@ -99,7 +99,7 @@ spec:
                 name: backend
                 port:
                   number: {{ .Values.backend.service.port }}
-          {{- if include "thunderbolt.keycloakEnabled" . }}
+          {{- if include "volt.keycloakEnabled" . }}
           - path: /realms
             pathType: Prefix
             backend:
@@ -136,9 +136,9 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: thunderbolt-ingress-powersync
+  name: volt-ingress-powersync
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
   annotations:
     {{- with .Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}

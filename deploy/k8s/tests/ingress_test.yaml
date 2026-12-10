@@ -6,11 +6,11 @@ set:
   ingress.className: traefik-nginx
 tests:
   - it: assigns the shared routes to the replacement controller
-    documentSelector: { path: metadata.name, value: thunderbolt-ingress }
+    documentSelector: { path: metadata.name, value: volt-ingress }
     asserts:
       - equal: { path: spec.ingressClassName, value: traefik-nginx }
   - it: assigns the prefix-stripping PowerSync route to the same controller
-    documentSelector: { path: metadata.name, value: thunderbolt-ingress-powersync }
+    documentSelector: { path: metadata.name, value: volt-ingress-powersync }
     asserts:
       - equal: { path: spec.ingressClassName, value: traefik-nginx }
       - equal:

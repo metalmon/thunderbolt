@@ -1,10 +1,10 @@
-{{- include "thunderbolt.validateOidc" . }}
+{{- include "volt.validateOidc" . }}
 apiVersion: v1
 kind: Service
 metadata:
   name: backend
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   selector:
     app: backend
@@ -16,7 +16,7 @@ kind: Deployment
 metadata:
   name: backend
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.backend.replicas }}
   selector:
@@ -26,10 +26,10 @@ spec:
     metadata:
       labels:
         app: backend
-      {{- include "thunderbolt.podAnnotations" (dict "component" .Values.backend "root" .) | nindent 6 }}
+      {{- include "volt.podAnnotations" (dict "component" .Values.backend "root" .) | nindent 6 }}
     spec:
-      {{- include "thunderbolt.imagePullSecrets" . | nindent 6 }}
-      {{- include "thunderbolt.nodeSelector" . | nindent 6 }}
+      {{- include "volt.imagePullSecrets" . | nindent 6 }}
+      {{- include "volt.nodeSelector" . | nindent 6 }}
       containers:
         - name: backend
           image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
@@ -63,14 +63,14 @@ spec:
             - name: THUNDERBOLT_POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: postgres-password
             - name: DATABASE_URL
               value: "postgresql://{{ .Values.postgres.credentials.user }}:$(THUNDERBOLT_POSTGRES_PASSWORD)@postgres:5432/{{ .Values.postgres.credentials.database }}?sslmode={{ .Values.postgres.sslmode | default "disable" }}"
-            {{- /* Guarded by thunderbolt.validateOidc at the top of this file. */}}
+            {{- /* Guarded by volt.validateOidc at the top of this file. */}}
             {{- /*
               `oidc` is absent on an install upgraded with --reuse-values, which
-              drops the chart's new defaults (see thunderbolt.keycloakEnabled), so
+              drops the chart's new defaults (see volt.keycloakEnabled), so
               read it nil-safely and normalise the issuer to a string once.
             */}}
             {{- $oidc := .Values.oidc | default dict }}
@@ -100,12 +100,12 @@ spec:
             - name: OIDC_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: oidc-client-secret
             - name: BETTER_AUTH_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: better-auth-secret
             - name: BETTER_AUTH_URL
               value: {{ .Values.appUrl }}
@@ -155,7 +155,7 @@ spec:
             - name: POWERSYNC_JWT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: powersync-jwt-secret
             - name: POWERSYNC_JWT_KID
               value: {{ .Values.powersync.jwt.kid }}
@@ -184,30 +184,30 @@ spec:
             - name: RESEND_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: resend-api-key
             {{- end }}
             - name: ANTHROPIC_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: anthropic-api-key
             - name: FIREWORKS_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: fireworks-api-key
             - name: THUNDERBOLT_INFERENCE_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
-                  key: thunderbolt-inference-api-key
+                  name: volt-secrets
+                  key: volt-inference-api-key
             - name: EXA_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: thunderbolt-secrets
+                  name: volt-secrets
                   key: exa-api-key
-          {{- include "thunderbolt.resources" .Values.backend.resources | nindent 10 }}
+          {{- include "volt.resources" .Values.backend.resources | nindent 10 }}
           readinessProbe:
             httpGet:
               path: /v1/health

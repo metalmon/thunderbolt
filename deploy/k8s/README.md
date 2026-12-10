@@ -28,7 +28,7 @@ Other options that work with this chart: Docker Desktop's built-in Kubernetes,
 Create a cluster:
 
 ```bash
-kind create cluster --name thunderbolt
+kind create cluster --name volt
 ```
 
 ### 2. Install Traefik
@@ -54,20 +54,20 @@ BETTER_AUTH_SECRET=$(openssl rand -base64 32 | tr -d '\n' | base64)
 ### 4. Install Thunderbolt
 
 ```bash
-helm install thunderbolt deploy/k8s \
-  -n thunderbolt --create-namespace \
+helm install volt deploy/k8s \
+  -n volt --create-namespace \
   --set ingress.className=traefik-nginx \
   --set appUrl=http://localhost:8080 \
   --set backend.betterAuthSecretBase64="$BETTER_AUTH_SECRET"
 ```
 
 The chart's default image repos point at the public images at
-`ghcr.io/thunderbird/thunderbolt/*` — no pull secret needed.
+`ghcr.io/metalmon/thunderbolt/volt-*` — public, so no pull secret is needed.
 
 ### 5. Watch pods come up
 
 ```bash
-kubectl get pods -n thunderbolt -w
+kubectl get pods -n volt -w
 ```
 
 First boot takes 1–2 minutes. Expected sequence:
@@ -99,43 +99,43 @@ After onboarding, drop in an AI provider key in app settings to start chatting.
 ## Cleanup
 
 ```bash
-helm uninstall thunderbolt -n thunderbolt
-kubectl delete namespace thunderbolt
-kind delete cluster --name thunderbolt
+helm uninstall volt -n volt
+kubectl delete namespace volt
+kind delete cluster --name volt
 ```
 
 ## Values
 
 See [values.yaml](values.yaml) for all configurable options. Key values:
 
-| Value                                      | Default                                                 | Description                                                                                                                                                                                                                                          |
-| ------------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend.betterAuthSecretBase64`           | `""` (REQUIRED)                                         | Base64-encoded auth signing secret                                                                                                                                                                                                                   |
-| `appUrl`                                   | `http://localhost`                                      | Base URL for CORS, auth callbacks, redirects                                                                                                                                                                                                         |
-| `frontend.image.repository`                | `ghcr.io/thunderbird/thunderbolt/thunderbolt-frontend`  | Frontend image                                                                                                                                                                                                                                       |
-| `backend.image.repository`                 | `ghcr.io/thunderbird/thunderbolt/thunderbolt-backend`   | Backend image                                                                                                                                                                                                                                        |
-| `backend.env.minAppVersion`                | `""`                                                    | Minimum compatible app semver                                                                                                                                                                                                                        |
-| `backend.env.cliDeviceRegistrationEnabled` | `"false"`                                               | Server-owned CLI device registration gate                                                                                                                                                                                                            |
-| `backend.env.branding`                     | `""`                                                    | Operator branding JSON (docs/self-hosting/configuration.md#branding). Pass with `--set-file backend.env.branding=branding.json`; `--set` mangles commas and braces                                                                                   |
-| `marketing.image.repository`               | `ghcr.io/thunderbird/thunderbolt/thunderbolt-marketing` | Marketing site image                                                                                                                                                                                                                                 |
-| `imagePullSecrets`                         | `[]`                                                    | Registry pull secrets (leave empty for the public images)                                                                                                                                                                                            |
-| `nodeSelector`                             | `{}`                                                    | Node selector applied to every pod, to pin workloads to a node pool (e.g. `kubernetes.io/arch: amd64`)                                                                                                                                               |
-| `ingress.enabled`                          | `true`                                                  | Create Ingress resource                                                                                                                                                                                                                              |
-| `ingress.host`                             | `""`                                                    | Set to your hostname for production                                                                                                                                                                                                                  |
-| `postgres.storage`                         | `5Gi`                                                   | Postgres PVC size                                                                                                                                                                                                                                    |
-| `postgres.storageClassName`                | `""` (uses cluster default)                             | StorageClass for the Postgres PVC. Set explicitly on clusters with a node-local default or node churn; `"-"` binds a PV you provisioned yourself. New installs only, see below                                                                       |
-| `postgres.sslmode`                         | `disable`                                               | TLS mode, wired into both the backend's `DATABASE_URL` and PowerSync's replication/storage config. `disable` matches the in-cluster StatefulSet, which ships without TLS; use `require` (or stricter) against a TLS-terminating Postgres such as RDS |
-| `powersync.jwt.secretBase64`               | built-in dev secret                                     | PowerSync JWT signing secret, **base64url**-encoded                                                                                                                                                                                                  |
-| `keycloak.demoUserEnabled`                 | `true`                                                  | Include the `demo@thunderbolt.io` user in the imported realm                                                                                                                                                                                         |
-| `backend.aiSecrets.anthropicApiKeyBase64`  | `""`                                                    | Server-side Anthropic key (avoids browser CORS)                                                                                                                                                                                                      |
-| `keycloak.enabled`                         | `true`                                                  | Deploy the bundled Keycloak. Set `false` when using an external `oidc.issuer`                                                                                                                                                                        |
-| `oidc.issuer`                              | `""`                                                    | External IdP issuer URL (leave empty to use the bundled Keycloak)                                                                                                                                                                                    |
-| `oidc.discoveryUrl`                        | `""`                                                    | Override the discovery document URL when it differs from `<issuer>/.well-known/openid-configuration`                                                                                                                                                 |
-| `oidc.clientId`                            | `""`                                                    | External IdP client ID                                                                                                                                                                                                                               |
-| `oidc.clientSecretBase64`                  | `""`                                                    | Base64-encoded external IdP client secret                                                                                                                                                                                                            |
-| `podAnnotations`                           | `{}`                                                    | Annotations applied to every pod in the chart                                                                                                                                                                                                        |
-| `<component>.podAnnotations`               | `{}`                                                    | Per-component annotations, merged over `podAnnotations` (per-component keys win)                                                                                                                                                                     |
-| `<component>.resources`                    | `{}`                                                    | Requests/limits for that component's container                                                                                                                                                                                                       |
+| Value                                      | Default                                       | Description                                                                                                                                                                                                                                          |
+| ------------------------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend.betterAuthSecretBase64`           | `""` (REQUIRED)                               | Base64-encoded auth signing secret                                                                                                                                                                                                                   |
+| `appUrl`                                   | `http://localhost`                            | Base URL for CORS, auth callbacks, redirects                                                                                                                                                                                                         |
+| `frontend.image.repository`                | `ghcr.io/metalmon/thunderbolt/volt-frontend`  | Frontend image                                                                                                                                                                                                                                       |
+| `backend.image.repository`                 | `ghcr.io/metalmon/thunderbolt/volt-backend`   | Backend image                                                                                                                                                                                                                                        |
+| `backend.env.minAppVersion`                | `""`                                          | Minimum compatible app semver                                                                                                                                                                                                                        |
+| `backend.env.cliDeviceRegistrationEnabled` | `"false"`                                     | Server-owned CLI device registration gate                                                                                                                                                                                                            |
+| `backend.env.branding`                     | `""`                                          | Operator branding JSON (docs/self-hosting/configuration.md#branding). Pass with `--set-file backend.env.branding=branding.json`; `--set` mangles commas and braces                                                                                   |
+| `marketing.image.repository`               | `ghcr.io/metalmon/thunderbolt/volt-marketing` | Marketing site image                                                                                                                                                                                                                                 |
+| `imagePullSecrets`                         | `[]`                                          | Registry pull secrets (leave empty for the public images)                                                                                                                                                                                            |
+| `nodeSelector`                             | `{}`                                          | Node selector applied to every pod, to pin workloads to a node pool (e.g. `kubernetes.io/arch: amd64`)                                                                                                                                               |
+| `ingress.enabled`                          | `true`                                        | Create Ingress resource                                                                                                                                                                                                                              |
+| `ingress.host`                             | `""`                                          | Set to your hostname for production                                                                                                                                                                                                                  |
+| `postgres.storage`                         | `5Gi`                                         | Postgres PVC size                                                                                                                                                                                                                                    |
+| `postgres.storageClassName`                | `""` (uses cluster default)                   | StorageClass for the Postgres PVC. Set explicitly on clusters with a node-local default or node churn; `"-"` binds a PV you provisioned yourself. New installs only, see below                                                                       |
+| `postgres.sslmode`                         | `disable`                                     | TLS mode, wired into both the backend's `DATABASE_URL` and PowerSync's replication/storage config. `disable` matches the in-cluster StatefulSet, which ships without TLS; use `require` (or stricter) against a TLS-terminating Postgres such as RDS |
+| `powersync.jwt.secretBase64`               | built-in dev secret                           | PowerSync JWT signing secret, **base64url**-encoded                                                                                                                                                                                                  |
+| `keycloak.demoUserEnabled`                 | `true`                                        | Include the `demo@thunderbolt.io` user in the imported realm                                                                                                                                                                                         |
+| `backend.aiSecrets.anthropicApiKeyBase64`  | `""`                                          | Server-side Anthropic key (avoids browser CORS)                                                                                                                                                                                                      |
+| `keycloak.enabled`                         | `true`                                        | Deploy the bundled Keycloak. Set `false` when using an external `oidc.issuer`                                                                                                                                                                        |
+| `oidc.issuer`                              | `""`                                          | External IdP issuer URL (leave empty to use the bundled Keycloak)                                                                                                                                                                                    |
+| `oidc.discoveryUrl`                        | `""`                                          | Override the discovery document URL when it differs from `<issuer>/.well-known/openid-configuration`                                                                                                                                                 |
+| `oidc.clientId`                            | `""`                                          | External IdP client ID                                                                                                                                                                                                                               |
+| `oidc.clientSecretBase64`                  | `""`                                          | Base64-encoded external IdP client secret                                                                                                                                                                                                            |
+| `podAnnotations`                           | `{}`                                          | Annotations applied to every pod in the chart                                                                                                                                                                                                        |
+| `<component>.podAnnotations`               | `{}`                                          | Per-component annotations, merged over `podAnnotations` (per-component keys win)                                                                                                                                                                     |
+| `<component>.resources`                    | `{}`                                          | Requests/limits for that component's container                                                                                                                                                                                                       |
 
 `<component>` is one of `frontend`, `marketing`, `backend`, `postgres`,
 `powersync`, `keycloak`.
@@ -158,7 +158,7 @@ Keycloak pod is replaced, and `helm upgrade` rewrites the ConfigMap without
 touching the Deployment's pod template, so it does not roll Keycloak on its own:
 
 ```bash
-kubectl rollout restart deployment/keycloak -n thunderbolt
+kubectl rollout restart deployment/keycloak -n volt
 ```
 
 The chart gives Keycloak no persistent volume — the Postgres StatefulSet owns
@@ -180,15 +180,15 @@ StatefulSet while leaving its pod and claim in place, then upgrade: the claim
 keeps its identity and the data stays where it is.
 
 ```bash
-kubectl delete statefulset postgres -n thunderbolt --cascade=orphan
-helm upgrade thunderbolt deploy/k8s -n thunderbolt --reuse-values --set postgres.storage=10Gi
+kubectl delete statefulset postgres -n volt --cascade=orphan
+helm upgrade volt deploy/k8s -n volt --reuse-values --set postgres.storage=10Gi
 ```
 
 That updates the template. On a StorageClass with `allowVolumeExpansion: true`,
 which is the default on the major clouds, grow the existing disk too:
 
 ```bash
-kubectl patch pvc pg-data-postgres-0 -n thunderbolt \
+kubectl patch pvc pg-data-postgres-0 -n volt \
   -p '{"spec":{"resources":{"requests":{"storage":"10Gi"}}}}'
 ```
 
@@ -198,38 +198,38 @@ dump as your only copy.
 
 ```bash
 # 1. Stop anything that writes, then dump, then verify the dump is readable.
-kubectl scale -n thunderbolt deploy/backend deploy/powersync --replicas=0
-kubectl exec -n thunderbolt postgres-0 -- \
-  pg_dump -U postgres -Fc postgres > thunderbolt.dump
-pg_restore --list thunderbolt.dump > /dev/null && echo "dump OK"
+kubectl scale -n volt deploy/backend deploy/powersync --replicas=0
+kubectl exec -n volt postgres-0 -- \
+  pg_dump -U postgres -Fc postgres > volt.dump
+pg_restore --list volt.dump > /dev/null && echo "dump OK"
 
 # 2. Keep the old volume even if the class reclaims it, as a fallback.
-kubectl patch pv "$(kubectl get pvc pg-data-postgres-0 -n thunderbolt \
+kubectl patch pv "$(kubectl get pvc pg-data-postgres-0 -n volt \
   -o jsonpath='{.spec.volumeName}')" \
   -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
 
 # 3. Remove the StatefulSet and its claim. The orphaned pod still mounts the
 #    volume, so it has to go before the claim will delete rather than hang.
-kubectl delete statefulset postgres -n thunderbolt --cascade=orphan
-kubectl delete pod postgres-0 -n thunderbolt
-kubectl delete pvc pg-data-postgres-0 -n thunderbolt
+kubectl delete statefulset postgres -n volt --cascade=orphan
+kubectl delete pod postgres-0 -n volt
+kubectl delete pvc pg-data-postgres-0 -n volt
 
 # 4. Recreate on the new class, with the writers still down. The upgrade resets
 #    both replica counts, so pin them to 0 here.
-helm upgrade thunderbolt deploy/k8s -n thunderbolt --reuse-values \
+helm upgrade volt deploy/k8s -n volt --reuse-values \
   --set postgres.storageClassName=<class> \
   --set backend.replicas=0 --set powersync.replicas=0
 
 # 5. Wait for the new volume to bind and Postgres to finish initialising.
 #    Provisioning takes a minute or two on a cloud StorageClass.
-kubectl rollout status statefulset/postgres -n thunderbolt --timeout=10m
+kubectl rollout status statefulset/postgres -n volt --timeout=10m
 
 # 6. Restore, and only bring the writers back if it succeeded. Step 4 saved
 #    replicas=0 into the release, so --reuse-values alone would leave them
 #    stopped: pass the counts you were running before.
-kubectl exec -i -n thunderbolt postgres-0 -- \
-  pg_restore -U postgres -d postgres --clean --if-exists < thunderbolt.dump
-helm upgrade thunderbolt deploy/k8s -n thunderbolt --reuse-values \
+kubectl exec -i -n volt postgres-0 -- \
+  pg_restore -U postgres -d postgres --clean --if-exists < volt.dump
+helm upgrade volt deploy/k8s -n volt --reuse-values \
   --set postgres.storageClassName=<class> \
   --set backend.replicas=1 --set powersync.replicas=1
 ```
@@ -252,7 +252,7 @@ provider you use, register this callback URL with it:
 ```
 
 ```bash
-helm upgrade thunderbolt deploy/k8s -n thunderbolt \
+helm upgrade volt deploy/k8s -n volt \
   --reuse-values \
   --set keycloak.enabled=false \
   --set oidc.issuer=https://idp.example.com/application/o/thunderbolt/ \

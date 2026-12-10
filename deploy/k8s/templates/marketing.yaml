@@ -3,7 +3,7 @@ kind: Service
 metadata:
   name: marketing
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   selector:
     app: marketing
@@ -16,7 +16,7 @@ kind: Deployment
 metadata:
   name: marketing
   labels:
-    {{- include "thunderbolt.labels" . | nindent 4 }}
+    {{- include "volt.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.marketing.replicas }}
   selector:
@@ -26,17 +26,17 @@ spec:
     metadata:
       labels:
         app: marketing
-      {{- include "thunderbolt.podAnnotations" (dict "component" .Values.marketing "root" .) | nindent 6 }}
+      {{- include "volt.podAnnotations" (dict "component" .Values.marketing "root" .) | nindent 6 }}
     spec:
-      {{- include "thunderbolt.imagePullSecrets" . | nindent 6 }}
-      {{- include "thunderbolt.nodeSelector" . | nindent 6 }}
+      {{- include "volt.imagePullSecrets" . | nindent 6 }}
+      {{- include "volt.nodeSelector" . | nindent 6 }}
       containers:
         - name: marketing
           image: "{{ .Values.marketing.image.repository }}:{{ .Values.marketing.image.tag }}"
           imagePullPolicy: {{ .Values.marketing.image.pullPolicy }}
           ports:
             - containerPort: 8080
-          {{- include "thunderbolt.resources" .Values.marketing.resources | nindent 10 }}
+          {{- include "volt.resources" .Values.marketing.resources | nindent 10 }}
           readinessProbe:
             httpGet:
               path: /
