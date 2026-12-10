@@ -143,8 +143,8 @@ jobs:
           file: deploy/docker/frontend.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/thunderbolt-frontend:buildcache
-          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/thunderbolt-frontend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-frontend:buildcache
+          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-frontend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
           # manifests, matching what the previous docker driver published.
@@ -154,8 +154,8 @@ jobs:
             VITE_THUNDERBOLT_CLOUD_URL=${{ inputs.vite_backend_url || '/v1' }}
             VITE_AUTH_MODE=sso
           tags: |
-            ${{ env.IMAGE_PREFIX }}/thunderbolt-frontend:${{ steps.version.outputs.version }}
-            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/thunderbolt-frontend:latest', env.IMAGE_PREFIX) || '' }}
+            ${{ env.IMAGE_PREFIX }}/volt-frontend:${{ steps.version.outputs.version }}
+            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/volt-frontend:latest', env.IMAGE_PREFIX) || '' }}
           labels: |
             org.opencontainers.image.source=${{ env.IMAGE_SOURCE }}
 
@@ -166,16 +166,16 @@ jobs:
           file: deploy/docker/backend.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/thunderbolt-backend:buildcache
-          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/thunderbolt-backend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-backend:buildcache
+          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-backend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
           # manifests, matching what the previous docker driver published.
           provenance: false
           platforms: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
           tags: |
-            ${{ env.IMAGE_PREFIX }}/thunderbolt-backend:${{ steps.version.outputs.version }}
-            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/thunderbolt-backend:latest', env.IMAGE_PREFIX) || '' }}
+            ${{ env.IMAGE_PREFIX }}/volt-backend:${{ steps.version.outputs.version }}
+            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/volt-backend:latest', env.IMAGE_PREFIX) || '' }}
           labels: |
             org.opencontainers.image.source=${{ env.IMAGE_SOURCE }}
 
@@ -186,16 +186,16 @@ jobs:
           file: deploy/docker/postgres.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/thunderbolt-postgres:buildcache
-          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/thunderbolt-postgres:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-postgres:buildcache
+          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-postgres:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
           # manifests, matching what the previous docker driver published.
           provenance: false
           platforms: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
           tags: |
-            ${{ env.IMAGE_PREFIX }}/thunderbolt-postgres:${{ steps.version.outputs.version }}
-            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/thunderbolt-postgres:latest', env.IMAGE_PREFIX) || '' }}
+            ${{ env.IMAGE_PREFIX }}/volt-postgres:${{ steps.version.outputs.version }}
+            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/volt-postgres:latest', env.IMAGE_PREFIX) || '' }}
           labels: |
             org.opencontainers.image.source=${{ env.IMAGE_SOURCE }}
 
@@ -206,16 +206,16 @@ jobs:
           file: deploy/docker/keycloak.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/thunderbolt-keycloak:buildcache
-          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/thunderbolt-keycloak:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-keycloak:buildcache
+          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-keycloak:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
           # manifests, matching what the previous docker driver published.
           provenance: false
           platforms: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
           tags: |
-            ${{ env.IMAGE_PREFIX }}/thunderbolt-keycloak:${{ steps.version.outputs.version }}
-            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/thunderbolt-keycloak:latest', env.IMAGE_PREFIX) || '' }}
+            ${{ env.IMAGE_PREFIX }}/volt-keycloak:${{ steps.version.outputs.version }}
+            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/volt-keycloak:latest', env.IMAGE_PREFIX) || '' }}
           labels: |
             org.opencontainers.image.source=${{ env.IMAGE_SOURCE }}
 
@@ -226,16 +226,16 @@ jobs:
           file: deploy/docker/powersync.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/thunderbolt-powersync:buildcache
-          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/thunderbolt-powersync:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-powersync:buildcache
+          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-powersync:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
           # manifests, matching what the previous docker driver published.
           provenance: false
           platforms: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
           tags: |
-            ${{ env.IMAGE_PREFIX }}/thunderbolt-powersync:${{ steps.version.outputs.version }}
-            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/thunderbolt-powersync:latest', env.IMAGE_PREFIX) || '' }}
+            ${{ env.IMAGE_PREFIX }}/volt-powersync:${{ steps.version.outputs.version }}
+            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/volt-powersync:latest', env.IMAGE_PREFIX) || '' }}
           labels: |
             org.opencontainers.image.source=${{ env.IMAGE_SOURCE }}
 
@@ -260,16 +260,16 @@ jobs:
           file: deploy/docker/marketing.Dockerfile
           push: true
           no-cache: ${{ steps.version.outputs.publish_latest == 'true' }}
-          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/thunderbolt-marketing:buildcache
-          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/thunderbolt-marketing:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}/volt-marketing:buildcache
+          cache-to: ${{ inputs.write_cache && steps.version.outputs.publish_latest == 'true' && format('type=registry,ref={0}/volt-marketing:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           # Buildx's container driver attaches provenance attestations by
           # default. Suppress them so the index carries only the two platform
           # manifests, matching what the previous docker driver published.
           provenance: false
           platforms: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
           tags: |
-            ${{ env.IMAGE_PREFIX }}/thunderbolt-marketing:${{ steps.version.outputs.version }}
-            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/thunderbolt-marketing:latest', env.IMAGE_PREFIX) || '' }}
+            ${{ env.IMAGE_PREFIX }}/volt-marketing:${{ steps.version.outputs.version }}
+            ${{ steps.version.outputs.publish_latest == 'true' && format('{0}/volt-marketing:latest', env.IMAGE_PREFIX) || '' }}
           labels: |
             org.opencontainers.image.source=${{ env.IMAGE_SOURCE }}
 
