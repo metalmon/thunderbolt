@@ -30,6 +30,7 @@ import {
   type ToolAvailabilityContext,
   type ToolCallCache,
 } from './tools'
+import { seedDeclaredProLane } from '@/fork/integrations/test-pro-lane'
 
 const options: ToolCallOptions = { toolCallId: 't1', messages: [] }
 
@@ -50,6 +51,10 @@ const makeConfig = (overrides: Partial<ToolConfig> = {}): { config: ToolConfig; 
   }
   return { config, calls }
 }
+
+/* Fork: these cases exercise the Cloud lane, so they stand in for a deployment
+   that declares it — without one the lane is shut and nothing routes. */
+seedDeclaredProLane()
 
 describe('createTool dedupe', () => {
   test('reuses the result for identical input within one cache', async () => {
