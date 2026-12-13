@@ -16,12 +16,13 @@ while read -r img; do
 done < <(docker compose config --images)
 [[ "$missing" -eq 0 ]] || exit 1
 
-# The committed realm carries placeholders where a password and a client secret
-# belong, and `cp conf/.env.example .env` is a documented way to start — which would
-# raise a stand whose volt-admin account has a password published in this repository,
-# in the group that administers everything. gen-secrets replaces both; refusing here
-# is what makes skipping it impossible rather than merely discouraged.
-for placeholder in CHANGE-ME-RUN-GEN-SECRETS volt-dev-secret; do
+# The committed realm carries a placeholder where the OIDC client secret belongs, and
+# `cp conf/.env.example .env` is a documented way to start — which would raise a stand
+# whose backend authenticates to Keycloak with a secret published in this repository.
+# gen-secrets replaces it; refusing here is what makes skipping it impossible rather
+# than merely discouraged. (The shipped admin password is deliberately `admin`, and
+# Keycloak demands a new one at the first sign-in — that one is not a placeholder.)
+for placeholder in volt-dev-secret; do
   grep -qF "$placeholder" conf/keycloak/realm.json && {
     echo "conf/keycloak/realm.json still holds the shipped placeholder '$placeholder'." >&2
     echo "Run scripts/gen-secrets.sh <public-hostname-or-ip> first — starting now would" >&2

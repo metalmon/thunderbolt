@@ -25,12 +25,13 @@ foreach ($img in $requiredImages) {
 }
 if ($missing) { exit 1 }
 
-# The committed realm carries placeholders where a password and a client secret
-# belong, and copying conf/.env.example to .env is a documented way to start - which
-# would raise a stand whose volt-admin account has a password published in this
-# repository, in the group that administers everything. gen-secrets replaces both;
-# refusing here is what makes skipping it impossible rather than merely discouraged.
-foreach ($placeholder in @("CHANGE-ME-RUN-GEN-SECRETS", "volt-dev-secret")) {
+# The committed realm carries a placeholder where the OIDC client secret belongs, and
+# copying conf/.env.example to .env is a documented way to start - which would raise a
+# stand whose backend authenticates to Keycloak with a secret published in this
+# repository. gen-secrets replaces it; refusing here is what makes skipping it
+# impossible rather than merely discouraged. (The shipped admin password is
+# deliberately `admin`, and Keycloak demands a new one at the first sign-in.)
+foreach ($placeholder in @("volt-dev-secret")) {
     if (Select-String -Path "conf/keycloak/realm.json" -Pattern $placeholder -SimpleMatch -Quiet) {
         Write-Error "conf/keycloak/realm.json still holds the shipped placeholder '$placeholder'. Run scripts/gen-secrets.ps1 -PublicHost <host> first - starting now would publish an account whose password is in the repository."
         exit 1
