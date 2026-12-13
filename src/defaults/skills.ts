@@ -394,6 +394,15 @@ export const selectOfferedSkillRows = <T extends Pick<Skill, 'id' | 'name'>>(
  */
 export const isContractSkillId = (id: string): boolean =>
   isWidgetSkillId(id) || isOfficeSkillId(id) || id === defaultSkillFileSearch.id
+
+/**
+ * Whether a skill may be pinned to the composer. A widget or Office contract is applied by the agent on its own, so
+ * a pin would mean nothing there. Fork: file search is a thing the user invokes, so it pins like any ordinary skill
+ * even though its content is locked — the contract hash ignores `pinnedOrder` precisely so a pin cannot block an
+ * update.
+ */
+export const isPinnableSkillId = (id: string): boolean => !isWidgetSkillId(id) && !isOfficeSkillId(id)
+
 export const defaultSkills: ReadonlyArray<Skill> = [
   defaultSkillDailyBrief,
   defaultSkillImportantEmails,

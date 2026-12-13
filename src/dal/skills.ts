@@ -6,7 +6,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { v7 as uuidv7 } from 'uuid'
 import type { AnyDrizzleDatabase } from '../db/database-interface'
 import { skillsTable } from '../db/tables'
-import { isContractSkillId } from '../defaults/skills'
+import { isContractSkillId, isPinnableSkillId } from '../defaults/skills'
 import type { DrizzleQueryWithPromise, Skill } from '../types'
 import { nowIso } from '../lib/utils'
 
@@ -240,7 +240,7 @@ export const softDeleteSkill = async (db: AnyDrizzleDatabase, id: string): Promi
  * if pinning would exceed {@link maxPinnedSkills}. Contract skills may be unpinned.
  */
 export const setPinned = async (db: AnyDrizzleDatabase, id: string, order: number | null): Promise<void> => {
-  if (order !== null && isContractSkillId(id)) {
+  if (order !== null && !isPinnableSkillId(id)) {
     throw new Error(`setPinned: refusing to pin built-in skill "${id}"`)
   }
   if (order !== null) {
@@ -278,7 +278,7 @@ export const reorderPins = async (db: AnyDrizzleDatabase, ids: string[]): Promis
       .from(skillsTable)
       .where(and(isNull(skillsTable.deletedAt), isNotNull(skillsTable.pinnedOrder)))
     const storedPinnedIds = new Set(storedPinned.map(({ id }) => id))
-    if (ids.some((id) => isContractSkillId(id) && !storedPinnedIds.has(id))) {
+    if (ids.some((id) => !isPinnableSkillId(id) && !storedPinnedIds.has(id))) {
       throw new Error('reorderPins: refusing to pin built-in skills')
     }
     // Two-phase update to avoid hitting the (id, pinned_order) collision space
