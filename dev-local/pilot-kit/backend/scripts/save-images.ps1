@@ -22,7 +22,7 @@ $images = [ordered]@{
     "ghcr.io/metalmon/thunderbolt/volt-frontend:$Version" = "volt-frontend.tar.gz"
     "ghcr.io/metalmon/thunderbolt/volt-backend:$Version"  = "volt-backend.tar.gz"
     "quay.io/keycloak/keycloak:26.0"                      = "keycloak.tar.gz"
-    "docker.io/journeyapps/powersync-service:latest"      = "powersync.tar.gz"
+    "docker.io/journeyapps/powersync-service:1.31.1"      = "powersync.tar.gz"
     "docker.io/library/postgres:18-alpine"                = "postgres.tar.gz"
 }
 
