@@ -168,6 +168,41 @@ scripts/up.sh
 ⚠ Это удаляет **весь** стенд, а не только реалм: в том же Postgres лежат данные
 приложения. Снимите копию (`scripts/backup-keycloak.sh`) до, а не после.
 
+### Перевод уже работающего стенда на рабочий режим Keycloak
+
+Нужен только там, где стенд был поднят прежним комплектом: там Keycloak работал
+в режиме разработки и держал учетные записи во встроенной базе H2 (том Docker
+`<проект>_keycloak_data`). Перенести их выгрузкой базы нельзя — это другая СУБД.
+Переносится экспорт реалма, и он, в отличие от экспорта из консоли
+администратора, **содержит пароли** (проверено на 26.0: в выгрузке есть
+`credentials` с `secretData`).
+
+Порядок — на старом стенде:
+
+```
+docker compose stop keycloak
+docker run --rm -v <проект>_keycloak_data:/opt/keycloak/data   quay.io/keycloak/keycloak:26.0 export --dir /opt/keycloak/data/export   --users realm_file --realm volt
+docker run --rm -v <проект>_keycloak_data:/opt/keycloak/data -v "$PWD":/out   alpine cp /opt/keycloak/data/export/volt-realm.json /out/
+```
+
+Затем на новом комплекте, **до первого запуска**:
+
+1. положить полученный `volt-realm.json` вместо `conf/keycloak/realm.json`;
+2. перенести из старого `.env` значение `OIDC_CLIENT_SECRET` — в экспорте
+   лежит секрет клиента со старого стенда, и `scripts/gen-secrets` его не
+   знает. Расхождение этих двух значений даст отказ входа без единой строки
+   в журналах;
+3. поднять стенд обычным порядком (`scripts/up.sh`).
+
+Проверить, что учетные записи доехали:
+
+```
+docker compose exec -T postgres psql -U postgres -d keycloak   -c "select username from user_entity"
+```
+
+Старый том `<проект>_keycloak_data` после этого не нужен, но удалять его сразу
+не стоит: это единственная копия прежних учетных записей.
+
 ### Почта и код подтверждения (OTP)
 
 В комплекте нет SMTP-сервиса — почта не отправляется никуда. Если backend

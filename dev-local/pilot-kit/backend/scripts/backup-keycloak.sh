@@ -5,9 +5,11 @@
 # of the `keycloak` database and the stand stays up while it runs. (It used to be a
 # cold tar of an embedded H2 file, which meant stopping the IdP for every backup.)
 #
-# A dump rather than a realm export: Keycloak's own export deliberately omits
-# credentials, so an export cannot restore a login. This carries the password
-# hashes of every pilot account — treat the file accordingly.
+# A dump rather than a realm export: the export the admin console and the admin API
+# produce leaves credentials out, so a login cannot be restored from it, and even the
+# offline `kc.sh export`, which does carry them, needs the server stopped and covers
+# one realm. This carries the password hashes of every pilot account — treat the file
+# accordingly.
 #
 # Usage: scripts/backup-keycloak.sh [target-dir]      (default: ./data/keycloak-backup)
 #        Keeps the last 7 archives.
