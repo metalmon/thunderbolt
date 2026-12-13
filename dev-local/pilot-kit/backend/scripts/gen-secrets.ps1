@@ -75,6 +75,10 @@ $powersyncDbPassword = New-RandomHex 24
 # travels through a JDBC URL on some deployments.
 $keycloakDbPassword = New-RandomHex 24
 $keycloakAdminPassword = New-RandomSecret 18
+# The one account the realm ships with. Hex rather than base64 because a human reads
+# this one out and types it into a login form once; `temporary` in realm.json makes
+# Keycloak demand a new one on that first sign-in, so it never stays the password.
+$voltAdminPassword = New-RandomHex 12
 # The realm's client secret is generated too, and written into BOTH .env and
 # realm.json below. The committed placeholder is the same on every copy of the
 # kit, and "remember to change it by hand in two files" is not a control.
@@ -105,6 +109,7 @@ $content = $content -replace '(?m)^POWERSYNC_JWT_K=.*', "POWERSYNC_JWT_K=$powers
 $content = $content -replace '(?m)^POWERSYNC_DB_PASSWORD=.*', "POWERSYNC_DB_PASSWORD=$powersyncDbPassword"
 $content = $content -replace '(?m)^KEYCLOAK_DB_PASSWORD=.*', "KEYCLOAK_DB_PASSWORD=$keycloakDbPassword"
 $content = $content -replace '(?m)^KEYCLOAK_ADMIN_PASSWORD=.*', "KEYCLOAK_ADMIN_PASSWORD=$keycloakAdminPassword"
+$content = $content -replace '(?m)^VOLT_ADMIN_PASSWORD=.*', "VOLT_ADMIN_PASSWORD=$voltAdminPassword"
 $content = $content -replace '(?m)^OIDC_CLIENT_SECRET=.*', "OIDC_CLIENT_SECRET=$oidcClientSecret"
 # The backend reaches its own public URL for desktop sign-in (it POSTs to its own
 # /v1/api/auth/sign-in/sso through the TLS terminator), so with a private CA it has
@@ -134,6 +139,9 @@ $realm = $realm -replace '"https?://[^"]*/v1/api/auth/sso/callback/sso"', "`"$pu
 $realm = $realm -replace '"https?://[^"]*/\*"', "`"$publicUrl/*`""
 $realm = $realm -replace '"https?://[^"/]*"', "`"$publicUrl`""
 $realm = $realm -replace '"secret": "[^"]*"', "`"secret`": `"$oidcClientSecret`""
+# The seeded account's password. `"value"` appears exactly once in the realm, in that
+# credential, so this stays correct on a second run as well.
+$realm = $realm -replace '"value": "[^"]*"', "`"value`": `"$voltAdminPassword`""
 Set-Content -Path $realmPath -Value $realm -NoNewline
 
 if (-not $Tls) {
@@ -152,9 +160,12 @@ Write-Host "PowerSync reads its Postgres URIs and HS256 key from .env - nothing 
 Write-Host "Repointed conf\keycloak\realm.json's redirect URIs at $publicUrl and gave"
 Write-Host "  the volt-app client a fresh secret (same value in .env and realm.json)."
 Write-Host "AI provider key was left as-is — see .env comments."
-Write-Host "The realm ships with NO users: create them in the Keycloak admin console at"
-Write-Host "  $keycloakPublicUrl/admin (user 'admin', password in .env), then put each"
-Write-Host "  one in volt-admins / volt-avk / volt-kb as needed."
+Write-Host "The realm ships with ONE account: volt-admin, in group volt-admins."
+Write-Host "  Password: $voltAdminPassword   (also VOLT_ADMIN_PASSWORD in .env)"
+Write-Host "  Keycloak demands a new one at the first sign-in - this is not the final password."
+Write-Host "Further accounts: the Keycloak admin console at $keycloakPublicUrl/admin"
+Write-Host "  (user 'admin', password in .env), then put each one in volt-admins /"
+Write-Host "  volt-avk / volt-kb as needed."
 
 if ($Voltd) {
     # voltd agent auto-discovery: merge the overlay and name the gateway. The
