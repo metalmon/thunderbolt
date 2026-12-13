@@ -132,10 +132,21 @@ sed -e "s|\"https\?://[^\"]*/v1/api/auth/sso/callback/sso\"|\"${public_url}/v1/a
 mv conf/keycloak/realm.json.tmp conf/keycloak/realm.json
 # The exception to the umask above: this file is bind-mounted into the Keycloak
 # container, which runs as uid 1000 and is not the operator, so a 600 file it cannot
-# read means the realm is never imported and nobody can log in at all. The client secret
-# inside it is also in .env, so what actually protects it is who has a shell on this
-# host — not this mode.
-chmod 644 conf/keycloak/realm.json
+# read means the realm is never imported and nobody can log in at all.
+#
+# It now carries the seeded account's password until the first boot, so hand it to
+# that uid and nobody else where we can. Where we cannot — chown needs root, and the
+# operator often runs docker through a group — fall back to 644 and say so rather
+# than leave a file Keycloak cannot read: an unreadable realm means nobody can log
+# in at all, which is a worse outcome than a password readable by whoever already
+# has a shell on this host.
+if chown 1000 conf/keycloak/realm.json 2>/dev/null; then
+  chmod 640 conf/keycloak/realm.json
+else
+  chmod 644 conf/keycloak/realm.json
+  echo "note: could not chown conf/keycloak/realm.json to uid 1000, so it stays world-readable"
+  echo "      until the first boot imports it. It holds VOLT_ADMIN_PASSWORD until then."
+fi
 
 if [ "$use_tls" -ne 1 ]; then
   # No terminator in front, so the SPA and Keycloak have to be reachable on the
