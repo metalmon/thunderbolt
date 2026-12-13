@@ -466,6 +466,22 @@ describe('PreferencesSettingsPage — Localization layout', () => {
     expect(language.compareDocumentPosition(distance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('lets every Localization control shrink inside its row', () => {
+    // A flex item defaults to `min-width: auto`, so a `w-auto` control refuses
+    // to shrink below its own value and overruns the right edge on a phone —
+    // which is how «Metric (km)» lost its chevron and the currency name ran off
+    // screen. The value itself is already clamped by the trigger primitive.
+    renderPage(createMockAuthClient({ session: authedSession }))
+
+    const controls = ['Language', 'Distance unit', 'Temperature unit', 'Time format', 'Currency'].map((label) =>
+      screen.getByLabelText(label),
+    )
+
+    for (const control of controls) {
+      expect(control).toHaveClass('min-w-0', 'max-w-[60%]')
+    }
+  })
+
   it('shows no unit until one is seeded, rather than a US default', async () => {
     // `useUnitDefaults` seeds asynchronously and is not mounted here, so this is
     // the state an existing user with unset units sees while the write lands.

@@ -823,7 +823,7 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
 
           {/* Language */}
           <div className="flex flex-row items-center gap-4">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <ModificationIndicator
                 as="label"
                 className="text-sm font-medium"
@@ -843,7 +843,11 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
                 trackEvent('settings_localization_update')
               }}
             >
-              <SelectTrigger className="w-auto rounded-lg" aria-label={t`Language`} data-testid="language">
+              <SelectTrigger
+                className="w-auto min-w-0 max-w-[60%] rounded-lg"
+                aria-label={t`Language`}
+                data-testid="language"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -858,7 +862,7 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
 
           {/* Distance */}
           <div className="flex flex-row items-center gap-4">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <ModificationIndicator
                 as="label"
                 className="text-sm font-medium"
@@ -875,7 +879,11 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
                 trackEvent('settings_localization_update')
               }}
             >
-              <SelectTrigger className="w-auto rounded-lg" aria-label={t`Distance unit`} data-testid="distance-unit">
+              <SelectTrigger
+                className="w-auto min-w-0 max-w-[60%] rounded-lg"
+                aria-label={t`Distance unit`}
+                data-testid="distance-unit"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -890,7 +898,7 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
 
           {/* Temperature */}
           <div className="flex flex-row items-center gap-4">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <ModificationIndicator
                 as="label"
                 className="text-sm font-medium"
@@ -908,7 +916,7 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
               }}
             >
               <SelectTrigger
-                className="w-auto rounded-lg"
+                className="w-auto min-w-0 max-w-[60%] rounded-lg"
                 aria-label={t`Temperature unit`}
                 data-testid="temperature-unit"
               >
@@ -926,7 +934,7 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
 
           {/* Time Format */}
           <div className="flex flex-row items-center gap-4">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <ModificationIndicator
                 as="label"
                 className="text-sm font-medium"
@@ -943,7 +951,11 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
                 trackEvent('settings_localization_update')
               }}
             >
-              <SelectTrigger className="w-auto rounded-lg" aria-label={t`Time format`} data-testid="time-format">
+              <SelectTrigger
+                className="w-auto min-w-0 max-w-[60%] rounded-lg"
+                aria-label={t`Time format`}
+                data-testid="time-format"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -958,7 +970,7 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
 
           {/* Currency - searchable, uses Combobox */}
           <div className="flex flex-row items-center gap-4">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <ModificationIndicator
                 as="label"
                 id="localization-currency-label"
@@ -981,7 +993,7 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
               data-testid="currency"
               aria-labelledby="localization-currency-label localization-currency-trigger"
               searchPlaceholder={t`Search currencies…`}
-              className="w-auto"
+              className="w-auto min-w-0 max-w-[60%]"
               contentClassName="w-[300px]"
               align="end"
             />
