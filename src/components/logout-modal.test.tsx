@@ -143,6 +143,40 @@ describe('LogoutModal', () => {
       expect(mockReload).toHaveBeenCalled()
     })
 
+    // Fork: the server is gone, not refusing — the stand moved, the address is wrong,
+    // the perimeter is down. Blocking here would strand the user on this device, since
+    // the address can only be changed after signing out.
+    it('lets the user leave when the server cannot be reached at all', async () => {
+      mockSignOut.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
+
+      renderModal()
+      fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+      await act(async () => {
+        await getClock().runAllAsync()
+      })
+
+      expect(mockClearLocalData).toHaveBeenCalledWith({ clearDatabase: false })
+      expect(mockReload).toHaveBeenCalled()
+      expect(screen.queryByText('Could not confirm sign-out. Please try again.')).not.toBeInTheDocument()
+    })
+
+    // The other half of the same rule: an answer is an answer, and 500 still blocks.
+    it('keeps blocking when the server answers and refuses', async () => {
+      mockSignOut.mockImplementation(() =>
+        Promise.resolve({ data: null, error: { message: 'Server error', status: 500 } }),
+      )
+
+      renderModal()
+      fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+      await act(async () => {
+        await getClock().runAllAsync()
+      })
+
+      expect(mockClearLocalData).not.toHaveBeenCalled()
+      expect(mockReload).not.toHaveBeenCalled()
+      expect(screen.getByText('Could not confirm sign-out. Please try again.')).toBeInTheDocument()
+    })
+
     it('shows loading state during logout', async () => {
       let resolveSignOut: (value?: unknown) => void
       mockSignOut.mockReturnValue(

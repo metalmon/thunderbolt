@@ -3,12 +3,15 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import type { AuthClient } from '@/contexts/auth-context'
+import { signOutWasRefused } from '@/fork/auth/sign-out-refusal'
 import { isSsoMode } from '@/lib/auth-mode'
 
 /**
  * Confirm sign-out on the server before clearing local data or leaving the app. Returns false when
- * the server refuses or cannot confirm the sign-out, so callers can offer a retry. SSO goes to
+ * the server refuses the sign-out, so callers can offer a retry. SSO goes to
  * `/signed-out`, because a reload would send the browser back through the identity provider.
+ *
+ * Fork: a server that cannot be reached at all is not a refusal — see `signOutWasRefused`.
  */
 export const signOutAndLeave = async (authClient: AuthClient, clearLocal: () => Promise<void>): Promise<boolean> => {
   try {
@@ -16,12 +19,14 @@ export const signOutAndLeave = async (authClient: AuthClient, clearLocal: () => 
     if (error) {
       console.error('Failed to sign out:', error)
     }
-    if (error || !data?.success) {
+    if (error ? signOutWasRefused(error) : !data?.success) {
       return false
     }
   } catch (error) {
     console.error('Failed to sign out:', error)
-    return false
+    if (signOutWasRefused(error)) {
+      return false
+    }
   }
 
   try {
