@@ -1200,7 +1200,10 @@ const PreferencesSettingsPage = ({ isStandalone = isTauri }: { isStandalone?: ()
           {isFullUser && syncEnabled && <ChangeRecoveryKeySection />}
 
           <>
-            <div className="h-px bg-border -mx-6" />
+            {/* Fork: the rule separates the sync block from export. With no
+                backend address there is no sync block, and the rule lands
+                against the card's own top border as a double line. */}
+            {!localMode && <div className="h-px bg-border -mx-6" />}
 
             <div className="flex flex-col gap-2">
               <label htmlFor="export-data-button" className="text-sm font-medium">
