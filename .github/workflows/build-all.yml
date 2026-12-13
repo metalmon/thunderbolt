@@ -367,6 +367,13 @@ jobs:
           sed -i 's/cleartextTrafficPermitted="false"/cleartextTrafficPermitted="true"/' "$config"
           grep -q 'cleartextTrafficPermitted="true"' "$config"
 
+          # Исходники зависимостей распаковываются в реестр cargo при СБОРКЕ, а этот
+          # шаг идёт до неё — поэтому сперва заставляем cargo достать и развернуть
+          # именно wry. Это не лишняя работа: собранный здесь wry потом берётся из
+          # кеша основной сборкой.
+          (cd src-tauri && cargo fetch --target aarch64-linux-android)
+          (cd src-tauri && cargo build -p wry --target aarch64-linux-android) || true
+
           # Версия wry меняется, поэтому шаблон ищем, а не прописываем путь.
           # Ровно одно совпадение, иначе останавливаемся.
           mapfile -t templates < <(find ~/.cargo/registry/src -path '*/wry-*/src/android/kotlin/RustWebViewClient.kt' | sort)
