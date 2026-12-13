@@ -290,9 +290,11 @@ jobs:
       - name: Package and push Helm chart
         if: steps.version.outputs.publish_latest == 'true'
         env:
-          VERSION: ${{ steps.version.outputs.version }}
           REGISTRY: ${{ env.REGISTRY }}
           REPO_OWNER: ${{ github.repository_owner }}
         run: |
-          helm package deploy/k8s/ --destination .
-          helm push "thunderbolt-${VERSION}.tgz" "oci://${REGISTRY}/${REPO_OWNER}/charts"
+          # The archive is named after the chart, so read the name helm reports
+          # rather than spelling it here: a chart rename is otherwise a green
+          # package step followed by "no such file" on the push.
+          chart=$(helm package deploy/k8s/ --destination . | awk '{print $NF}')
+          helm push "$chart" "oci://${REGISTRY}/${REPO_OWNER}/charts"
