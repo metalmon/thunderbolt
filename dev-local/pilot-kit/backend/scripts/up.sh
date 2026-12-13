@@ -41,7 +41,7 @@ if [[ "${1:-}" == "--tls" ]]; then
   # public URL, and an untrusted chain answers 500 there.
   grep -qE '^VOLT_BACKEND_EXTRA_CA=.+' .env || {
     echo "note: VOLT_BACKEND_EXTRA_CA is empty. If this certificate is signed by your own CA," >&2
-    echo "      put its ca.crt in conf/certs/ and set the variable, or desktop sign-in will fail" >&2
+    echo "      put its ca.crt.pem (or ca.crt) in conf/certs/ and set the variable, or sign-in fails" >&2
     echo "      with 'self signed certificate in certificate chain'." >&2
   }
 fi
