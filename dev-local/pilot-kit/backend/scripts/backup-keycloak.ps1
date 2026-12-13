@@ -4,13 +4,13 @@
 Copy of Keycloak's database — the pilot's whole account list.
 
 .DESCRIPTION
-Cold copy, with the server stopped. That is not caution, it is the only complete one:
-the accounts live in an embedded H2 file, and Keycloak's own realm export (admin
-console, admin API) deliberately omits credentials, so an export cannot restore a
-login. Keycloak is down while the archive is written — seconds.
+Keycloak runs in production mode on the kit's own Postgres, so this is a pg_dump of
+the `keycloak` database and the stand stays up while it runs. (It used to be a cold
+tar of an embedded H2 file, which meant stopping the IdP for every backup.)
 
-The helper container is postgres:18-alpine because the kit already ships it and the
-perimeter is closed; the Keycloak image itself has no tar. Nothing is pulled.
+A dump rather than a realm export: Keycloak's own export (admin console, admin API)
+deliberately omits credentials, so an export cannot restore a login. This carries the
+password hashes of every pilot account — treat the file accordingly.
 
 Keeps the last 7 archives. Restore with scripts\restore-keycloak.ps1.
 #>
@@ -19,8 +19,10 @@ param([string]$Dest = "data\keycloak-backup")
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
-$volume = (docker volume ls --quiet --filter 'name=_keycloak_data$' | Select-Object -First 1)
-if (-not $volume) { Write-Error "Keycloak has no database yet — nothing to back up."; exit 1 }
+if (-not ((docker compose ps --status running --services) -contains "postgres")) {
+    Write-Error "Postgres is not running — start the stand first: scripts\up.ps1"
+    exit 1
+}
 
 New-Item -ItemType Directory -Force -Path $Dest | Out-Null
 # The archive is Keycloak's whole database, password hashes of every pilot account
@@ -30,23 +32,28 @@ New-Item -ItemType Directory -Force -Path $Dest | Out-Null
 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 icacls $Dest /inheritance:r /grant:r "${me}:(OI)(CI)F" 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Host "note: could not restrict permissions on $Dest" -ForegroundColor Yellow }
-$archive = "keycloak-$(Get-Date -Format 'yyyyMMdd-HHmmss').tgz"
+$archive = Join-Path $Dest "keycloak-$(Get-Date -Format 'yyyyMMdd-HHmmss').dump"
 
-# Only restarted if it was up, so running this on a stopped stand leaves it stopped.
-$wasRunning = (docker compose ps --status running --services) -contains "keycloak"
-if ($wasRunning) { Write-Host "stopping keycloak ..."; docker compose stop keycloak | Out-Null }
+Write-Host "dumping the keycloak database -> $archive ..."
+# -Fc (custom format): compressed, and pg_restore can clean the target first.
+# cmd /c so the redirect writes raw bytes; a PowerShell pipeline would decode the
+# dump as text and corrupt it.
+# Ownership is kept (no --no-owner): the tables belong to the `keycloak` role, and a
+# restore that leaves them owned by `postgres` is NOT merely untidy. Keycloak's schema
+# check reads information_schema, which shows a role only what it has privileges on — so
+# an unprivileged Keycloak sees an empty database, liquibase decides the schema is new,
+# and the first CREATE fails with "relation databasechangeloglock already exists". The
+# IdP then does not start at all.
+cmd /c "docker compose exec -T postgres pg_dump -U postgres -d keycloak -Fc > `"$archive`""
+if ($LASTEXITCODE -ne 0) {
+    Remove-Item $archive -ErrorAction SilentlyContinue
+    Write-Error "pg_dump failed — no archive written."
+    exit 1
+}
 
-Write-Host "archiving $volume -> $Dest\$archive ..."
-docker run --rm -v "${volume}:/kcdata:ro" -v "$((Resolve-Path $Dest).Path):/backup" `
-    postgres:18-alpine sh -c "umask 077 && tar czf '/backup/$archive' -C /kcdata ."
-$failed = $LASTEXITCODE -ne 0
-
-if ($wasRunning) { Write-Host "starting keycloak ..."; docker compose start keycloak | Out-Null }
-if ($failed) { Write-Error "tar failed — the archive is not usable."; exit 1 }
-
-Get-ChildItem "$Dest\keycloak-*.tgz" | Sort-Object LastWriteTime -Descending |
+Get-ChildItem "$Dest\keycloak-*.dump" | Sort-Object LastWriteTime -Descending |
     Select-Object -Skip 7 | Remove-Item -Force
 
 Write-Host "done:"
-Get-ChildItem "$Dest\keycloak-*.tgz" | Sort-Object LastWriteTime -Descending |
+Get-ChildItem "$Dest\keycloak-*.dump" | Sort-Object LastWriteTime -Descending |
     Select-Object -First 3 Name, Length, LastWriteTime | Format-Table -AutoSize

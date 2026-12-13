@@ -125,16 +125,39 @@ services:
 
   keycloak:
     restart: unless-stopped
-    # Self-hosted OIDC IdP. start-dev + embedded H2 (fine for a pilot). The `volt`
-    # realm is imported from conf/keycloak/realm.json on FIRST boot only — see the
-    # keycloak_data volume below.
+    # Self-hosted OIDC IdP, in production mode on the kit's own Postgres. The
+    # `volt` realm is imported from conf/keycloak/realm.json on FIRST boot only —
+    # once the `keycloak` database holds the realm, the import is skipped.
+    #
+    # `start`, not `start-dev`: dev mode keeps everything in an embedded H2 file,
+    # disables the hostname and HTTPS checks, and is documented as unsupported for
+    # anything but local work. It also made the account list a Docker volume rather
+    # than a row in the database the operator already backs up.
     image: quay.io/keycloak/keycloak:26.0
-    command: start-dev --import-realm
+    # Plain `start` re-runs the augmentation step on every boot (~20 s). That is the
+    # price of a kit whose image is not rebuilt per site; `--optimized` would need a
+    # `kc.sh build` baked into an image of our own.
+    command: start --import-realm
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
+      KC_DB: postgres
+      # The role and database are created by conf/postgres/init-db/02-keycloak.sh
+      # on the FIRST start of postgres — the same first-init rule as PowerSync's.
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?run scripts/gen-secrets.sh}
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run scripts/gen-secrets.sh}
+      # TLS is terminated by the `tls` service (or absent on a no-TLS run), so
+      # Keycloak itself speaks plain HTTP. Production mode refuses to start without
+      # either this or a certificate of its own — deliberately, because the default
+      # would otherwise be an IdP serving the login form in clear text.
       KC_HTTP_ENABLED: "true"
-      # Own public URL. Must equal the backend's OIDC_ISSUER origin.
+      # Own public URL. Must equal the backend's OIDC_ISSUER origin. In production
+      # mode this is also checked: a request arriving under another name is refused
+      # rather than silently minting tokens with the wrong issuer.
       KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
@@ -146,26 +169,6 @@ services:
       # wordmark, background and accent, so an upgrade cannot break it the way a
       # forked template would.
       - ./conf/keycloak/themes:/opt/keycloak/themes:ro
-      # The embedded H2 database, on disk instead of inside the container.
-      #
-      # `start-dev` keeps it under /opt/keycloak/data, so WITHOUT this every
-      # container recreate — an image update, a compose edit, sometimes a host
-      # reboot — silently takes every user the operator created with it, leaving
-      # only the imported realm. On a pilot that is the account list for the whole
-      # site. `--import-realm` only imports a realm that is not already there, so
-      # persisting this changes nothing about the shipped realm.
-      #
-      # A named volume rather than ./data/keycloak beside ./data/postgres: that path
-      # belongs to uid 1000 in the Keycloak image and, unlike Postgres, its entrypoint
-      # never chowns what it finds, so a host directory Docker creates root-owned makes
-      # the container fail to start on a Linux objekt. Docker seeds a named volume from
-      # the image with the right ownership. The accounts therefore live in Docker rather
-      # than in the kit folder: `docker compose down -v` is what discards them.
-      #
-      # The other half of the trade: conf/keycloak/realm.json is read on FIRST boot only.
-      # scripts/gen-secrets.sh refuses to rewrite it once the volume exists, because a
-      # fresh client secret would land in .env and never reach Keycloak.
-      - keycloak_data:/opt/keycloak/data
     ports:
       # Keycloak's PLAIN HTTP port. With the tls profile the browser reaches it as
       # https://<name>:8444 and this one is only the terminator's upstream, so it
@@ -210,6 +213,8 @@ services:
       # Read by conf/postgres/init-db/01-powersync.sh on first init, to create the
       # replication role PowerSync connects as.
       - POWERSYNC_DB_PASSWORD=${POWERSYNC_DB_PASSWORD:?run scripts/gen-secrets.sh}
+      # Same, for 02-keycloak.sh and the role Keycloak logs in as.
+      - KEYCLOAK_DB_PASSWORD=${KEYCLOAK_DB_PASSWORD:?run scripts/gen-secrets.sh}
       - PGPORT=5432
     volumes:
       # postgres:18+ expects the bind mount at /var/lib/postgresql (no /data
@@ -225,6 +230,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      # The first start runs initdb AND conf/postgres/init-db/, which on a slow
+      # objekt disk takes longer than 5×5s — and a service that depends on this one
+      # then fails the whole `up` with "dependency failed to start", on the first
+      # install, where it reads as a broken kit. Failures inside the start period
+      # do not count against `retries`.
+      start_period: 90s
 
-volumes:
-  keycloak_data:

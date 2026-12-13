@@ -44,36 +44,20 @@ if [[ "$use_voltd" -eq 1 && "$use_tls" -ne 1 ]]; then
   exit 1
 fi
 
-# Postgres: POSTGRES_PASSWORD is applied by initdb and never again,
-# and conf/postgres/init-db/ is skipped entirely once the data directory exists. A fresh
-# password here would leave the backend and PowerSync unable to log in — which for
-# PowerSync means sync stops while the application itself looks perfectly healthy.
+# One guard for all three secrets that are written once and never re-read:
+# POSTGRES_PASSWORD and the two role passwords are applied by initdb, and
+# conf/postgres/init-db/ is skipped entirely once the data directory exists —
+# while Keycloak, which now lives in that same Postgres, reads realm.json on its
+# first boot only, so a fresh client secret in .env would never reach it and the
+# login would fail with nothing in either log to say why.
 if [[ -d data/postgres ]]; then
-  echo "Postgres already has a data directory (./data/postgres), so a new password would" >&2
-  echo "not reach it and both the backend and PowerSync would stop being able to log in." >&2
+  echo "Postgres already has a data directory (./data/postgres), so new passwords would" >&2
+  echo "not reach it: the backend and PowerSync would stop being able to log in, and the" >&2
+  echo "new OIDC client secret would never reach Keycloak's realm." >&2
   echo >&2
   echo "Change a password on a running stand with ALTER USER instead, or start the whole" >&2
-  echo "stand over - which deletes ALL pilot data:" >&2
+  echo "stand over - which deletes ALL pilot data, every account included:" >&2
   echo "  docker compose down && rm -rf data/postgres" >&2
-  exit 1
-fi
-
-# Keycloak reads realm.json on first boot only, so once its database exists this script
-# would put a fresh client secret in .env that Keycloak never learns — login then fails
-# with nothing in either log to say why. Refuse instead.
-#
-# The volume is named exactly, from the project name conf/.env.example pins. Matching
-# loosely on the suffix picked the first of several once a renamed folder had left an
-# orphan volume behind, and would have printed the wrong one to delete.
-compose_project="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' conf/.env.example | head -1)"
-keycloak_volume="$(docker volume ls --quiet --filter "name=^${compose_project:-volt}_keycloak_data$")"
-if [[ -n "$keycloak_volume" ]]; then
-  echo "Keycloak already has a database, so conf/keycloak/realm.json would be ignored" >&2
-  echo "and the new client secret would never reach it." >&2
-  echo >&2
-  echo "Either keep the current secrets, or start Keycloak over - which also deletes" >&2
-  echo "every account created on this stand:" >&2
-  echo "  docker compose down && docker volume rm $keycloak_volume" >&2
   exit 1
 fi
 
@@ -89,6 +73,9 @@ powersync_secret="$(rand_b64 32)"
 postgres_password="$(openssl rand -hex 24)"
 # The role PowerSync replicates as.
 powersync_db_password="$(openssl rand -hex 24)"
+# Keycloak's own login role. Hex for the same reason, and because KC_DB_PASSWORD
+# travels through a JDBC URL on some deployments.
+keycloak_db_password="$(openssl rand -hex 24)"
 keycloak_admin_password="$(rand_b64 18)"
 # The realm's client secret is generated too, and written into BOTH .env and
 # realm.json below. The committed placeholder is the same on every copy of the
@@ -118,6 +105,7 @@ sed -e "s|^PUBLIC_URL=.*|PUBLIC_URL=${public_url}|" \
     -e "s|^POWERSYNC_JWT_SECRET=.*|POWERSYNC_JWT_SECRET=${powersync_secret}|" \
     -e "s|^POWERSYNC_JWT_K=.*|POWERSYNC_JWT_K=${powersync_secret_k}|" \
     -e "s|^POWERSYNC_DB_PASSWORD=.*|POWERSYNC_DB_PASSWORD=${powersync_db_password}|" \
+    -e "s|^KEYCLOAK_DB_PASSWORD=.*|KEYCLOAK_DB_PASSWORD=${keycloak_db_password}|" \
     -e "s|^KEYCLOAK_ADMIN_PASSWORD=.*|KEYCLOAK_ADMIN_PASSWORD=${keycloak_admin_password}|" \
     -e "s|^OIDC_CLIENT_SECRET=.*|OIDC_CLIENT_SECRET=${oidc_client_secret}|" \
     .env > .env.tmp

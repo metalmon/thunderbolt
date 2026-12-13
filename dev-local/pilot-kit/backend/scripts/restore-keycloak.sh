@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Put a backup-keycloak.sh archive back, replacing the current database.
+# Put a backup-keycloak.sh dump back, replacing Keycloak's current database.
 #
 # Shipped as a script rather than as instructions in the README because the step in
-# the middle is `rm -rf` inside the volume, and the place it would be typed by hand
-# is an objekt, under time pressure, with the stand down.
+# the middle drops every Keycloak table, and the place it would be typed by hand is
+# an objekt, under time pressure, with the stand down.
 #
-# Everything in Keycloak goes back to the moment of the archive: accounts, passwords,
+# Everything in Keycloak goes back to the moment of the dump: accounts, passwords,
 # sessions, and anything changed in the admin console since.
 #
 # Usage: scripts/restore-keycloak.sh [archive]   (default: the newest in ./data/keycloak-backup)
@@ -17,35 +17,39 @@ cd "$root"
 assume_yes=0
 [[ "${1:-}" == "-y" ]] && { assume_yes=1; shift; }
 
-archive="${1:-$(ls -1t data/keycloak-backup/keycloak-*.tgz 2>/dev/null | head -1)}"
+archive="${1:-$(ls -1t data/keycloak-backup/keycloak-*.dump 2>/dev/null | head -1)}"
 [[ -n "$archive" && -f "$archive" ]] || { echo "no archive to restore (looked in data/keycloak-backup)" >&2; exit 1; }
 
-# Exactly the project's own volume: a renamed kit folder can leave an orphan behind, and
-# backing up - or worse, restoring over - the wrong one would be silent.
-compose_project="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | head -1)"
-volume="$(docker volume ls --quiet --filter "name=^${compose_project:-volt}_keycloak_data$")"
-[[ -n "$volume" ]] || { echo "Keycloak has no volume yet — start the stand once first (scripts/up.sh)." >&2; exit 1; }
+docker compose ps --status running --services 2>/dev/null | grep -qx postgres || {
+  echo "Postgres is not running — start the stand first: scripts/up.sh" >&2
+  exit 1
+}
 
-echo "restore $archive  ->  $volume"
-echo "Everything Keycloak holds now is discarded, including accounts created after that archive."
+echo "restore $archive  ->  the keycloak database"
+echo "Everything Keycloak holds now is discarded, including accounts created after that dump."
 if [[ "$assume_yes" -eq 0 ]]; then
   read -r -p "type 'yes' to go ahead: " answer
   [[ "$answer" == "yes" ]] || { echo "cancelled."; exit 1; }
 fi
 
+# Keycloak is stopped for the restore: it caches schema and sessions, and pg_restore
+# cannot drop a table another connection is holding. Only restarted if it was up, so
+# running this on a stopped stand leaves it stopped.
 was_running="$(docker compose ps --status running --services 2>/dev/null | grep -cx keycloak || true)"
 [[ "$was_running" == "1" ]] && { echo "stopping keycloak ..."; docker compose stop keycloak >/dev/null; }
 
-# Wiped rather than unpacked over the top: a stale H2 lock or a file the archive does
-# not contain would otherwise survive and keep the server from starting. Ownership comes
-# back from the archive, which is why this runs as root in the helper and not on the host.
+# --clean --if-exists: drop what the dump is about to re-create, and say nothing about
+# objects that are not there (a restore into an empty database is the normal case after
+# `docker compose down -v`). Restored as postgres, a superuser, which can hand every
+# object back to the `keycloak` role the dump names as its owner.
+#
+# `|| failed=1` rather than letting `set -e` out here: an abort would leave Keycloak
+# down, which is worse than a failed restore. Restart first, report after.
 failed=0
-docker run --rm \
-  -v "$volume:/kcdata" \
-  -v "$(pwd)/$(dirname "$archive"):/backup:ro" \
-  postgres:18-alpine sh -c "rm -rf /kcdata/* /kcdata/.[!.]* 2>/dev/null; tar xzf '/backup/$(basename "$archive")' -C /kcdata" || failed=1
+docker compose exec -T postgres \
+  pg_restore -U postgres -d keycloak --clean --if-exists < "$archive" || failed=1
 
 [[ "$was_running" == "1" ]] && { echo "starting keycloak ..."; docker compose start keycloak >/dev/null; }
-[[ "$failed" -eq 0 ]] || { echo "unpacking failed — the database may be incomplete. Restore again, from another archive." >&2; exit 1; }
+[[ "$failed" -eq 0 ]] || { echo "pg_restore failed — the database may be incomplete. Restore again, from another archive." >&2; exit 1; }
 
 echo "restored. Keycloak needs about half a minute before it answers."
