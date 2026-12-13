@@ -184,7 +184,7 @@ services:
         condition: service_healthy
     # ⚠ `latest` is not a version: two installs a week apart get different
     # software from the same file. Pin it before the next pilot ships.
-    image: ${VOLT_POWERSYNC_IMAGE:-docker.io/journeyapps/powersync-service:latest}
+    image: ${VOLT_POWERSYNC_IMAGE:-docker.io/journeyapps/powersync-service:1.31.1}
     command: ["start", "-r", "unified"]
     volumes:
       - ./conf/powersync/config.yaml:/config/config.yaml:ro
