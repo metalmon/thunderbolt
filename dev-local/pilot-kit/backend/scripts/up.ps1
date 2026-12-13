@@ -54,7 +54,7 @@ if ($Tls) {
     # its own public URL, and an untrusted chain answers 500 there.
     if (-not (Select-String -Path ".env" -Pattern '^VOLT_BACKEND_EXTRA_CA=.+' -Quiet)) {
         Write-Host "note: VOLT_BACKEND_EXTRA_CA is empty. If this certificate is signed by your own CA," -ForegroundColor Yellow
-        Write-Host "      put its ca.crt in conf\certs\ and set the variable, or desktop sign-in will fail" -ForegroundColor Yellow
+        Write-Host "      put its ca.crt.pem (or ca.crt) in conf\certs\ and set the variable, or sign-in fails" -ForegroundColor Yellow
         Write-Host "      with 'self signed certificate in certificate chain'." -ForegroundColor Yellow
     }
 }

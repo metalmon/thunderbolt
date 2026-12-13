@@ -169,9 +169,17 @@ echo "  volt-avk / volt-kb as needed."
 # certificate chain". Only when the file is actually there: pointing
 # NODE_EXTRA_CA_CERTS at a missing path buys a warning and no trust, and a publicly
 # signed certificate needs none.
-if [[ "$use_tls" -eq 1 && -f conf/certs/ca.crt ]]; then
-  sed -e "s|^VOLT_BACKEND_EXTRA_CA=.*|VOLT_BACKEND_EXTRA_CA=/etc/volt/certs/ca.crt|" .env > .env.tmp
-  mv .env.tmp .env
+if [[ "$use_tls" -eq 1 ]]; then
+  # Two spellings on purpose: the installer writes `ca.crt.pem` (and has already
+  # shipped that name to sites), while a hand-made kit follows README-pilot-tls.md and
+  # ends up with `ca.crt`. Accepting both here is free; making either side rename a
+  # file that is already on an objekt is not.
+  for ca_name in ca.crt.pem ca.crt; do
+    [[ -f "conf/certs/$ca_name" ]] || continue
+    sed -e "s|^VOLT_BACKEND_EXTRA_CA=.*|VOLT_BACKEND_EXTRA_CA=/etc/volt/certs/${ca_name}|" .env > .env.tmp
+    mv .env.tmp .env
+    break
+  done
 fi
 
 if [[ "$use_voltd" -eq 1 ]]; then

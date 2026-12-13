@@ -112,8 +112,15 @@ $content = $content -replace '(?m)^OIDC_CLIENT_SECRET=.*', "OIDC_CLIENT_SECRET=$
 # certificate chain". Only when the file is actually there: pointing
 # NODE_EXTRA_CA_CERTS at a missing path buys a warning and no trust, and a publicly
 # signed certificate needs none.
-if ($Tls -and (Test-Path (Join-Path $root "conf/certs/ca.crt"))) {
-    $content = $content -replace '(?m)^VOLT_BACKEND_EXTRA_CA=.*', "VOLT_BACKEND_EXTRA_CA=/etc/volt/certs/ca.crt"
+if ($Tls) {
+    # Two spellings on purpose: the installer writes `ca.crt.pem` (and has already
+    # shipped that name to sites), while a hand-made kit follows README-pilot-tls.md
+    # and ends up with `ca.crt`. Accepting both here is free; making either side
+    # rename a file that is already on an objekt is not.
+    $caName = @("ca.crt.pem", "ca.crt") | Where-Object { Test-Path (Join-Path $root "conf/certs/$_") } | Select-Object -First 1
+    if ($caName) {
+        $content = $content -replace '(?m)^VOLT_BACKEND_EXTRA_CA=.*', "VOLT_BACKEND_EXTRA_CA=/etc/volt/certs/$caName"
+    }
 }
 if ($Voltd) {
     # The backend's own TLS hop to voltd is made by Bun, whose root store knows
