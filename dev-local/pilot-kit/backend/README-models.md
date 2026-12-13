@@ -20,13 +20,13 @@
 ### Набор моделей
 
 ```
-DEFAULT_MODELS=[{"id":"<uuid>","name":"Локальная модель","provider":"openrouter","model":"Qwen3.6-35B-A3B-AWQ","contextWindow":32768,"vendor":"qwen","description":"Модель контура"}]
+DEFAULT_MODELS=[{"id":"<uuid>","name":"Локальная модель","provider":"managed","toolUsage":1,"model":"Qwen3.6-35B-A3B-AWQ","contextWindow":32768,"vendor":"qwen","description":"Модель контура"}]
 ```
 
 Обязательны `id`, `name`, `provider`, `model`; остальное достраивается
 (`isSystem`, `enabled`, `toolUsage` = 1).
 
-- `provider: "openrouter"` — **ключ остаётся на сервере**: клиент идёт через
+- `provider: "managed"` — **ключ остаётся на сервере**: клиент идёт через
   полосу управляемого апстрима и ключа не видит. Это наш случай.
 - `provider: "custom"` — клиент обращается к `url` напрямую, а ключ вводит
   человек. Для закрытого контура не годится.
@@ -54,7 +54,7 @@ MANAGED_UPSTREAM_API_KEYS=<ключ или несколько через зап�
 MANAGED_UPSTREAM_RPM=10
 ```
 
-Нужна только моделям с `provider: "openrouter"`. Имя историческое: апстримом
+Нужна только моделям с `provider: "managed"` (прежняя форма — `openrouter` с `isSystem: 1` — ещё понимается, но в новых записях не используется). Имя историческое: апстримом
 может быть любой OpenAI-совместимый шлюз контура. Прежние имена `OPENROUTER_*`
 продолжают читаться как запасные.
 
