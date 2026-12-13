@@ -10,11 +10,15 @@ if (-not (Test-Path ".env")) {
     exit 1
 }
 
-$requiredImages = @("volt-web:pilot", "volt-backend:pilot", "quay.io/keycloak/keycloak:26.0", "journeyapps/powersync-service:latest", "postgres:18-alpine")
-$have = docker images --format "{{.Repository}}:{{.Tag}}"
+# Ask compose which images THIS .env resolves to, rather than keeping a second
+# list here: the two drifted once already, and the symptom was a kit refusing to
+# start over an image name it no longer uses.
+$requiredImages = docker compose config --images
+if ($LASTEXITCODE -ne 0) { throw "docker compose config failed - check .env and docker-compose.yml" }
 $missing = $false
 foreach ($img in $requiredImages) {
-    if (-not ($have -contains $img)) {
+    docker image inspect $img *> $null
+    if ($LASTEXITCODE -ne 0) {
         Write-Error "MISSING image: $img - run scripts\load-images.ps1 first."
         $missing = $true
     }

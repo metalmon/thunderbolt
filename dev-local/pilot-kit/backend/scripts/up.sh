@@ -6,12 +6,14 @@ cd "$root"
 
 [[ -f .env ]] || { echo "No .env found — run scripts/gen-secrets.sh <host> first." >&2; exit 1; }
 
-required_images=(volt-web:pilot volt-backend:pilot quay.io/keycloak/keycloak:26.0 journeyapps/powersync-service:latest postgres:18-alpine)
-have="$(docker images --format '{{.Repository}}:{{.Tag}}')"
+# Ask compose which images THIS .env resolves to, rather than keeping a second
+# list here: the two drifted once already, and the symptom was a kit refusing to
+# start over an image name it no longer uses.
 missing=0
-for img in "${required_images[@]}"; do
-  echo "$have" | grep -qxF "$img" || { echo "MISSING image: $img — run scripts/load-images.sh first." >&2; missing=1; }
-done
+while read -r img; do
+  [[ -n "$img" ]] || continue
+  docker image inspect "$img" >/dev/null 2>&1 || { echo "MISSING image: $img — run scripts/load-images.sh first." >&2; missing=1; }
+done < <(docker compose config --images)
 [[ "$missing" -eq 0 ]] || exit 1
 
 profile_args=()
