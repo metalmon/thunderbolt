@@ -96,6 +96,16 @@ describe('PreferencesSettingsPage — sync toggle gating', () => {
     expect(screen.getByPlaceholderText('City or region')).toBeInTheDocument()
   })
 
+  it('opens the Data card without a rule against its own border', () => {
+    // The rule divides the sync block from export. In local mode there is no
+    // sync block, so a rule here is the card's top border doubled.
+    useLocalSettingsStore.setState({ cloudUrl: '' })
+    renderPage(createMockAuthClient({ session: null }))
+
+    const card = screen.getByText('Export Your Data').closest('[data-slot="card-content"]')
+    expect(card?.firstElementChild?.firstElementChild).not.toHaveClass('h-px')
+  })
+
   it('says why the export file could not be saved, in plain words', async () => {
     const objectUrls = spyOn(URL, 'createObjectURL').mockImplementation(() => {
       throw new Error('No space left on device (os error 28)')
