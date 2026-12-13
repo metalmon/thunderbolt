@@ -36,6 +36,14 @@ if ($Tls) {
         Write-Error "conf\certs\fullchain.pem + privkey.pem are missing - required for -Tls (see README-pilot-tls.md)."
         exit 1
     }
+    # A warning, not a refusal: a publicly signed certificate needs no extra CA.
+    # With a private one it is not optional - desktop sign-in has the backend call
+    # its own public URL, and an untrusted chain answers 500 there.
+    if (-not (Select-String -Path ".env" -Pattern '^VOLT_BACKEND_EXTRA_CA=.+' -Quiet)) {
+        Write-Host "note: VOLT_BACKEND_EXTRA_CA is empty. If this certificate is signed by your own CA," -ForegroundColor Yellow
+        Write-Host "      put its ca.crt in conf\certs\ and set the variable, or desktop sign-in will fail" -ForegroundColor Yellow
+        Write-Host "      with 'self signed certificate in certificate chain'." -ForegroundColor Yellow
+    }
 }
 
 docker compose -f docker-compose.yml @profileArgs up -d

@@ -150,6 +150,17 @@ echo "The realm ships with NO users: create them in the Keycloak admin console a
 echo "  ${keycloak_public_url}/admin (user 'admin', password in .env), then put each"
 echo "  one in volt-admins / volt-avk / volt-kb as needed."
 
+# The backend reaches its own public URL for desktop sign-in (it POSTs to its own
+# /v1/api/auth/sign-in/sso through the TLS terminator), so with a private CA it has
+# to trust that CA or the whole sign-in answers 500 — "self signed certificate in
+# certificate chain". Only when the file is actually there: pointing
+# NODE_EXTRA_CA_CERTS at a missing path buys a warning and no trust, and a publicly
+# signed certificate needs none.
+if [[ "$use_tls" -eq 1 && -f conf/certs/ca.crt ]]; then
+  sed -e "s|^VOLT_BACKEND_EXTRA_CA=.*|VOLT_BACKEND_EXTRA_CA=/etc/volt/certs/ca.crt|" .env > .env.tmp
+  mv .env.tmp .env
+fi
+
 if [[ "$use_voltd" -eq 1 ]]; then
   # voltd agent auto-discovery: merge the overlay and name the gateway. The
   # backend reads these from .env (its env_file), so they must not also appear in

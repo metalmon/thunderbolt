@@ -183,6 +183,22 @@ VOLT_BACKEND_EXTRA_CA=/etc/volt/certs/ca.crt
 Проверено на `oven/bun:alpine`: без `NODE_EXTRA_CA_CERTS` запрос падает с
 «unable to verify the first certificate», с ним возвращает 200.
 
+⚠ **Это касается не только прокси к службам контура.** Вход с настольного
+клиента устроен так, что бэкенд обращается сам к себе по своему же публичному
+адресу — то есть через терминатор TLS. Со своим CA и пустым
+`VOLT_BACKEND_EXTRA_CA` обращение падает, и `/v1/api/auth/sso/desktop-initiate`
+отвечает `500` с «self signed certificate in certificate chain»; в клиенте это
+выглядит как отказ входа без объяснения. Проверено на стенде 13.12.2026:
+с заполненной переменной тот же запрос отвечает `302` на Keycloak.
+
+`scripts/gen-secrets --tls` подставляет путь сам, если `conf/certs/ca.crt` уже
+лежит на месте; `scripts/up --tls` предупреждает, когда переменная пуста.
+Корень можно вырезать из готового `fullchain.pem` — он там вторым:
+
+```sh
+awk 'BEGIN{n=0} /BEGIN CERTIFICATE/{n++} n==2{print}' conf/certs/fullchain.pem > conf/certs/ca.crt
+```
+
 ### Приватный CA и «Use Native Fetch»
 
 Вызовы бэкенда идут через `globalThis.fetch` (`src/lib/http.ts:128` —
