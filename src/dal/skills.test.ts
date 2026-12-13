@@ -4,7 +4,12 @@
 
 import { getDb } from '@/db/database'
 import { skillsTable } from '@/db/tables'
-import { defaultSkillDailyBrief, defaultSkillOfficeXlsx, defaultSkillWeather } from '@/defaults/skills'
+import {
+  defaultSkillDailyBrief,
+  defaultSkillFileSearch,
+  defaultSkillOfficeXlsx,
+  defaultSkillWeather,
+} from '@/defaults/skills'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { eq } from 'drizzle-orm'
 import {
@@ -294,6 +299,18 @@ describe('skills DAL', () => {
       await setPinned(getDb(), widget.id, null)
 
       expect((await getSkill(getDb(), widget.id))?.pinnedOrder).toBeNull()
+    })
+
+    // Fork: file search is a locked contract so the agent's instruction cannot drift,
+    // but unlike a widget or an Office format it is a thing the user invokes — the
+    // composer offers it for pinning, so the DAL must accept the pin.
+    it('pins the file-search skill, whose content is locked but whose pin is not', async () => {
+      const fileSearch = { ...defaultSkillFileSearch, pinnedOrder: null }
+      await getDb().insert(skillsTable).values(fileSearch)
+
+      await setPinned(getDb(), fileSearch.id, 0)
+
+      expect((await getSkill(getDb(), fileSearch.id))?.pinnedOrder).toBe(0)
     })
 
     it('pins task skills', async () => {
