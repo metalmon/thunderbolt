@@ -21,6 +21,14 @@ if [[ "${1:-}" == "--tls" ]]; then
   profile_args=(--profile tls)
   grep -qE '^VOLT_TLS_SERVER_NAME=.+' .env || { echo "VOLT_TLS_SERVER_NAME is not set in .env — required for --tls." >&2; exit 1; }
   [[ -f conf/certs/fullchain.pem && -f conf/certs/privkey.pem ]] || { echo "conf/certs/fullchain.pem + privkey.pem are missing — required for --tls (see README-pilot-tls.md)." >&2; exit 1; }
+  # A warning, not a refusal: a publicly signed certificate needs no extra CA. With a
+  # private one it is not optional — desktop sign-in has the backend call its own
+  # public URL, and an untrusted chain answers 500 there.
+  grep -qE '^VOLT_BACKEND_EXTRA_CA=.+' .env || {
+    echo "note: VOLT_BACKEND_EXTRA_CA is empty. If this certificate is signed by your own CA," >&2
+    echo "      put its ca.crt in conf/certs/ and set the variable, or desktop sign-in will fail" >&2
+    echo "      with 'self signed certificate in certificate chain'." >&2
+  }
 fi
 
 docker compose -f docker-compose.yml "${profile_args[@]}" up -d

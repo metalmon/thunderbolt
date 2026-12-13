@@ -106,6 +106,15 @@ $content = $content -replace '(?m)^POWERSYNC_DB_PASSWORD=.*', "POWERSYNC_DB_PASS
 $content = $content -replace '(?m)^KEYCLOAK_DB_PASSWORD=.*', "KEYCLOAK_DB_PASSWORD=$keycloakDbPassword"
 $content = $content -replace '(?m)^KEYCLOAK_ADMIN_PASSWORD=.*', "KEYCLOAK_ADMIN_PASSWORD=$keycloakAdminPassword"
 $content = $content -replace '(?m)^OIDC_CLIENT_SECRET=.*', "OIDC_CLIENT_SECRET=$oidcClientSecret"
+# The backend reaches its own public URL for desktop sign-in (it POSTs to its own
+# /v1/api/auth/sign-in/sso through the TLS terminator), so with a private CA it has
+# to trust that CA or the whole sign-in answers 500 - "self signed certificate in
+# certificate chain". Only when the file is actually there: pointing
+# NODE_EXTRA_CA_CERTS at a missing path buys a warning and no trust, and a publicly
+# signed certificate needs none.
+if ($Tls -and (Test-Path (Join-Path $root "conf/certs/ca.crt"))) {
+    $content = $content -replace '(?m)^VOLT_BACKEND_EXTRA_CA=.*', "VOLT_BACKEND_EXTRA_CA=/etc/volt/certs/ca.crt"
+}
 if ($Voltd) {
     # The backend's own TLS hop to voltd is made by Bun, whose root store knows
     # nothing about the pilot CA. Without this the roster call fails with "unable
