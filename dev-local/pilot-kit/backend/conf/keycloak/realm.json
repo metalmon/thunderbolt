@@ -49,7 +49,29 @@
       ]
     }
   ],
-  "users": [],
+  "users": [
+    {
+      "username": "volt-admin",
+      "enabled": true,
+      "email": "volt-admin@volt.local",
+      "emailVerified": true,
+      "firstName": "Администратор",
+      "lastName": "Вольта",
+      "groups": [
+        "/volt-admins"
+      ],
+      "requiredActions": [
+        "UPDATE_PASSWORD"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "CHANGE-ME-RUN-GEN-SECRETS",
+          "temporary": true
+        }
+      ]
+    }
+  ],
   "groups": [
     {
       "name": "volt-admins",

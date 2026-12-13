@@ -77,6 +77,10 @@ powersync_db_password="$(openssl rand -hex 24)"
 # travels through a JDBC URL on some deployments.
 keycloak_db_password="$(openssl rand -hex 24)"
 keycloak_admin_password="$(rand_b64 18)"
+# The one account the realm ships with. Hex rather than base64 because a human reads
+# this one out and types it into a login form once; `temporary` in realm.json makes
+# Keycloak demand a new one on that first sign-in, so it never stays the password.
+volt_admin_password="$(openssl rand -hex 12)"
 # The realm's client secret is generated too, and written into BOTH .env and
 # realm.json below. The committed placeholder is the same on every copy of the
 # kit, and "remember to change it by hand in two files" is not a control.
@@ -107,6 +111,7 @@ sed -e "s|^PUBLIC_URL=.*|PUBLIC_URL=${public_url}|" \
     -e "s|^POWERSYNC_DB_PASSWORD=.*|POWERSYNC_DB_PASSWORD=${powersync_db_password}|" \
     -e "s|^KEYCLOAK_DB_PASSWORD=.*|KEYCLOAK_DB_PASSWORD=${keycloak_db_password}|" \
     -e "s|^KEYCLOAK_ADMIN_PASSWORD=.*|KEYCLOAK_ADMIN_PASSWORD=${keycloak_admin_password}|" \
+    -e "s|^VOLT_ADMIN_PASSWORD=.*|VOLT_ADMIN_PASSWORD=${volt_admin_password}|" \
     -e "s|^OIDC_CLIENT_SECRET=.*|OIDC_CLIENT_SECRET=${oidc_client_secret}|" \
     .env > .env.tmp
 mv .env.tmp .env
@@ -122,6 +127,7 @@ sed -e "s|\"https\?://[^\"]*/v1/api/auth/sso/callback/sso\"|\"${public_url}/v1/a
     -e "s|\"https\?://[^\"]*/\*\"|\"${public_url}/*\"|g" \
     -e "s|\"https\?://[^\"/]*\"|\"${public_url}\"|g" \
     -e "s|\"secret\": \"[^\"]*\"|\"secret\": \"${oidc_client_secret}\"|" \
+    -e "s|\"value\": \"[^\"]*\"|\"value\": \"${volt_admin_password}\"|" \
     conf/keycloak/realm.json > conf/keycloak/realm.json.tmp
 mv conf/keycloak/realm.json.tmp conf/keycloak/realm.json
 # The exception to the umask above: this file is bind-mounted into the Keycloak
@@ -146,9 +152,12 @@ echo "Synced conf/powersync/config.yaml's HS256 key to the new POWERSYNC_JWT_SEC
 echo "Repointed conf/keycloak/realm.json's redirect URIs at ${public_url} and gave"
 echo "  the volt-app client a fresh secret (same value in .env and realm.json)."
 echo "AI provider key was left as-is — see .env comments."
-echo "The realm ships with NO users: create them in the Keycloak admin console at"
-echo "  ${keycloak_public_url}/admin (user 'admin', password in .env), then put each"
-echo "  one in volt-admins / volt-avk / volt-kb as needed."
+echo "The realm ships with ONE account: volt-admin, in group volt-admins."
+echo "  Password: ${volt_admin_password}   (also VOLT_ADMIN_PASSWORD in .env)"
+echo "  Keycloak demands a new one at the first sign-in - this is not the final password."
+echo "Further accounts: the Keycloak admin console at ${keycloak_public_url}/admin"
+echo "  (user 'admin', password in .env), then put each one in volt-admins /"
+echo "  volt-avk / volt-kb as needed."
 
 # The backend reaches its own public URL for desktop sign-in (it POSTs to its own
 # /v1/api/auth/sign-in/sso through the TLS terminator), so with a private CA it has
