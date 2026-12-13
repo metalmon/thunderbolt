@@ -81,10 +81,13 @@ rand_b64() { openssl rand -base64 "$1" | tr -d '\n'; }
 
 better_auth_secret="$(rand_b64 32)"
 powersync_secret="$(rand_b64 32)"
-postgres_password="$(rand_b64 24)"
-# The role PowerSync replicates as. Hex rather than base64 so it survives a URI: the
-# password is interpolated into postgresql://... in docker-compose.yml, where a `/` or
-# `+` from base64 would have to be percent-encoded.
+# Hex rather than base64 for BOTH database passwords: each is interpolated into a
+# postgresql://user:PASSWORD@host URI (DATABASE_URL, PS_REPLICATION_URI,
+# PS_STORAGE_URI), and a `/` or `+` out of base64 makes that string unparseable —
+# the backend dies on "TypeError: Invalid URL" and retries "database not ready"
+# thirty times, naming the database rather than the password.
+postgres_password="$(openssl rand -hex 24)"
+# The role PowerSync replicates as.
 powersync_db_password="$(openssl rand -hex 24)"
 keycloak_admin_password="$(rand_b64 18)"
 # The realm's client secret is generated too, and written into BOTH .env and

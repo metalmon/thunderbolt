@@ -74,10 +74,13 @@ if ($keycloakVolume) {
 
 $betterAuthSecret = New-RandomSecret 32
 $powersyncSecret = New-RandomSecret 32
-$postgresPassword = New-RandomSecret 24
-# The role PowerSync replicates as. Hex rather than base64 so it survives a URI: the
-# password is interpolated into postgresql://... in docker-compose.yml, where a `/` or
-# `+` from base64 would have to be percent-encoded.
+# Hex rather than base64 for BOTH database passwords: each is interpolated into a
+# postgresql://user:PASSWORD@host URI (DATABASE_URL, PS_REPLICATION_URI,
+# PS_STORAGE_URI), and a `/` or `+` out of base64 makes that string unparseable —
+# the backend dies on "TypeError: Invalid URL" and retries "database not ready"
+# thirty times, naming the database rather than the password.
+$postgresPassword = New-RandomHex 24
+# The role PowerSync replicates as.
 $powersyncDbPassword = New-RandomHex 24
 $keycloakAdminPassword = New-RandomSecret 18
 # The realm's client secret is generated too, and written into BOTH .env and
