@@ -2266,7 +2266,7 @@ msgstr "считаю…"
 #: src/search/palette/search-palette.tsx
 #: src/skills/skill-form.tsx
 msgid "Create"
-msgstr "Создать навык"
+msgstr "Создать"
 
 #: src/search/commands/create-commands.ts
 msgid "Create Agent"
