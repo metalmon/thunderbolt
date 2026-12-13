@@ -41,18 +41,19 @@ is unchanged from what already shipped and is not duplicated here.
 
 ## Images
 
-`backend/images/*.tar.gz` are `docker save`d from the dev stack's own tags and
-are NOT in this repo (≈850 MB). Refresh them whenever `master` moves:
+`backend/images/*.tar.gz` are NOT in this repo (≈1.5 GB). They come from the
+images CI publishes, on a machine that has internet:
 
 ```powershell
-docker compose -p bucher-thunderbolt -f powersync-service/docker-compose.yml build backend web
-docker tag bucher-thunderbolt-backend:latest volt-backend:pilot
-docker tag bucher-thunderbolt-web:latest     volt-web:pilot
-docker save volt-backend:pilot | gzip > <kit>\backend\images\volt-backend.tar.gz
-docker save volt-web:pilot     | gzip > <kit>\backend\images\volt-web.tar.gz
+backend\scripts\save-images.ps1 -Version 0.1.176   # or save-images.sh 0.1.176
 ```
 
-Build from `master`, not from a fork branch — a fork branch's working tree is
-missing whatever the other branches carry (a backend image built off `fork/dev`
-has no `src/fork/voltd/**` at all, and the only symptom is a 404 on the
-discovery routes).
+The archives carry the GHCR tags unchanged, which are also the defaults in
+`docker-compose.yml` — so on the air-gapped host `load-images` restores exactly
+what compose asks for, and no `VOLT_*_IMAGE` override is needed.
+
+Take the version from a published run, not from a local build: a local image is
+built from one working tree, and a fork branch's tree is missing whatever the
+other branches carry (a backend image built off `fork/dev` has no
+`src/fork/voltd/**` at all, and the only symptom is a 404 on the discovery
+routes). CI builds `master`, which is the assembly.
