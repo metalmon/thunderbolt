@@ -15,8 +15,19 @@
 #     otherwise surfaces in the middle of an installation.
 set -euo pipefail
 
-root="${1:-}"
-[[ -n "$root" && -d "$root" ]] || { echo "usage: $0 <kit root>" >&2; exit 1; }
+# `--exclude <путь от корня>` можно повторять: тот, кто собирает комплект, решает
+# сам, что в перечень не кладут. Умолчание — не исключать ничего: битым бывает
+# именно большой файл, а время счёта установщик показывает полосой в байтах, так
+# что лишняя минута будет видна, а не выглядеть зависанием.
+excludes=()
+root=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --exclude) excludes+=("${2:?--exclude ждёт путь}"); shift 2 ;;
+    *) root="$1"; shift ;;
+  esac
+done
+[[ -n "$root" && -d "$root" ]] || { echo "usage: $0 [--exclude <путь>]... <корень комплекта>" >&2; exit 1; }
 cd "$root"
 
 # A kit that carries a secret is worse than a kit that fails to verify: it goes to
@@ -33,11 +44,12 @@ if [[ -d data ]]; then
   exit 1
 fi
 
-find . -type f \
-  ! -name SHA256SUMS \
-  ! -name install.state \
-  ! -path './journal/*' \
-  -printf '%P\n' | LC_ALL=C sort | while read -r f; do
+find_args=(. -type f ! -name SHA256SUMS ! -name install.state ! -path './journal/*')
+for e in ${excludes+"${excludes[@]}"}; do
+  find_args+=(! -path "./${e%/}" ! -path "./${e%/}/*")
+done
+
+find "${find_args[@]}" -printf '%P\n' | LC_ALL=C sort | while read -r f; do
     printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$f"
   done > SHA256SUMS
 
