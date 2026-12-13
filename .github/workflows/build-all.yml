@@ -51,6 +51,20 @@ on:
         description: 'Backend URL to bake in — leave EMPTY to ship in local mode (the admin enters the address)'
         required: false
         default: ''
+      # Fork: кому доверяет мобильная сборка при проверке сертификата сервера.
+      # `system` — только системные корни, как у Android по умолчанию (поставка).
+      # `user` — плюс корни, которые ОПЕРАТОР установил на телефоне; нужно для
+      # закрытого контура, где сертификат площадки выписан своим центром.
+      # Проверка остаётся полной в обоих случаях: это список доверенных, а не
+      # выключатель сравнения.
+      android_trust:
+        description: 'Android: whose roots the app trusts — system (default) or user (also operator-installed)'
+        required: false
+        default: 'system'
+        type: choice
+        options:
+          - system
+          - user
   push:
     tags:
       - 'v*.*.*'
@@ -301,6 +315,27 @@ jobs:
           keyPassword=$ANDROID_UPLOAD_KEY_PASSWORD
           EOF
           echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      # Fork: один видимый файл решает, кому доверяет сборка. Правим ЗДЕСЬ, а не
+      # руками в дереве: иначе однажды в поставку уедет сборка, доверяющая чужим
+      # корням, и узнать об этом будет неоткуда.
+      - name: Widen the Android trust anchors
+        if: inputs.android_trust == 'user'
+        run: |
+          config=src-tauri/gen/android/app/src/main/res/xml/network_security_config.xml
+          python3 - "$config" << 'PY'
+          import sys
+          path = sys.argv[1]
+          text = open(path, encoding='utf-8').read()
+          anchor = '            <certificates src="system" />'
+          assert text.count(anchor) == 1, 'network_security_config.xml changed shape'
+          open(path, 'w', encoding='utf-8').write(
+              text.replace(anchor, anchor + '
+            <certificates src="user" />')
+          )
+          PY
+          echo "::warning title=Android trusts operator-installed roots::This APK also trusts CAs the phone's operator installed. It is NOT the shipping configuration."
+          grep -c 'certificates src' "$config"
 
       - name: Build signed release APK
         if: steps.signing.outputs.signed == 'true'
