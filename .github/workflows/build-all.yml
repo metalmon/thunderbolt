@@ -58,13 +58,14 @@ on:
       # Проверка остаётся полной в обоих случаях: это список доверенных, а не
       # выключатель сравнения.
       android_trust:
-        description: 'Android: whose roots the app trusts — system (default) or user (also operator-installed)'
+        description: 'Android: system (ships), user (+operator-installed roots), insecure (NO verification — demo only)'
         required: false
         default: 'system'
         type: choice
         options:
           - system
           - user
+          - insecure
   push:
     tags:
       - 'v*.*.*'
@@ -337,6 +338,34 @@ jobs:
           echo "::warning title=Android trusts operator-installed roots::This APK also trusts CAs the phone's operator installed. It is NOT the shipping configuration."
           grep -c 'certificates src' "$config"
 
+      # Fork: режим показа. Сертификат не проверяется ВООБЩЕ, и открытый HTTP
+      # тоже разрешён — телефону всё равно, что стоит на стенде.
+      #
+      # ⚠ Это выключение проверки, а не расширение списка доверенных: любой в
+      # той же сети подменит сервер и прочитает переписку. Режим существует ради
+      # показов и отладки; такой файл заказчику не отдают.
+      #
+      # Почему заплатой: у WebView нет настройки «принимать любой сертификат» —
+      # отказ от проверки живёт в onReceivedSslError клиента, а этот класс wry
+      # порождает из своего шаблона. Правим ШАБЛОН до сборки, тогда заплата
+      # попадает в порождённый файл сама и второй сборки не нужно.
+      - name: Turn OFF certificate verification (demo build)
+        if: inputs.android_trust == 'insecure'
+        run: |
+          set -euo pipefail
+          config=src-tauri/gen/android/app/src/main/res/xml/network_security_config.xml
+          sed -i 's/cleartextTrafficPermitted="false"/cleartextTrafficPermitted="true"/' "$config"
+          grep -q 'cleartextTrafficPermitted="true"' "$config"
+
+          # Версия wry меняется, поэтому шаблон ищем, а не прописываем путь.
+          # Ровно одно совпадение, иначе останавливаемся.
+          mapfile -t templates < <(find ~/.cargo/registry/src -path '*/wry-*/src/android/kotlin/RustWebViewClient.kt' | sort)
+          if [ "${#templates[@]}" -ne 1 ]; then
+            echo "::error title=wry template not found::expected exactly one RustWebViewClient.kt, found ${#templates[@]}"
+            exit 1
+          fi
+          python3 dev-local/android-insecure-patch.py "${templates[0]}"
+          echo "::warning title=NO certificate verification::This APK accepts ANY server certificate and plain HTTP. Demo and debugging only — never hand it to a customer."
       - name: Build signed release APK
         if: steps.signing.outputs.signed == 'true'
         env:
@@ -369,7 +398,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: volt-android
+          name: volt-android${{ inputs.android_trust == 'system' && '' || format('-{0}', inputs.android_trust) }}
           path: out/**
           if-no-files-found: error
 
