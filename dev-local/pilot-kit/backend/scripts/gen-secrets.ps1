@@ -51,24 +51,13 @@ function New-RandomHex([int]$Bytes) {
 # password here would leave the backend and PowerSync unable to log in - which for
 # PowerSync means sync stops while the application itself looks perfectly healthy.
 if (Test-Path (Join-Path $root "data\postgres")) {
-    Write-Host "Postgres already has a data directory (.\data\postgres), so a new password" -ForegroundColor Yellow
-    Write-Host "would not reach it and both the backend and PowerSync would stop being able to" -ForegroundColor Yellow
-    Write-Host "log in. Change a password on a running stand with ALTER USER instead, or start" -ForegroundColor Yellow
-    Write-Host "the stand over - which deletes ALL pilot data:" -ForegroundColor Yellow
+    Write-Host "Postgres already has a data directory (.\data\postgres), so new passwords" -ForegroundColor Yellow
+    Write-Host "would not reach it: the backend and PowerSync would stop being able to log in," -ForegroundColor Yellow
+    Write-Host "and the new OIDC client secret would never reach Keycloak's realm, which is" -ForegroundColor Yellow
+    Write-Host "read on its first boot only. Change a password on a running stand with ALTER" -ForegroundColor Yellow
+    Write-Host "USER instead, or start the stand over - which deletes ALL pilot data, every" -ForegroundColor Yellow
+    Write-Host "account included:" -ForegroundColor Yellow
     Write-Host "  docker compose down; Remove-Item -Recurse -Force data\postgres" -ForegroundColor Yellow
-    exit 1
-}
-
-# Keycloak reads realm.json on first boot only, so once its database exists this script
-# would put a fresh client secret in .env that Keycloak never learns - login then fails
-# with nothing in either log to say why. The volume name is asked of Docker rather than
-# built from the directory name, which COMPOSE_PROJECT_NAME can override.
-$keycloakVolume = (docker volume ls --quiet --filter 'name=_keycloak_data$' | Select-Object -First 1)
-if ($keycloakVolume) {
-    Write-Host "Keycloak already has a database, so conf\keycloak\realm.json would be ignored" -ForegroundColor Yellow
-    Write-Host "and the new client secret would never reach it. Either keep the current secrets," -ForegroundColor Yellow
-    Write-Host "or start Keycloak over - which also deletes every account on this stand:" -ForegroundColor Yellow
-    Write-Host "  docker compose down; docker volume rm $keycloakVolume" -ForegroundColor Yellow
     exit 1
 }
 
@@ -82,6 +71,9 @@ $powersyncSecret = New-RandomSecret 32
 $postgresPassword = New-RandomHex 24
 # The role PowerSync replicates as.
 $powersyncDbPassword = New-RandomHex 24
+# Keycloak's own login role. Hex for the same reason, and because KC_DB_PASSWORD
+# travels through a JDBC URL on some deployments.
+$keycloakDbPassword = New-RandomHex 24
 $keycloakAdminPassword = New-RandomSecret 18
 # The realm's client secret is generated too, and written into BOTH .env and
 # realm.json below. The committed placeholder is the same on every copy of the
@@ -111,6 +103,7 @@ $content = $content -replace '(?m)^BETTER_AUTH_SECRET=.*', "BETTER_AUTH_SECRET=$
 $content = $content -replace '(?m)^POWERSYNC_JWT_SECRET=.*', "POWERSYNC_JWT_SECRET=$powersyncSecret"
 $content = $content -replace '(?m)^POWERSYNC_JWT_K=.*', "POWERSYNC_JWT_K=$powersyncSecretK"
 $content = $content -replace '(?m)^POWERSYNC_DB_PASSWORD=.*', "POWERSYNC_DB_PASSWORD=$powersyncDbPassword"
+$content = $content -replace '(?m)^KEYCLOAK_DB_PASSWORD=.*', "KEYCLOAK_DB_PASSWORD=$keycloakDbPassword"
 $content = $content -replace '(?m)^KEYCLOAK_ADMIN_PASSWORD=.*', "KEYCLOAK_ADMIN_PASSWORD=$keycloakAdminPassword"
 $content = $content -replace '(?m)^OIDC_CLIENT_SECRET=.*', "OIDC_CLIENT_SECRET=$oidcClientSecret"
 if ($Voltd) {
