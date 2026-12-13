@@ -297,6 +297,16 @@ jobs:
           ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
+          # Fork: сборку без проверки сертификата НЕ подписываем выпускным ключом.
+          # Иначе она неотличима от поставочной по подписи и, что хуже, встаёт
+          # поверх установленного настоящего приложения как обновление — тем же
+          # ключом и тем же именем пакета. Отладочная подпись оставляет её
+          # отдельным приложением, которое нельзя подсунуть вместо продукта.
+          if [ "${{ inputs.android_trust }}" = "insecure" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Demo APK is not release-signed::android_trust=insecure builds a DEBUG-signed apk on purpose: it must not be installable over the shipping app."
+            exit 0
+          fi
           if [ -z "$ANDROID_UPLOAD_KEY" ]; then
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::warning title=Android unsigned::ANDROID_UPLOAD_KEY not set — building a DEBUG apk. Add ANDROID_UPLOAD_KEY(+_ALIAS,+_PASSWORD) for a signed release apk."
