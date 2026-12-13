@@ -6,7 +6,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 if (-not (Test-Path ".env")) {
-    Write-Error "No .env found - run scripts\gen-secrets.ps1 -Host <host> first."
+    Write-Error "No .env found - run scripts/gen-secrets.ps1 -Host <host> first."
     exit 1
 }
 
@@ -24,6 +24,18 @@ foreach ($img in $requiredImages) {
     }
 }
 if ($missing) { exit 1 }
+
+# The committed realm carries placeholders where a password and a client secret
+# belong, and copying conf/.env.example to .env is a documented way to start - which
+# would raise a stand whose volt-admin account has a password published in this
+# repository, in the group that administers everything. gen-secrets replaces both;
+# refusing here is what makes skipping it impossible rather than merely discouraged.
+foreach ($placeholder in @("CHANGE-ME-RUN-GEN-SECRETS", "volt-dev-secret")) {
+    if (Select-String -Path "conf/keycloak/realm.json" -Pattern $placeholder -SimpleMatch -Quiet) {
+        Write-Error "conf/keycloak/realm.json still holds the shipped placeholder '$placeholder'. Run scripts/gen-secrets.ps1 -PublicHost <host> first - starting now would publish an account whose password is in the repository."
+        exit 1
+    }
+}
 
 $profileArgs = @()
 if ($Tls) {
