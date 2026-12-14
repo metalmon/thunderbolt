@@ -37,14 +37,35 @@ foreach ($image in $images.Keys) {
     $tar = Join-Path $imagesDir ($name -replace '\.gz$', '')
     $archive = Join-Path $imagesDir $name
     Write-Host "==> docker save $image -> $name"
-    # `docker save -o` and then tar.exe (bsdtar, in Windows since 1803): a
-    # PowerShell pipeline is text and would corrupt the archive.
+    # `docker save -o`, then GZIP the file: a PowerShell pipeline is text and
+    # would corrupt the archive, so `docker save | gzip` is not available here.
+    #
+    # ⚠ The step that must NOT come back: `tar -czf $archive $tar` packs the
+    # saved tar INSIDE a second archive. `docker load` then refuses the lot with
+    # "invalid archive: does not contain a manifest.json", which sends the reader
+    # hunting through the image while the fault is in the packing — and the
+    # checksums match, because the kit was delivered exactly as it was built.
+    # Shipped that way once, found on the first real installation run.
     docker save -o $tar $image
     if ($LASTEXITCODE -ne 0) { throw "docker save failed for $image" }
     if (Test-Path $archive) { Remove-Item $archive }
-    & tar -czf $archive -C $imagesDir (Split-Path -Leaf $tar)
-    if ($LASTEXITCODE -ne 0) { throw "gzip failed for $tar" }
+
+    $input = [System.IO.File]::OpenRead($tar)
+    try {
+        $output = [System.IO.File]::Create($archive)
+        try {
+            $gzip = New-Object System.IO.Compression.GZipStream($output, [System.IO.Compression.CompressionMode]::Compress)
+            try { $input.CopyTo($gzip) } finally { $gzip.Dispose() }
+        } finally { $output.Dispose() }
+    } finally { $input.Dispose() }
     Remove-Item $tar
+
+    # Проверка в месте сборки, а не у заказчика: внутри обязан лежать
+    # `manifest.json` самого образа. Если его нет — упаковали не то.
+    $listing = & tar -tzf $archive 2>$null
+    if ($LASTEXITCODE -ne 0 -or ($listing -notcontains 'manifest.json')) {
+        throw "в $name нет manifest.json: образ упакован неверно"
+    }
 }
 
 Write-Host "==> images\:"
