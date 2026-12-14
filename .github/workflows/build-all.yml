@@ -58,13 +58,13 @@ on:
       # Проверка остаётся полной в обоих случаях: это список доверенных, а не
       # выключатель сравнения.
       android_trust:
-        description: 'Android: system (ships), user (+operator-installed roots), insecure (NO verification — demo only)'
+        description: 'Android: default (system + operator-installed roots), system-only, insecure (NO verification — demo only)'
         required: false
-        default: 'system'
+        default: 'default'
         type: choice
         options:
-          - system
-          - user
+          - default
+          - system-only
           - insecure
   push:
     tags:
@@ -328,24 +328,22 @@ jobs:
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
       # Fork: один видимый файл решает, кому доверяет сборка. Правим ЗДЕСЬ, а не
-      # руками в дереве: иначе однажды в поставку уедет сборка, доверяющая чужим
-      # корням, и узнать об этом будет неоткуда.
-      - name: Widen the Android trust anchors
-        if: inputs.android_trust == 'user'
+      # руками в дереве: иначе однажды в поставку уедет сборка с чужим доверием,
+      # и узнать об этом будет неоткуда.
+      #
+      # Поставляемый вид принимает и корни, установленные владельцем телефона:
+      # так корень площадки доезжает без пересборки под заказчика. Этот шаг нужен
+      # тому, кто требует ровно обратного — только системные.
+      - name: Narrow the Android trust anchors to system roots
+        if: inputs.android_trust == 'system-only'
         run: |
+          set -euo pipefail
           config=src-tauri/gen/android/app/src/main/res/xml/network_security_config.xml
-          python3 - "$config" << 'PY'
-          import sys
-          path = sys.argv[1]
-          text = open(path, encoding='utf-8').read()
-          anchor = '            <certificates src="system" />'
-          assert text.count(anchor) == 1, 'network_security_config.xml changed shape'
-          open(path, 'w', encoding='utf-8').write(
-              text.replace(anchor, anchor + '
-            <certificates src="user" />')
-          )
-          PY
-          echo "::warning title=Android trusts operator-installed roots::This APK also trusts CAs the phone's operator installed. It is NOT the shipping configuration."
+          line='            <certificates src="user" />'
+          grep -qF "$line" "$config" || { echo "::error title=network_security_config.xml changed shape::user anchor not found"; exit 1; }
+          grep -vxF "$line" "$config" > "$config.tmp"
+          mv "$config.tmp" "$config"
+          echo "::warning title=System roots only::This APK ignores operator-installed CAs. A stand whose certificate is signed by the site own CA will NOT be reachable from it."
           grep -c 'certificates src' "$config"
 
       # Fork: режим показа. Сертификат не проверяется ВООБЩЕ, и открытый HTTP
@@ -415,7 +413,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: volt-android${{ inputs.android_trust == 'system' && '' || format('-{0}', inputs.android_trust) }}
+          name: volt-android${{ inputs.android_trust == 'default' && '' || format('-{0}', inputs.android_trust) }}
           path: out/**
           if-no-files-found: error
 
