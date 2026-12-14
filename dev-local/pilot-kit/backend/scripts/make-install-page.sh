@@ -104,8 +104,20 @@ generate() {
   # разрывает имена по пробелам, и «Вольт мобильный 0.1.176.apk» превращается в
   # три несуществующих файла. И не через конвейер в `while`: тот уходит в
   # подоболочку, и накопленные строки пропадают.
+  # Порядок намеренный, а не по алфавиту: Windows первым, за ним Android, потом
+  # всё остальное. По алфавиту Android оказывался выше, и порядок менялся бы от
+  # имени файла.
   list="$(mktemp)"
-  find "$files_dir" -maxdepth 2 -type f 2>/dev/null | sort > "$list"
+  find "$files_dir" -maxdepth 2 -type f 2>/dev/null | while IFS= read -r p; do
+    case "$p" in
+      *.exe|*.msi) printf '1	%s
+' "$p" ;;
+      *.apk)       printf '2	%s
+' "$p" ;;
+      *)           printf '3	%s
+' "$p" ;;
+    esac
+  done | sort | cut -f2- > "$list"
   while IFS= read -r f; do
     case "$f" in
       *.exe|*.msi|*.deb|*.rpm|*.apk|*.AppImage) ;;

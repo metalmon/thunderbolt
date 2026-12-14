@@ -63,9 +63,19 @@ services:
       VOLT_TLS_UPSTREAM_PORT: 80
       VOLT_TLS_KEYCLOAK_HOST: keycloak
       VOLT_TLS_KEYCLOAK_PORT: 8080
+      # Показывается на странице раздачи как адрес, который вводят в клиенте.
+      # Пусто — блока с адресом просто не будет.
+      VOLT_PUBLIC_URL: ${PUBLIC_URL:-}
     volumes:
       - ./conf/nginx/tls-nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${VOLT_TLS_CERT_DIR:-./conf/certs}:/etc/nginx/certs:ro
+      # ⚠ Только на чтение. Раздавать можно, менять раздаваемое — нет: край
+      # смотрит в сеть, и возможность писать в него означала бы подмену
+      # установщика, который скачивают все. На добавление версий это не влияет:
+      # в каталог пишут с машины, а не через nginx.
+      - ../apps:/srv/volt-apps:ro
+      - ./scripts/make-install-page.sh:/usr/local/bin/make-install-page.sh:ro
+      - ./conf/nginx/40-install-page.sh:/docker-entrypoint.d/40-install-page.sh:ro
     ports:
       - "${VOLT_TLS_HTTP_PORT:-80}:80"
       - "${VOLT_TLS_HTTPS_PORT:-443}:443"
