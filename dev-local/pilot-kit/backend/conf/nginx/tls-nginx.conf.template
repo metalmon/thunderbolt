@@ -58,6 +58,28 @@ server {
     # rejects them with a 413 before the backend sees the request.
     client_max_body_size 100m;
 
+    # Раздача программ. Статика и только статика: ни proxy_pass, ни зависимости
+    # от бэкенда — страница обязана открываться тогда, когда стек лежит, потому
+    # что именно тогда человеку и нужно переустановить клиент.
+    location = /install { return 308 /install/; }
+
+    location /install/ {
+        alias /usr/share/nginx/install/;
+        index index.html;
+    }
+
+    # Сами файлы — из каталога комплекта, примонтированного на чтение.
+    location /install/files/ {
+        alias /srv/volt-apps/;
+        autoindex off;
+    }
+
+    # Корень доверия отдаётся из того же каталога, где лежат сертификаты края.
+    location = /install/ca/ca.crt.pem {
+        alias /etc/nginx/certs/ca.crt.pem;
+        default_type application/x-x509-ca-cert;
+    }
+
     location / {
         # Variable upstream forces runtime DNS resolution, so this container
         # starts even when `web` is not up yet (same pattern as web-nginx).
