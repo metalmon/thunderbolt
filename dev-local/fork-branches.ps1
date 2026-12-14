@@ -97,6 +97,21 @@ $ForkBranches = @(
     # — and BEFORE fork/local-web-fetch so that branch keeps landing last on
     # tools.ts. It also reaches src/fork/mcp/resource-intake.ts from fork/additive,
     # which applies first, so its deferred import resolves on the assembled tree.
+    #
+    # ⚠ СТОЛКНОВЕНИЕ, КОТОРОЕ БУДЕТ КАЖДУЮ СБОРКУ, и как его разрешать.
+    # Эта ветвь свела два платформенных вызова `Builder::setup` в src-tauri/src/lib.rs
+    # в ОДИН (иначе её собственный блок отменил бы чужой: setup ПРИСВАИВАЕТ). То же
+    # сведение несёт fork/hooks, которой нужен обработчик запроса нового окна —
+    # он вешается только на строитель окна, то есть окно приходится создавать в
+    # setup. Обе правки трогают одни строки, поэтому при отборе будет конфликт.
+    # Разрешать ТАК: взять сторону уже собранного master целиком (там установка
+    # одна), а правку форка вывести заново — вставить `fork_main_window::create`
+    # первой строкой внутрь неё. ⚠ НЕ объединением: объединение даёт две
+    # установки, то есть молча отменённую. Ловится двумя тестами —
+    # `the_app_is_built_with_exactly_one_setup_closure` (лишняя установка) и
+    # `the_app_builds_its_main_window_through_this_module` (потерянное создание
+    # окна). Правильное лечение — перенести сведение отсюда на fork/hooks, но это
+    # 26 отборов поверх, и до отправки этой ветви оно не окупается.
     "fork/file-search",
     "fork/local-web-fetch",
     # Own branch because `cli/` is upstream's fastest-moving tree (40 commits in
