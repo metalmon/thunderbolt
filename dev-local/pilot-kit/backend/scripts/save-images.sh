@@ -36,6 +36,14 @@ for pair in "${pairs[@]}"; do
   archive="${pair##*|}"
   echo "==> docker save $image -> $archive"
   docker save "$image" | gzip > "$images_dir/$archive"
+  # Проверка в месте сборки, а не у заказчика: внутри обязан лежать
+  # `manifest.json` самого образа. Вариант этого сценария для PowerShell
+  # однажды упаковал вывод `docker save` ВТОРЫМ архивом, и `docker load`
+  # отказал словами «does not contain a manifest.json» — то есть указал на
+  # образ, тогда как виновата была упаковка. Суммы при этом сошлись: комплект
+  # довезли ровно таким, каким собрали.
+  tar -tzf "$images_dir/$archive" | grep -qx 'manifest.json' ||
+    { echo "в $archive нет manifest.json: образ упакован неверно" >&2; exit 1; }
 done
 
 echo "==> images/:"
