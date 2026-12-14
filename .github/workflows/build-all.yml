@@ -413,7 +413,9 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: volt-android${{ inputs.android_trust == 'default' && '' || format('-{0}', inputs.android_trust) }}
+          # На сборке по метке входов нет вовсе, и пустое значение здесь дало бы
+          # имя "volt-android-" с висящим дефисом. Пусто читаем как умолчание.
+          name: volt-android${{ (inputs.android_trust == '' || inputs.android_trust == 'default') && '' || format('-{0}', inputs.android_trust) }}
           path: out/**
           if-no-files-found: error
 
