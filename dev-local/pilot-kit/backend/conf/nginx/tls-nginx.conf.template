@@ -74,12 +74,6 @@ server {
         autoindex off;
     }
 
-    # Корень доверия отдаётся из того же каталога, где лежат сертификаты края.
-    location = /install/ca/ca.crt.pem {
-        alias /etc/nginx/certs/ca.crt.pem;
-        default_type application/x-x509-ca-cert;
-    }
-
     location / {
         # Variable upstream forces runtime DNS resolution, so this container
         # starts even when `web` is not up yet (same pattern as web-nginx).
