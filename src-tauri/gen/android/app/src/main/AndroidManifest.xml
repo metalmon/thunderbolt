@@ -16,6 +16,21 @@
         android:theme="@style/Theme.thunderbolt"
         android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!--
+          Fork: отдаёт стороне Rust тот же набор доверенных корней, что
+          применяет вебвью (см. DeviceTrust.kt). Поставщик выбран ради срока:
+          Android создаёт поставщиков раньше, чем окно, а переменная должна
+          стоять до первого запроса из Rust.
+
+          Имя класса записано полностью, а не точкой: короткая запись
+          разрешается относительно applicationId, а тот на разных ветвях форка
+          разный.
+        -->
+        <provider
+            android:name="ru.metalmon.volt.DeviceTrustInitializer"
+            android:authorities="${applicationId}.devicetrust"
+            android:initOrder="1000"
+            android:exported="false" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:launchMode="singleTask"
