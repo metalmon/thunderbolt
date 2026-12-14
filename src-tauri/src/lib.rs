@@ -8,6 +8,7 @@ pub mod cli_installer;
 #[allow(dead_code)]
 pub mod commands;
 pub mod fork_boot_log;
+pub mod fork_main_window;
 pub mod oauth_server;
 pub mod platform_utils;
 #[cfg(any(target_os = "linux", test))]
@@ -93,23 +94,6 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
     // `followsWindowActiveState` flattens the blur while the window is inactive,
     // matching native macOS apps.
 
-    // Frameless main window on Windows/Linux: hide the native title bar and let
-    // the frontend paint its own min/maximize/close controls at the top-right
-    // (`WindowControls`), matching the platform convention while keeping the
-    // opaque, edge-to-edge canvas. macOS uses `titleBarStyle: Overlay` from
-    // tauri.macos.conf.json instead — setting `decorations: false` there would
-    // strip the native traffic lights, so the borderless flag is scoped to the
-    // custom-controls platforms.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
-    {
-        builder = builder.setup(|app| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_decorations(false);
-            }
-            Ok(())
-        });
-    }
-
     // WebKitGTK's WASM optimizing JIT tier (OMG) leaks native memory when repeatedly
     // recompiling wa-sqlite's WASM module (used via IDBBatchAtomicVFS, PowerSync's OPFS
     // fallback on this platform - see getPowerSyncOptions in src/db/powersync/database.ts),
@@ -122,29 +106,50 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
         std::env::set_var("JSC_useOMGJIT", "false");
     }
 
-    // `transparent: true` now lives only in tauri.macos.conf.json, so the iOS
-    // WKWebView is opaque by default. This belt-and-suspenders call keeps it
-    // opaque regardless: a non-opaque webview would let the root view
-    // controller's systemBackgroundColor — white in light mode, black in dark —
-    // bleed through the status-bar and home-indicator safe areas, so the status
-    // bar reads as white on the light theme. Forcing opaque makes those regions
-    // paint the web canvas (the themed --color-background) instead.
-    #[cfg(target_os = "ios")]
-    {
-        builder = builder.setup(|app| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.with_webview(|webview| {
-                    use objc2_ui_kit::UIView;
-                    // SAFETY: on iOS `inner()` returns the WKWebView, a UIView subclass.
-                    unsafe {
-                        let view = &*(webview.inner() as *const UIView);
-                        view.setOpaque(true);
-                    }
-                });
-            }
-            Ok(())
-        });
-    }
+    // Fork: ОДНА установка на всё. `Builder::setup` ПРИСВАИВАЕТ, а не копит:
+    // второй вызов молча отменяет первый. Раньше их было два, и это сходило с
+    // рук только потому, что они были разведены по платформам.
+    //
+    // Окно создаёт `fork_main_window`, а не сам Tauri (в `tauri.conf.json` оно
+    // помечено как не создаваемое): обработчик запроса нового окна Tauri
+    // разрешает повесить только строителю. Без него печать из мини-аппа
+    // упирается в `window.open`, возвращающий пустоту.
+    builder = builder.setup(|app| {
+        fork_main_window::create(app.handle())?;
+
+        // Frameless main window on Windows/Linux: hide the native title bar and let
+        // the frontend paint its own min/maximize/close controls at the top-right
+        // (`WindowControls`), matching the platform convention while keeping the
+        // opaque, edge-to-edge canvas. macOS uses `titleBarStyle: Overlay` from
+        // tauri.macos.conf.json instead — setting `decorations: false` there would
+        // strip the native traffic lights, so the borderless flag is scoped to the
+        // custom-controls platforms.
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.set_decorations(false);
+        }
+
+        // `transparent: true` now lives only in tauri.macos.conf.json, so the iOS
+        // WKWebView is opaque by default. This belt-and-suspenders call keeps it
+        // opaque regardless: a non-opaque webview would let the root view
+        // controller's systemBackgroundColor — white in light mode, black in dark —
+        // bleed through the status-bar and home-indicator safe areas, so the status
+        // bar reads as white on the light theme. Forcing opaque makes those regions
+        // paint the web canvas (the themed --color-background) instead.
+        #[cfg(target_os = "ios")]
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.with_webview(|webview| {
+                use objc2_ui_kit::UIView;
+                // SAFETY: on iOS `inner()` returns the WKWebView, a UIView subclass.
+                unsafe {
+                    let view = &*(webview.inner() as *const UIView);
+                    view.setOpaque(true);
+                }
+            });
+        }
+
+        Ok(())
+    });
 
     builder
 }
