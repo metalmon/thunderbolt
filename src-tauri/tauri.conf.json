@@ -15,6 +15,7 @@
     "windows": [
       {
         "title": "Volt",
+        "create": false,
         "width": 1400,
         "height": 1000,
         "minHeight": 600,

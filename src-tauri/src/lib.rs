@@ -13,6 +13,7 @@ pub mod commands;
 #[cfg(desktop)]
 pub mod file_search;
 pub mod fork_boot_log;
+pub mod fork_main_window;
 pub mod fork_page_fetch;
 pub mod oauth_server;
 pub mod platform_utils;
@@ -152,6 +153,8 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
     // startup work is cfg'd inside this single closure, and
     // `the_app_is_built_with_exactly_one_setup_closure` holds that line.
     builder = builder.setup(|_app| {
+        fork_main_window::create(_app.handle())?;
+
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         if let Some(window) = _app.get_webview_window("main") {
             let _ = window.set_decorations(false);
