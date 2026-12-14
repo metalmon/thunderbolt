@@ -35,6 +35,7 @@ import { usePageTracking } from '@/hooks/use-analytics'
 import { useAnalyticsConsent } from '@/hooks/use-analytics-consent'
 import { useAppLanguage } from '@/hooks/use-app-language'
 import { useUnitDefaults } from '@/hooks/use-unit-defaults'
+import { useMiniAppExternalWindowFromRegistry } from '@/fork/mini-apps/use-external-window'
 import { useDeepLinkListener } from '@/hooks/use-deep-link-listener'
 import { useKeyboardInset } from '@/hooks/use-keyboard-inset'
 import { useViewportLock } from '@/hooks/use-viewport-lock'
@@ -162,6 +163,8 @@ const AppContent = ({ initData }: { initData: InitData }) => {
   useKeyboardInset()
   useViewportLock()
   useSafeAreaInset()
+  // Fork: кадр мини-аппа просит открыть окно — отдаём адрес системному браузеру.
+  useMiniAppExternalWindowFromRegistry()
 
   // Start only after core initialization has mounted the app, regardless of its
   // entry route. Serial warming yields between chunks but can overlap hydration.
