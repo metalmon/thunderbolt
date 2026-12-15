@@ -40,13 +40,22 @@ describe('server selection', () => {
     [' https://example.com/ ', 'https://example.com/v1'],
     ['http://localhost:8000/v1/', 'http://localhost:8000/v1'],
     ['https://example.com/thunderbolt', 'https://example.com/thunderbolt/v1'],
+    // Люди пишут адрес так, как читают его с бумажки — без схемы. Раньше это
+    // была ошибка «проверьте адрес», и починить её человек не мог, потому что
+    // не знал, чего не хватает.
+    ['ai.metall.com', 'https://ai.metall.com/v1'],
+    [' ai.metall.com/ ', 'https://ai.metall.com/v1'],
+    // ⚠ Самый злой случай: `new URL` читает «узел:порт» как СХЕМУ `ai.metall.com:`
+    // и разбирает строку без ошибки — отказ приходил уже от проверки протокола.
+    ['ai.metall.com:3443', 'https://ai.metall.com:3443/v1'],
   ])('normalizes %s', (input, expected) => {
     expect(normalizeServerUrl(input)).toBe(expected)
   })
 
   it.each([
     '',
-    'example.com',
+    // Схема, которая есть, но не наша, — по-прежнему отказ: её не подменяем.
+    'ftp://example.com',
     'file:///tmp/server',
     'https://user:secret@example.com',
     'https://example.com?q=key',
