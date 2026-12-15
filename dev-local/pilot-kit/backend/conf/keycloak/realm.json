@@ -80,10 +80,7 @@
         "voltd-profile": [
           "operator"
         ]
-      },
-      "realmRoles": [],
-      "clientRoles": {},
-      "subGroups": []
+      }
     },
     {
       "name": "volt-avk",
@@ -92,17 +89,14 @@
         "voltd-profile": [
           "avk"
         ]
-      },
-      "realmRoles": [],
-      "clientRoles": {},
-      "subGroups": []
+      }
     },
     {
-      "name": "volt-avk-editor",
-      "path": "/volt-avk-editor",
+      "name": "volt-notes",
+      "path": "/volt-notes",
       "attributes": {
         "voltd-profile": [
-          "avk_editor"
+          "notes"
         ]
       }
     },
@@ -112,24 +106,6 @@
       "attributes": {
         "voltd-profile": [
           "ocr"
-        ]
-      }
-    },
-    {
-      "name": "volt-kb-search",
-      "path": "/volt-kb-search",
-      "attributes": {
-        "voltd-profile": [
-          "kb_search"
-        ]
-      }
-    },
-    {
-      "name": "volt-kb-editor",
-      "path": "/volt-kb-editor",
-      "attributes": {
-        "voltd-profile": [
-          "kb_editor"
         ]
       }
     }

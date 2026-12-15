@@ -79,7 +79,7 @@ scripts/up.sh --tls
 | `claim_path` | `groups` — то же, что `VOLTD_GROUPS_CLAIM` |
 | `interactive_clients` | `["volt"]` — должно совпадать с claim `client_id` в нашем токене |
 | `tls_ca_cert_path` | `/voltd-data/certs/ca.crt.pem` — тот же приватный CA |
-| `[oidc.volt.profile_map]` | по одной группе на агента: `volt-admins = "operator"`, `volt-avk = "avk"`, `volt-avk-editor = "avk_editor"`, `volt-ocr = "ocr"`, `volt-kb-search = "kb_search"`, `volt-kb-editor = "kb_editor"` |
+| `[oidc.volt.profile_map]` | по одной группе на агента: `volt-admins = "operator"`, `volt-avk = "avk"`, `volt-notes = "notes"`, `volt-ocr = "ocr"` |
 
 Шесть групп — по одной на агента — уже заведены в `conf/keycloak/realm.json`, и
 клиент реалма отдаёт их в claim `groups` (mapper «Group Membership»,
@@ -87,12 +87,20 @@ scripts/up.sh --tls
 
 | Группа | Профиль voltd | Агент |
 |---|---|---|
-| `volt-admins` | `operator` | все шесть, плюс админ-права |
-| `volt-avk` | `avk` | `avk` — проверка документов |
-| `volt-avk-editor` | `avk_editor` | `avk_editor` — запись трактовки |
-| `volt-ocr` | `ocr` | `ocr` — разбор сканов |
-| `volt-kb-search` | `kb_search` | `kb_search` — поиск по базе знаний |
-| `volt-kb-editor` | `kb_editor` | `kb_editor` — правка базы знаний |
+| `volt-admins` | `operator` | все четыре, плюс админ-права |
+| `volt-avk` | `avk` | `avk` — «АВК — входной контроль» |
+| `volt-notes` | `notes` | `notes` — «Записки»; профиль пускает и к `ocr`, потому что записки зовут его делегатом |
+| `volt-ocr` | `ocr` | `ocr` — «Распознавание сканов» |
+
+Четвёртый агент — `admin` («Настройка»): своей группы у него нет и не нужно, к
+нему пускает `operator`.
+
+⚠ Набор агентов задаёт ШЛЮЗ (`[agents.*]` + `[permission_profiles.*]` в его
+`config.toml`), а не этот комплект. Группа без профиля в шлюзе не даёт ничего, а
+профиль без группы в реалме не достаётся никому — сверять при каждом изменении
+набора. На 16.12.2026 реальность стенда — четыре агента выше; прежние
+`avk_editor`, `kb_search`, `kb_editor` из комплекта убраны, таких агентов у шлюза
+нет.
 
 Один агент выдаётся и отзывается отдельно — достаточно членства в группе, конфиг
 voltd менять не нужно. Кому нужно несколько агентов, тому несколько групп: voltd
