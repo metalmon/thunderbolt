@@ -39,9 +39,20 @@ export const disconnectUnclaimedServer = (): void => {
   useLocalSettingsStore.setState({ cloudUrl: '', serverHasAuthenticated: false })
 }
 
-/** Accept a server origin or API base, without URL credentials, queries, or fragments. */
+/**
+ * Accept a server origin or API base, without URL credentials, queries, or fragments.
+ *
+ * A missing scheme is filled in with `https://` rather than rejected: people type
+ * the address the way they read it off a sheet of paper, and "check the address"
+ * is advice they cannot act on when nothing about the address is wrong. The test
+ * is for `://`, not for a colon — `new URL('host:3443')` parses the HOST as a
+ * SCHEME and raises no error at all, so a host with a port would otherwise fall
+ * through to the protocol check and be refused for a reason nobody can see.
+ * A scheme that IS present stays untouched, so `ftp://` is still refused.
+ */
 export const normalizeServerUrl = (input: string): string => {
-  const url = new URL(input.trim())
+  const trimmed = input.trim()
+  const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`)
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
     throw new Error('Enter an HTTP or HTTPS server URL without credentials, a query, or a fragment')
   }
