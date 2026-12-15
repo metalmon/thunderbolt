@@ -79,3 +79,26 @@ it("lets a guest's popup out of the sandbox, so printing reaches a PDF viewer", 
   // The grant is about the OPENED window; the frame itself gains nothing new.
   expect(sandbox.split(' ')).toContain('allow-popups')
 })
+
+it('grants the frame unload, and nothing else', () => {
+  const { container } = render(
+    <MiniAppFrame
+      app={{
+        id: 'docs',
+        name: 'Документы',
+        description: '',
+        url: 'https://docs.example',
+        origin: 'https://docs.example',
+        icon: AppWindow,
+      }}
+      frameRef={{ current: null }}
+      status="ready"
+      onFrameLoad={() => {}}
+      onRetry={() => {}}
+    />,
+  )
+  // Пустой список лишает кадр обработчика закрытия, а с ним — предупреждения
+  // «есть несохранённые изменения». Редактор документов его ставит.
+  // Всё прочее остаётся запрещённым: это проверяется тем же утверждением.
+  expect(container.querySelector('iframe')?.getAttribute('allow')).toBe('unload')
+})

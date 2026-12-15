@@ -74,7 +74,12 @@ export const MiniAppFrame = ({ app, frameRef, status, onFrameLoad, onRetry }: Mi
       // No referrer and no ambient credentials: the app is identified by its
       // registry entry, not by whatever cookies the browser happens to hold.
       referrerPolicy="no-referrer"
-      allow=""
+      // `unload` is the one grant, and it is not a capability: Chrome gates the
+      // legacy unload handler behind permissions policy, and a denied frame
+      // loses the "you have unsaved changes" prompt on tab close. The document
+      // editor registers one. Nothing is reachable through it — it fires on the
+      // way out — so the rule above ("everything else denied") is unchanged.
+      allow="unload"
       {...credentialless}
     />
     {status !== 'ready' && (
