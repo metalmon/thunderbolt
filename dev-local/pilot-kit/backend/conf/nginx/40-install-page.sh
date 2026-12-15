@@ -20,6 +20,9 @@ for candidate in /etc/nginx/certs/ca.crt.pem /etc/nginx/certs/ca.crt; do
     mkdir -p "$page/ca"
     cp "$candidate" "$page/ca/"
     ca="$page/ca/$(basename "$candidate")"
+    # Тот же корень под ОДНИМ именем — его просит раздел /acp, которому нужно
+    # проверять сертификат демона, а имя файла у площадок разное.
+    cp "$candidate" /etc/nginx/volt-ca.pem
     break
   fi
 done
