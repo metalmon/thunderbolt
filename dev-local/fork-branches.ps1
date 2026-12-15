@@ -60,6 +60,11 @@
 #     still does not do is choosing WHERE a file is saved: that lives on as
 #     `saveFileAs` (fork/additive) plus one seam in the artifact actions
 #     (fork/hooks). The branch ref stays for archaeology; never re-add it.
+#   - fork/server-address anywhere before fork/dev — it owns
+#     src/lib/server-connection.ts alone. It REVERSES an upstream expectation
+#     (upstream pins a schemeless "example.com" as invalid input), so the test
+#     edit travels with it; a rebase that drops the test hunk leaves the suite
+#     red rather than silently losing the fix.
 #   - fork/dev last so local dev/build overrides win.
 
 $ForkBranches = @(
@@ -78,6 +83,10 @@ $ForkBranches = @(
     "fork/miniapp-chrome",
     "fork/hide-integrations",
     "fork/perm-title-interim",
+    # A server address typed without a scheme still connects. Self-contained:
+    # src/lib/server-connection.ts and its test, which no other branch touches,
+    # so its position is free.
+    "fork/server-address",
     # llama.cpp and LM Studio as first-class providers: device-local model rows,
     # the window and reasoning options asked of the server, keyless endpoints.
     # Applied here because its seams (src/ai/fetch.ts, src/acp/built-in-adapter.ts,
