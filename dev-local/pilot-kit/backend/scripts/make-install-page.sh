@@ -29,6 +29,32 @@ self_check() {
 
   grep -q '%20' "$page" || fail 'имя с пробелом не закодировано в ссылке'
 
+  # Корень издателя программ лежит рядом с установщиками и раздаётся как
+  # доверие, а не как программа.
+  printf 'cert' > "$work/files/okta-plus-root.cer"
+  generate "$work/files" "$work/page" ""
+  grep -q 'okta-plus-root.cer' "$page" || fail 'корень издателя не попал на страницу'
+  grep -q 'Корень издателя' "$page" || fail 'корень издателя не назван разделом'
+  # Считаем ссылки, а не строки с именем: имя встречается и в ссылке, и в
+  # подписи к ней — это одна строка раздачи, а не две.
+  grep -c 'href="files/okta-plus-root.cer"' "$page" | grep -qx '1' || fail 'корень издателя задвоился'
+  # Настоящий сертификат — и именно в DER: `.cer` из Windows по умолчанию такой,
+  # а `openssl x509` без подсказки ждёт PEM и молча не считает отпечаток.
+  if command -v openssl >/dev/null 2>&1; then
+    # ⚠ Два обхода Git-Bash на Windows, оба обязательны вместе. Без
+    # `MSYS_NO_PATHCONV` имя `/CN=self-check` превращается в
+    # `C:/Program Files/Git/CN=...` и openssl отвергает его; но с этой
+    # переменной перестают переводиться и ПУТИ, так что `/tmp/...` становится
+    # недостижимым — поэтому заходим в каталог и пишем относительными именами.
+    # На Linux и то и другое просто ничего не меняет.
+    ( cd "$work/files" && MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 \
+        -keyout ../k.pem -out okta-plus-root.cer \
+        -outform DER -days 1 -nodes -subj '/CN=self-check' >/dev/null 2>&1 )
+    generate "$work/files" "$work/page" ""
+    grep -q 'отпечаток' "$page" || fail 'отпечаток DER-сертификата не посчитан'
+  fi
+  rm -f "$work/files/okta-plus-root.cer"
+
   rm "$work/files/Volt_0.1.176_x64-setup.exe"
   generate "$work/files" "$work/page" ""
   grep -q 'Volt_0.1.176_x64-setup.exe' "$page" && fail 'удалённый файл остался в списке'
@@ -50,6 +76,21 @@ fail() {
 # Экранирование того, что идёт в разметку.
 esc() {
   printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g'
+}
+
+# Отметка, по которой сверяют сертификат: отпечаток, если есть openssl.
+# ⚠ `.cer` из Windows по умолчанию в DER, а `openssl x509` ждёт PEM — поэтому
+# вторая попытка с `-inform DER`. Без openssl отпечаток не посчитать: тогда
+# показываем сумму ФАЙЛА и называем её суммой файла, а не отпечатком, — человек
+# будет сверять, и подменять одно другим нельзя.
+cert_mark() {
+  if command -v openssl >/dev/null 2>&1; then
+    for form in PEM DER; do
+      fp="$(openssl x509 -in "$1" -inform "$form" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2 || true)"
+      [ -n "$fp" ] && { printf 'отпечаток %s…' "$(printf '%s' "$fp" | cut -c1-17)"; return; }
+    done
+  fi
+  printf 'сумма файла sha256 %s…' "$(sha256sum "$1" | cut -c1-8)"
 }
 
 # Кодирование имени для ссылки. Побайтно: имена бывают с пробелами и кириллицей,
@@ -163,13 +204,7 @@ generate() {
   ca_block=''
   if [ -n "$ca_file" ] && [ -f "$ca_file" ]; then
     ca_name="$(basename "$ca_file")"
-    if command -v openssl >/dev/null 2>&1; then
-      ca_mark="отпечаток $(openssl x509 -in "$ca_file" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2 | cut -c1-17)…"
-    else
-      # ⚠ Без openssl отпечаток не посчитать. Показываем сумму ФАЙЛА и называем
-      # её суммой файла: человек будет сверять, и назвать её отпечатком нельзя.
-      ca_mark="сумма файла sha256 $(sha256sum "$ca_file" | cut -c1-8)…"
-    fi
+    ca_mark="$(cert_mark "$ca_file")"
     ca_block="    <section>
       <h2>Корень доверия площадки</h2>
       <ul class=\"list\">
@@ -179,6 +214,35 @@ generate() {
         </li>
       </ul>
       <p class=\"note\">В домене его раскладывают групповой политикой — ставить руками на каждой машине не нужно.</p>
+    </section>
+"
+  fi
+
+  # Корень издателя программ: лежит в том же каталоге, что и установщики, —
+  # владелец ключей кладёт его туда же, куда и подписанный выпуск, так что
+  # отдельного монтирования не нужно. В список программ он не попадает: тот
+  # отбирает по расширению и сертификаты отсеивает сам.
+  pub_rows=''
+  pub_list="$(mktemp)"
+  find "$files_dir" -maxdepth 2 -type f \( -name '*.cer' -o -name '*.crt' \) 2>/dev/null | sort > "$pub_list"
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    c_name="$(basename "$c")"
+    pub_rows="$pub_rows        <li class=\"row\">
+          <div><b>Корень издателя программ</b><div class=\"meta\">$(esc "$c_name") · $(human_size "$(wc -c < "$c")") · $(cert_mark "$c")</div></div>
+          <a class=\"btn\" href=\"files/$(urlencode "$c_name")\" download>Скачать</a>
+        </li>
+"
+  done < "$pub_list"
+  rm -f "$pub_list"
+
+  pub_block=''
+  if [ -n "$pub_rows" ]; then
+    pub_block="    <section>
+      <h2>Корень издателя</h2>
+      <ul class=\"list\">
+$pub_rows      </ul>
+      <p class=\"note\">Им подписаны сами установщики. Без него Windows назовёт издателя неизвестным — файл от этого не портится, но предупреждение будет строже. В домене раскладывают групповой политикой; вручную — в «Доверенные корневые центры сертификации» <b>и</b> «Доверенные издатели», оба раза на уровне компьютера, а не учётной записи.</p>
     </section>
 "
   fi
@@ -226,6 +290,7 @@ $(if [ -n "$rows" ]; then printf '%s' "$rows"; else printf '      <li class="emp
   </section>
 
 $ca_block
+$pub_block
   <section>
     <h2>Как поставить</h2>
 
