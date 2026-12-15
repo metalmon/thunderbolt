@@ -1,0 +1,54 @@
+# Край для панелей мини-приложений: то же имя и тот же сертификат, свой порт.
+#
+# ⚠ Порт здесь не небрежность, а граница. Кадр мини-аппа обязан быть
+# кросс-origin по отношению к приложению: на этом держатся и сверка
+# `event.origin` в мосту, и песочница кадра. Путь на 443 дал бы панели тот же
+# источник, что у Вольта, и границу бы снял.
+
+server {
+    listen 3443 ssl;
+    http2 on;
+    server_name ${VOLT_TLS_SERVER_NAME};
+
+    ssl_certificate /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Документы заказчика идут сюда же; умолчание в 1 МБ отвергало бы их
+    # раньше, чем панель увидит запрос.
+    client_max_body_size 100m;
+
+    # ⚠ Запросы панели несут токен личности, и он не помещается в умолчания
+    # nginx: со стороны запроса это 400, со стороны ответа — 502 «upstream sent
+    # too big header». Внешне и то и другое выглядит как «панель сломалась»,
+    # причём только у вошедшего пользователя: без токена те же запросы проходят.
+    large_client_header_buffers 8 32k;
+    proxy_buffer_size 32k;
+    proxy_buffers 8 32k;
+    proxy_busy_buffers_size 64k;
+
+    location / {
+        resolver 127.0.0.11 valid=10s;
+        set $volt_docs "docs";
+        # nosemgrep: generic.nginx.security.dynamic-proxy-host.dynamic-proxy-host
+        # nosemgrep: generic.nginx.security.missing-internal.missing-internal
+        proxy_pass http://$volt_docs:80;
+
+        # ⚠ Именно $http_host, а не $host: $host отбрасывает порт, и сервер
+        # документов строит перенаправления без него — картинки в редакторе
+        # ломаются, а искать это идут в панель. Проверено на стенде.
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        # Редактор держит открытое соединение, пока документ открыт.
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $volt_connection_upgrade;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}
