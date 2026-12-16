@@ -53,6 +53,15 @@ const emailLogoCache = 'public, max-age=3600'
  * @param settings - The backend settings.
  * @param brandingAssets - The branding files downloaded so far.
  */
+/** Split the measured half off the published set, so `/config` carries both, apart. */
+const laneFactsBesideTheSet = ({
+  modelFacts,
+  ...models
+}: Awaited<ReturnType<ReturnType<typeof createDeploymentModelsPayload>>>) => ({
+  modelFacts,
+  defaults: { models },
+})
+
 export const createConfigRoutes = (settings: Settings, brandingAssets: BrandingAssets) => {
   /*
    * Fork: the deployment model set is parsed ONCE, at route construction, and its
@@ -67,6 +76,7 @@ export const createConfigRoutes = (settings: Settings, brandingAssets: BrandingA
   const models = createDeploymentModelsPayload({
     raw: settings.defaultModels,
     version: settings.defaultModelsVersion,
+    laneBaseUrl: settings.managedUpstreamBaseUrl,
   })
 
   return (
@@ -131,7 +141,7 @@ export const createConfigRoutes = (settings: Settings, brandingAssets: BrandingA
         // Fork: the measured half is lifted OUT of the set deliberately — see
         // `modelFacts` in `deployment-window-discovery.ts` for why a live value
         // inside a version-gated set reaches nobody.
-        ...(({ modelFacts, ...set }) => ({ modelFacts, defaults: { models: set } }))(await models()),
+        ...laneFactsBesideTheSet(await models()),
       }))
       // The light logo for emails: the operator's when email clients can show it,
       // else a redirect to the bundled mark.

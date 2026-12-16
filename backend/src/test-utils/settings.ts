@@ -52,6 +52,7 @@ export const createTestSettings = (overrides: Partial<Settings> = {}): Settings 
   powersyncUrl: '',
   miniApps: '',
   defaultModels: '',
+  managedUpstreamBaseUrl: '',
   defaultModelsVersion: '',
   miniAppTokenExpirySeconds: 300,
   powersyncInternalUrl: '',

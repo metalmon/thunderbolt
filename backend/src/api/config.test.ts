@@ -50,16 +50,12 @@ describe('Config Routes', () => {
       expect(body.defaults.models).not.toHaveProperty('modelFacts')
     })
 
-    /*
-     * Live measurements ride BESIDE the versioned set, never inside it: that version is
-     * constant for a build, so a device that already applied the set would never see a
-     * changed `defaults.models`.
-     */
-    it('serves the lane facts at the top level, not inside the versioned set', async () => {
-      const { body } = await fetchConfig(createTestSettings())
+    it('serves an empty set of facts, not a missing field, when the catalog does not parse', async () => {
+      // A client reads an absent field as "an older backend" and keeps what it has; an
+      // empty object is the positive statement "measured nothing". Keep them apart.
+      const { body } = await fetchConfig(createTestSettings({ defaultModels: 'not json' }))
 
       expect(body.modelFacts).toEqual({})
-      expect(body.defaults.models).not.toHaveProperty('modelFacts')
     })
 
     it('always reports e2eeEnabled: true (stale-client compatibility shim)', async () => {
