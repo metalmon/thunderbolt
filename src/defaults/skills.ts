@@ -263,7 +263,7 @@ export const defaultSkillDesign: Skill = {
   name: 'design',
   label: 'Design',
   description:
-    'Load before drawing a page a person will look at — a dashboard, a report, a one-pager, an app screen — and before redrawing one you were asked to improve.',
+    'Load before using render_html to draw a page someone will look at — a dashboard, a report, a one-pager, an app screen — including when you are redrawing one you were asked to improve.',
   instruction: designSkillInstruction,
   enabled: 1,
   pinnedOrder: null,
