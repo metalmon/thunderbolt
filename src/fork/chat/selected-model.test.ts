@@ -12,7 +12,7 @@ import { resolveThreadModel, type ThreadModelReads } from './selected-model'
 // behind "Export named 'getDefaultModelForThread' not found", which names the one
 // export that WAS provided. The reads are injected instead.
 const getDefaultModelForThread = mock(async () => ({ id: 'm1' }) as never)
-const getSelectedModel = mock(async () => ({ id: 'selected' }) as never)
+const getSelectedModel = mock(async (_db?: unknown, _preferredId?: string) => ({ id: 'selected' }) as never)
 const reads = { getDefaultModelForThread, getSelectedModel } as unknown as ThreadModelReads
 
 const db = {} as never
@@ -82,7 +82,7 @@ describe('the deployment preference', () => {
 
     await resolveThreadModel(db, null, reads)
 
-    expect(getSelectedModel.mock.calls[0]?.[1]).toBe('strong')
+    expect(getSelectedModel).toHaveBeenCalledWith(db, 'strong')
   })
 
   it('passes nothing when the deployment published none', async () => {
@@ -91,7 +91,7 @@ describe('the deployment preference', () => {
 
     await resolveThreadModel(db, null, reads)
 
-    expect(getSelectedModel.mock.calls[0]?.[1]).toBeUndefined()
+    expect(getSelectedModel).toHaveBeenCalledWith(db, undefined)
   })
 
   it('does not consult the preference for an existing thread', async () => {
