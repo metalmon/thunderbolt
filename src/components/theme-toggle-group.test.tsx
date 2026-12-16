@@ -74,11 +74,16 @@ describe('ThemeToggleGroup', () => {
     // `system` fallback handed an install with no server whatever Windows was
     // set to — a user who had only ever seen Paper reported the colours as
     // broken, and nothing he chose had changed.
-    it('falls back to the fork theme with no choice and no operator default', () => {
+    it('follows the operating system with no choice and no operator default', () => {
+      // Was the fork's Paper until 16.12.2026. The reasoning for Paper rested on an
+      // install that had lost its server, and /config turns out to be persisted — so
+      // the fallback reaches an install that never connected, where following the OS
+      // is both the platform convention and what the operator here declares anyway.
+      // See `src/fork/theme/default-theme.ts`.
       useLocalSettingsStore.getState().setLocalSetting('theme', null)
       renderGroup()
 
-      expect(screen.getByRole('radio', { name: 'Paper theme' })).toHaveAttribute('data-state', 'on')
+      expect(screen.getByRole('radio', { name: 'System theme' })).toHaveAttribute('data-state', 'on')
     })
   })
 
