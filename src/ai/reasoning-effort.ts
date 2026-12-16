@@ -23,6 +23,8 @@ import {
   type ReasoningEffort,
 } from '@shared/reasoning-effort'
 import { localReasoningCapabilities } from '@/fork/models/reasoning'
+import { laneReasoningCapabilities } from '@/fork/models/lane-reasoning'
+import { useConfigStore } from '@/api/config-store'
 import {
   createReasoningCatalogLoader,
   parseTinfoilReasoningCatalog,
@@ -60,6 +62,12 @@ export const createReasoningCapabilitiesLoader = () => {
     const local = await localReasoningCapabilities(model)
     if (local) {
       return local
+    }
+    // Fork: the deployment's own lane — the server is reachable only by the backend,
+    // so the backend measured it and `/config` carries the answer.
+    const lane = laneReasoningCapabilities(model, useConfigStore.getState().config.modelFacts)
+    if (lane) {
+      return lane
     }
     if (model.provider === 'tinfoil') {
       return (await loadTinfoilCatalog()).get(model.model) ?? noReasoningEffort
