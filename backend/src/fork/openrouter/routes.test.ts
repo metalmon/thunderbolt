@@ -39,6 +39,7 @@ describe('createOpenrouterRoutes', () => {
       freeRpm?: number
       now?: () => number
       auth?: typeof mockAuth
+      streamUsage?: boolean
     } = {},
   ) =>
     new Elysia().use(
@@ -49,6 +50,7 @@ describe('createOpenrouterRoutes', () => {
         baseUrl,
         freeRpm: o.freeRpm ?? 1000,
         now: o.now,
+        streamUsage: o.streamUsage,
       }),
     )
 
@@ -92,6 +94,79 @@ describe('createOpenrouterRoutes', () => {
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit]
     expect(url).toBe(`${baseUrl}/chat/completions`)
     expect((init.headers as Headers).get('authorization')).toBe('Bearer k1')
+  })
+
+  /*
+   * Апстрим просит `usage` сам, из серверного описания модели
+   * (`supportsStreamUsage` в `inference/managed-models.ts`). У этой полосы
+   * описания нет — она пересылает тело клиента как есть, — поэтому то же
+   * правило применяется к телу. Без `stream_options.include_usage` сервер
+   * стримит без `usage`, клиент не пишет размер контекста в ветку чата, и
+   * указатель контекста молчит навсегда.
+   */
+  const sendTo = async (path: string, body: BodyInit, headers: Record<string, string>, streamUsage?: boolean) => {
+    await drain(
+      await build({ streamUsage }).handle(
+        new Request(`http://localhost/openrouter${path}`, { method: 'POST', headers, body }),
+      ),
+    )
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit]
+    return init
+  }
+
+  const sentBody = async (body: unknown, streamUsage?: boolean) => {
+    const init = await sendTo(
+      '/chat/completions',
+      JSON.stringify(body),
+      { 'content-type': 'application/json' },
+      streamUsage,
+    )
+    return JSON.parse(new TextDecoder().decode(init.body as ArrayBuffer))
+  }
+
+  it('asks the upstream for usage on a streaming request', async () => {
+    expect((await sentBody({ model: 'x', messages: [], stream: true })).stream_options).toEqual({
+      include_usage: true,
+    })
+  })
+
+  it('leaves a non-streaming request alone', async () => {
+    expect((await sentBody({ model: 'x', messages: [] })).stream_options).toBeUndefined()
+  })
+
+  it('never overwrites stream options the client set itself', async () => {
+    const body = { model: 'x', messages: [], stream: true, stream_options: { include_usage: false } }
+    expect((await sentBody(body)).stream_options).toEqual({ include_usage: false })
+  })
+
+  it('stays out of the body when the deployment says the upstream has no usage', async () => {
+    expect((await sentBody({ model: 'x', messages: [], stream: true }, false)).stream_options).toBeUndefined()
+  })
+
+  it('touches only chat completions', async () => {
+    const init = await sendTo('/embeddings', JSON.stringify({ input: 'x', stream: true }), {
+      'content-type': 'application/json',
+    })
+    expect(JSON.parse(new TextDecoder().decode(init.body as ArrayBuffer)).stream_options).toBeUndefined()
+  })
+
+  it('forwards a body that is not JSON byte for byte', async () => {
+    const init = await sendTo('/chat/completions', 'not json', { 'content-type': 'text/plain' })
+    expect(new TextDecoder().decode(init.body as ArrayBuffer)).toBe('not json')
+  })
+
+  it('forwards a malformed JSON body rather than failing the request', async () => {
+    const init = await sendTo('/chat/completions', '{ broken', { 'content-type': 'application/json' })
+    expect(new TextDecoder().decode(init.body as ArrayBuffer)).toBe('{ broken')
+  })
+
+  it('drops the inbound content-length when it rewrites the body', async () => {
+    const body = JSON.stringify({ model: 'x', messages: [], stream: true })
+    const init = await sendTo('/chat/completions', body, {
+      'content-type': 'application/json',
+      'content-length': String(body.length),
+    })
+    expect((init.headers as Headers).get('content-length')).toBeNull()
   })
 
   it('rotates to the next key when one returns 429', async () => {
