@@ -77,4 +77,28 @@ describe.each(['light', 'dark'] as const)('%s theme holds up with shadows off', 
   it('gives an input a contour of its own', () => {
     expect(ratio(scope, 'input', 'card')).toBeGreaterThanOrEqual(3)
   })
+
+  it.each(['background', 'card', 'sidebar', 'muted', 'accent'] as const)(
+    'keeps destructive text readable on %s',
+    (surface) => {
+      // Red TEXT, not the red button: error messages, composer alerts, the app
+      // error screen, the fingerprint warning on device approval — 91 files reach
+      // for `text-destructive`. It is the copy a person needs most and the light
+      // theme had it at 2.42:1, which is why this floor exists at all. The button
+      // is the separate pair below.
+      expect(ratio(scope, 'destructive', surface)).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+
+  it('keeps the destructive button legible', () => {
+    expect(ratio(scope, 'destructive-foreground', 'destructive')).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(['background', 'card', 'sidebar'] as const)('makes the focus ring visible on %s', (surface) => {
+    // WCAG 1.4.11 again: the focus indicator is how a person navigating by keyboard
+    // knows where they are. ⚠ The ring must be used at FULL strength — the global
+    // rule in index.css once drew it at 50% alpha, which halved a 9.87:1 token to
+    // 2.80:1 on screen and made the floor meaningless.
+    expect(ratio(scope, 'ring', surface)).toBeGreaterThanOrEqual(3)
+  })
 })

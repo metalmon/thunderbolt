@@ -124,8 +124,11 @@
   --color-brand-muted: #bd3778;
   --color-brand-2-muted: #ad681f;
   --color-brand-foreground: #faf8f5;
-  --color-destructive: #ff5f5f;
-  --color-destructive-foreground: #262120;
+  /* Красный ТЕКСТ, а не только заливка кнопки: ошибки, предупреждения композера,
+     экран падения. При #ff5f5f он давал 2,42:1 на фоне — нечитаемо. Затвор на
+     пороги: src/fork/theme/contrast.test.ts. */
+  --color-destructive: #a8342a;
+  --color-destructive-foreground: #faf6ee;
   --color-success: oklch(0.627 0.17 149.214);
   --color-success-foreground: oklch(0.985 0 0);
   --color-warning: oklch(0.769 0.171 70.67);
@@ -478,7 +481,7 @@
   --color-brand-muted: #bd3778;
   --color-brand-2-muted: #ad681f;
   --color-brand-foreground: #faf8f5;
-  --color-destructive: #ff5f5f;
+  --color-destructive: #ff7b7b;
   --color-destructive-foreground: #252220;
   --color-success: oklch(0.696 0.17 162.48);
   --color-success-foreground: oklch(0.985 0 0);
@@ -802,7 +805,9 @@
 @layer base {
   * {
     border-color: var(--color-border);
-    outline-color: oklch(from var(--color-ring) l c h / 0.5);
+    /* ⚠ В полную силу. Прежняя половинная прозрачность опускала кольцо до 2,80:1
+       в светлой теме и 2,23:1 в тёмной — ниже порога 1.4.11 для индикатора. */
+    outline-color: var(--color-ring);
   }
   body {
     background-color: var(--color-background);
