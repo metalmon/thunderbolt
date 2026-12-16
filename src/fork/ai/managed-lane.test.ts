@@ -3,6 +3,8 @@
 
 import { describe, expect, test } from 'bun:test'
 
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+
 import { managedLaneBaseUrl, managedLaneProviderName } from './managed-lane'
 
 describe('managedLaneBaseUrl', () => {
@@ -27,12 +29,18 @@ describe('managedLaneBaseUrl', () => {
  * `volt-managed` and `managed`, so a chosen reasoning effort was dropped on the floor
  * with no error at either end: the selector drew, and nothing reached the server.
  */
-describe('the lane name provider options are keyed on', () => {
-  test('matches the provider value a lane row carries', () => {
-    expect(`${managedLaneProviderName}.chat`.split('.')[0]).toBe('managed')
+describe('the key provider options actually arrive under', () => {
+  /** The SDK's own derivation, read off a real provider rather than restated here. */
+  const optionsKey = (name: string): string =>
+    createOpenAICompatible({ name, baseURL: 'https://example.invalid/v1' })('m').provider.split('.')[0]
+
+  test('is the provider value a lane row carries', () => {
+    // `fetch.ts` keys provider options on `model.provider`, which for a lane row is
+    // `managed`. If these two ever disagree the options are dropped in silence.
+    expect(optionsKey(managedLaneProviderName)).toBe('managed')
   })
 
-  test('the old name would not have matched, which is what made the selector dead', () => {
-    expect('volt-managed.chat'.split('.')[0]).not.toBe('managed')
+  test('would not have been, under the old name', () => {
+    expect(optionsKey('volt-managed')).not.toBe('managed')
   })
 })
