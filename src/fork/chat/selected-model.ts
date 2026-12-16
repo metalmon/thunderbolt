@@ -38,8 +38,10 @@ export const resolveThreadModel = async (
    * here, not in the DAL: the DAL has no business reaching into a store, and this is
    * the one place both reads pass through.
    *
-   * Only the new-chat path consults it. An existing thread already recorded which
-   * model it opened with, and a deployment changing its mind must not rewrite history.
+   * Both paths carry it. An existing thread keeps the model it recorded — the name
+   * reaches only the DAL's fallback, which a thread hits when its own model is gone
+   * (retired by the operator, or its key never reached this device). A deployment
+   * changing its mind still cannot rewrite a thread that has a model of its own.
    *
    * The store is read without React (`getState`) because this is a plain async
    * function called from hydration — the same shape `src/ai/reasoning-effort.ts` uses.
@@ -49,7 +51,7 @@ export const resolveThreadModel = async (
   try {
     return threadId === null
       ? await reads.getSelectedModel(db, preferredId)
-      : await reads.getDefaultModelForThread(db, threadId)
+      : await reads.getDefaultModelForThread(db, threadId, preferredId)
   } catch (error) {
     if (error instanceof Error && error.message === 'No system model found') {
       return null

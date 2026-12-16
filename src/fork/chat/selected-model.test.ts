@@ -11,7 +11,7 @@ import { resolveThreadModel, type ThreadModelReads } from './selected-model'
 // files whenever the directory was run as a whole — and it hid the real problem
 // behind "Export named 'getDefaultModelForThread' not found", which names the one
 // export that WAS provided. The reads are injected instead.
-const getDefaultModelForThread = mock(async () => ({ id: 'm1' }) as never)
+const getDefaultModelForThread = mock(async (_db?: unknown, _threadId?: string, _preferredId?: string) => ({ id: 'm1' }) as never)
 const getSelectedModel = mock(async (_db?: unknown, _preferredId?: string) => ({ id: 'selected' }) as never)
 const reads = { getDefaultModelForThread, getSelectedModel } as unknown as ThreadModelReads
 
@@ -94,13 +94,17 @@ describe('the deployment preference', () => {
     expect(getSelectedModel).toHaveBeenCalledWith(db, undefined)
   })
 
-  it('does not consult the preference for an existing thread', async () => {
+  /* An existing thread keeps the model it recorded — the preference reaches only the
+   * fallback inside the DAL, for a thread whose own model is gone. The seam therefore
+   * carries the name down this path too; it is the DAL that decides it changes nothing
+   * while the thread still has a model of its own. */
+  it('carries the preference down for an existing thread as well', async () => {
     ready()
     publish('strong')
 
     await resolveThreadModel(db, 't1', reads)
 
     expect(getSelectedModel).not.toHaveBeenCalled()
-    expect(getDefaultModelForThread).toHaveBeenCalled()
+    expect(getDefaultModelForThread).toHaveBeenCalledWith(db, 't1', 'strong')
   })
 })
