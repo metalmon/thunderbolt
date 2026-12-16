@@ -102,6 +102,70 @@ describe('Models DAL', () => {
     })
   })
 
+  /*
+   * The deployment names its default model, and that name has to beat alphabetical
+   * order. Before this, the tiebreaker compared against a constant baked into the
+   * build — the id of an OpenRouter model this fork does not ship — so it never
+   * matched and the weakest model won on name alone.
+   */
+  describe('getSelectedModel with a deployment preference', () => {
+    const twoSystemModels = async () => {
+      const db = getDb()
+      const weakId = uuidv7()
+      const strongId = uuidv7()
+      // `Qwen3.5 9B` sorts before `Qwen4 35B-A3B`: the fourth character is 3 against 4.
+      await db.insert(modelsTable).values({
+        id: weakId,
+        provider: 'managed',
+        name: 'Qwen3.5 9B',
+        model: 'qwen3.5-9b',
+        isSystem: 1,
+        enabled: 1,
+      })
+      await db.insert(modelsTable).values({
+        id: strongId,
+        provider: 'managed',
+        name: 'Qwen4 35B-A3B',
+        model: 'qwen4-35b-a3b',
+        isSystem: 1,
+        enabled: 1,
+      })
+      return { weakId, strongId }
+    }
+
+    it('takes the named model even when another sorts first', async () => {
+      const { strongId } = await twoSystemModels()
+
+      expect((await getSelectedModel(getDb(), strongId)).id).toBe(strongId)
+    })
+
+    it('falls back to name order without a preference', async () => {
+      const { weakId } = await twoSystemModels()
+
+      expect((await getSelectedModel(getDb())).id).toBe(weakId)
+    })
+
+    it('falls back to name order when the preference names a row that is not there', async () => {
+      const { weakId } = await twoSystemModels()
+
+      expect((await getSelectedModel(getDb(), uuidv7())).id).toBe(weakId)
+    })
+
+    it('falls back to name order when the preferred row is disabled', async () => {
+      const { weakId, strongId } = await twoSystemModels()
+      await getDb().update(modelsTable).set({ enabled: 0 }).where(eq(modelsTable.id, strongId))
+
+      expect((await getSelectedModel(getDb(), strongId)).id).toBe(weakId)
+    })
+
+    it('keeps the human choice above the preference', async () => {
+      const { weakId, strongId } = await twoSystemModels()
+      await updateSettings(getDb(), { selected_model: weakId })
+
+      expect((await getSelectedModel(getDb(), strongId)).id).toBe(weakId)
+    })
+  })
+
   describe('getSelectedModel', () => {
     it('should return system model when no selected_model setting exists', async () => {
       const db = getDb()
