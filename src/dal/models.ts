@@ -172,7 +172,7 @@ export const getModelReasoningEffortQuery = (db: AnyDrizzleDatabase, id: string)
  * Use with PowerSync's toCompilableQuery, or await the result to execute.
  * Returns the selected model if it exists and is enabled; otherwise the system model.
  */
-export const getSelectedModelQuery = (db: AnyDrizzleDatabase) => {
+export const getSelectedModelQuery = (db: AnyDrizzleDatabase, preferredId: string = defaultModelId) => {
   const standalone = usesLocalProviders()
   const query = selectModelsWithSecrets(db)
     .leftJoin(
@@ -196,7 +196,13 @@ export const getSelectedModelQuery = (db: AnyDrizzleDatabase) => {
         ? [sql`CASE WHEN ${standaloneModelCondition} AND ${modelsTable.enabled} = 1 THEN 0 ELSE 1 END`]
         : []),
       sql`CASE WHEN ${settingsTable.value} IS NOT NULL THEN 0 ELSE 1 END`,
-      desc(eq(modelsTable.id, defaultModelId)),
+      /* Fork: the deployment names its own default and `/config` carries the name, so
+       * the preference is an argument rather than a constant compiled into the build.
+       * The bundled constant stays as the default, which keeps upstream and the
+       * standalone build behaving exactly as before — on this fork it names a model
+       * the empty bundled catalog does not contain, so it simply never matches and
+       * the pick falls through to name order, as it always did. */
+      desc(eq(modelsTable.id, preferredId)),
       modelsTable.name,
     )
     .limit(1)
@@ -224,8 +230,8 @@ export const getSystemModel = async (db: AnyDrizzleDatabase): Promise<Model | nu
  * Gets the currently selected model or falls back to the system default model
  * If the selected model is disabled, automatically falls back to system model
  */
-export const getSelectedModel = async (db: AnyDrizzleDatabase): Promise<Model> => {
-  const result = await getSelectedModelQuery(db).all()
+export const getSelectedModel = async (db: AnyDrizzleDatabase, preferredId?: string): Promise<Model> => {
+  const result = await getSelectedModelQuery(db, preferredId).all()
   const row = result[0]
   if (!row) {
     throw new Error('No system model found')
