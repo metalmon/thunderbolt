@@ -50,10 +50,10 @@ const run = async (script: (socket: FakeSocket) => void, timeoutMs = 50) => {
   return promise
 }
 
-const initializeResult = (agents: unknown) => ({
+const initializeResult = (agents: unknown, brand = 'volt') => ({
   jsonrpc: '2.0',
   id: 1,
-  result: { protocolVersion: 1, _meta: { zeroclaw: { agents } } },
+  result: { protocolVersion: 1, _meta: { [brand]: { agents } } },
 })
 
 describe('fetchVoltdRoster', () => {
@@ -77,6 +77,29 @@ describe('fetchVoltdRoster', () => {
       { alias: 'crm_bot', displayName: 'CRM', isDefault: true },
       { alias: 'payroll_bot', displayName: null, isDefault: false },
     ])
+  })
+
+  // The gateway's brand is not a contract. Its 0.9.0 rebrand replaced every
+  // `zeroclaw` literal with `volt`, the key included, and the roster read as
+  // empty with no error on either side — so the reader goes by shape now.
+  it.each(['volt', 'zeroclaw', 'whatever-it-is-called-next'])('reads the roster under _meta.%s', async (brand) => {
+    const roster = await run((socket) =>
+      socket.onmessage?.(message(initializeResult([{ alias: 'ocr', display_name: 'OCR' }], brand))),
+    )
+    expect(roster).toEqual([{ alias: 'ocr', displayName: 'OCR', isDefault: false }])
+  })
+
+  it('finds the roster beside unrelated _meta entries', async () => {
+    const roster = await run((socket) =>
+      socket.onmessage?.(
+        message({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { _meta: { telemetry: { enabled: true }, volt: { agents: [{ alias: 'avk' }] } } },
+        }),
+      ),
+    )
+    expect(roster.map((a) => a.alias)).toEqual(['avk'])
   })
 
   it('treats a gateway with no agent catalogue as an empty roster, not a failure', async () => {
