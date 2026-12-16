@@ -138,6 +138,15 @@ jobs:
           # layer of ours was built. Google's pull-through cache serves the
           # same image and does not count against that limit.
           driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          # And the same for every base image a Dockerfile names. `FROM oven/bun`
+          # and `FROM nginxinc/nginx-unprivileged` are Docker Hub pulls too, and
+          # they failed on the very next step once buildkit itself came from the
+          # mirror. A registry mirror fixes all of them at once and leaves the
+          # Dockerfiles — upstream's — untouched; digests are still verified, only
+          # the source of the bytes changes.
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       # -- Build and push Docker images --
       # Production builds (those that publish :latest) never use a layer cache, so every
