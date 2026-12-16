@@ -36,6 +36,8 @@ import type { Auth } from '@/auth/elysia-plugin'
 import { safeErrorHandler } from '@/middleware/error-handling'
 import type { User } from '@shared/types/auth'
 import type { ObservabilityRecorder } from '@/proxy/observability'
+import { createStandaloneLogger } from '@/config/logger'
+import { getSettings } from '@/config/settings'
 import { Elysia, type AnyElysia } from 'elysia'
 import { createVoltdAgentProvider } from './provider'
 import { createVoltdRelayRoutes } from './relay'
@@ -61,10 +63,39 @@ export type CreateVoltdRoutesOptions = {
  *
  * @param options - auth plugin, gateway URL, plus test seams
  */
+/**
+ * Why voltd is off, or null when being off is a deliberate state.
+ *
+ * ⚠ Everything voltd hangs off one `if` on the signing keys: the issuer surface
+ * and, because the registration is a side effect of building these routes, the
+ * agent provider with it. Without the provider `/v1/agents` still answers 200
+ * with an empty list — and that answer DELETES the agent rows on every device.
+ *
+ * 16.12 a `docker compose` run naming only the base file dropped the overlay
+ * that carries VOLTD_JWT_PRIVATE_KEY_FILE and mounts the keys. The gateway was
+ * healthy and its roster held four agents; the deployment lost them without a
+ * word in any log at either end.
+ *
+ * A gateway named without keys is half-configured and says so. Keys without a
+ * gateway is not a fault: serving the issuer surface alone is a legitimate way
+ * to run, and so is having neither.
+ */
+export const voltdDisabledReason = ({ hasKeys, gatewayUrl }: { hasKeys: boolean; gatewayUrl: string }): string | null =>
+  !hasKeys && gatewayUrl.trim()
+    ? `VOLTD_URL names a gateway but no signing key is configured, so no agents will be offered and any already on a device will be removed. Set VOLTD_JWT_PRIVATE_KEY_FILE and VOLTD_JWT_PUBLIC_KEY_FILE (scripts/gen-voltd-keys writes both; the compose overlay mounts them).`
+    : null
+
 export const createVoltdRoutes = async (options: CreateVoltdRoutesOptions): Promise<AnyElysia> => {
   const base = new Elysia({ name: 'voltd-routes' }).onError(safeErrorHandler)
   const config = options.config === undefined ? readVoltdTokenConfig() : options.config
-  if (!config && !options.service) return base
+  if (!config && !options.service) {
+    const reason = voltdDisabledReason({
+      hasKeys: false,
+      gatewayUrl: options.gatewayUrl ?? process.env.VOLTD_URL ?? '',
+    })
+    if (reason) createStandaloneLogger(getSettings()).warn({}, `voltd is disabled: ${reason}`)
+    return base
+  }
 
   const service = options.service ?? (await createVoltdTokenService(config as VoltdTokenConfig))
   const gatewayUrl = options.gatewayUrl ?? process.env.VOLTD_URL ?? ''

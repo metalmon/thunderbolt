@@ -13,7 +13,7 @@ import { getRegisteredProviders, resetAgentProvidersForTesting } from '@/agents/
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { Elysia } from 'elysia'
 import { exportPKCS8, exportSPKI, generateKeyPair } from 'jose'
-import { createVoltdRoutes } from './routes'
+import { createVoltdRoutes, voltdDisabledReason } from './routes'
 import { voltdMaxTokenTtlSeconds, type VoltdTokenConfig } from './token'
 
 const keys = await generateKeyPair('ES256', { extractable: true })
@@ -92,5 +92,38 @@ describe('voltd issuer routes', () => {
   it('registers no provider for a cleartext gateway outside loopback', async () => {
     await buildApp({}, 'ws://gateway.internal:8443/acp')
     expect(getRegisteredProviders()).toHaveLength(0)
+  })
+})
+
+/*
+ * ⚠ Everything voltd — the issuer surface AND the agent provider — hangs off one
+ * `if` on the signing keys. Lose the keys and the deployment keeps answering
+ * `/v1/agents` with 200 and an empty list, which DELETES the agent rows on every
+ * device. Nothing said a word.
+ *
+ * 16.12 that is exactly what happened on the stand: a `docker compose` run that
+ * named only the base file dropped the overlay carrying
+ * VOLTD_JWT_PRIVATE_KEY_FILE and the key mount. The gateway was healthy, its
+ * roster held four agents, and three people looked in the wrong places for an
+ * afternoon.
+ *
+ * A gateway URL without keys is a half-configured deployment, and that is worth
+ * saying out loud. Keys without a URL is not: the issuer surface alone is a
+ * legitimate way to run.
+ */
+describe('voltdDisabledReason', () => {
+  it('says nothing when both the keys and the gateway are configured', () => {
+    expect(voltdDisabledReason({ hasKeys: true, gatewayUrl: 'wss://g/acp' })).toBeNull()
+  })
+
+  it('says nothing when neither is configured — voltd is simply off here', () => {
+    expect(voltdDisabledReason({ hasKeys: false, gatewayUrl: '' })).toBeNull()
+  })
+
+  it('complains when a gateway is named but the signing keys are missing', () => {
+    const reason = voltdDisabledReason({ hasKeys: false, gatewayUrl: 'wss://g/acp' })
+
+    expect(reason).toContain('VOLTD_JWT_PRIVATE_KEY_FILE')
+    expect(reason).toContain('agents')
   })
 })
