@@ -17,7 +17,10 @@
         font-family: ui-sans-serif, system-ui, sans-serif;
         background: #f5f2ee;
         color: #262120;
-        --muted: #7f7870;
+        /* 4,7:1 на фоне #f5f2ee. Прежний #7f7870 давал 3,9 — ниже порога AA
+           для основного текста, а этим цветом набрана единственная строка,
+           которую человек здесь читает. */
+        --muted: #736b63;
       }
       * {
         box-sizing: border-box;
