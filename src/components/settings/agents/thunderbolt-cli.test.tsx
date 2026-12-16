@@ -102,10 +102,9 @@ describe('ThunderboltCliDetail', () => {
     renderDetail({ isTauriEnv: false })
 
     const guideLink = screen.getByRole('link', { name: /view install guide/i })
-    expect(guideLink).toHaveAttribute(
-      'href',
-      'https://github.com/thunderbird/thunderbolt/blob/main/cli/README.md#install',
-    )
+    // Fork: the guide lives on our own site. Upstream's GitHub link opens nothing
+    // inside a closed perimeter and names Thunderbird where the product says «Вольт».
+    expect(guideLink).toHaveAttribute('href', 'https://oktaplus.ru/')
     expect(guideLink).toHaveAttribute('target', '_blank')
     expect(guideLink).toHaveAttribute('rel', 'noopener noreferrer')
     expect(screen.getByText('Use Thunderbolt from the command line.')).toBeInTheDocument()
