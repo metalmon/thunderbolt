@@ -6,7 +6,7 @@
  * Asks a voltd gateway which agents the bearer of a token may use.
  *
  * voltd answers this in the ACP `initialize` result, under
- * `_meta.zeroclaw.agents` — so one request/response is the whole exchange. We
+ * `_meta.<vendor>.agents` — so one request/response is the whole exchange. We
  * open the socket, send one frame, read one frame and close; no ACP session is
  * ever started here, which is why this does not build a `ClientSideConnection`
  * from the SDK (that wants a duplex stream and a full client implementation for
@@ -17,7 +17,7 @@
 import { PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
 import { buildAgentSubprotocols } from '@shared/zeroclaw-acp'
 
-/** One entry of voltd's roster, as it appears in `_meta.zeroclaw.agents`. */
+/** One entry of voltd's roster, as it appears under `_meta.<vendor>.agents`. */
 export type VoltdRosterAgent = {
   alias: string
   displayName: string | null
@@ -122,11 +122,22 @@ const parseFrame = (data: unknown): JsonRpcFrame | null => {
  * `_meta` entirely (an older build, or one with no agent catalogue): that is an
  * empty roster, not a malformed answer.
  *
+ * The roster is found by SHAPE — the first `_meta` entry carrying an `agents`
+ * array — and not by the vendor key that wraps it. That key is a bare string
+ * literal in the gateway's source, so its 0.9.0 rebrand moved the roster from
+ * `_meta.zeroclaw.agents` to `_meta.volt.agents` along with every other
+ * occurrence of the old name. Reading a fixed key turned that into the worst
+ * kind of failure: the handshake succeeded, the principal resolved, the answer
+ * came back 200, and the user simply had no agents, with nothing logged at
+ * either end. Going by shape also keeps older gateways working.
+ *
  * @param result - the `initialize` result object
  */
 const readRoster = (result: unknown): VoltdRosterAgent[] => {
-  const meta = (result as { _meta?: { zeroclaw?: { agents?: unknown } } } | null | undefined)?._meta
-  const agents = meta?.zeroclaw?.agents
+  const meta = (result as { _meta?: Record<string, unknown> } | null | undefined)?._meta
+  const agents = Object.values(meta ?? {})
+    .map((entry) => (entry as { agents?: unknown } | null)?.agents)
+    .find((candidate) => Array.isArray(candidate))
   if (!Array.isArray(agents)) return []
 
   return agents.flatMap((entry): VoltdRosterAgent[] => {
