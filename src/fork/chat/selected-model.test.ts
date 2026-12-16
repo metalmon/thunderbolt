@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { useConfigStore } from '@/api/config-store'
 import { resolveThreadModel, type ThreadModelReads } from './selected-model'
 
 // No `mock.module`. It is process-wide in bun and never undone, so stubbing the
@@ -51,5 +52,55 @@ describe('resolveThreadModel', () => {
   it('returns null for an empty catalog on the null-thread path too', async () => {
     getSelectedModel.mockRejectedValue(new Error('No system model found'))
     expect(await resolveThreadModel(db, null, reads)).toBeNull()
+  })
+})
+
+describe('the deployment preference', () => {
+  /*
+   * `/config` names the deployment's default model. Nothing read it before, so the
+   * pick fell through to alphabetical order and a two-model deployment handed every
+   * new user the weaker one. The seam carries the name down; it does not decide
+   * anything itself.
+   */
+  /* ⚠ `beforeEach` clears CALLS, not implementations, and earlier cases leave these
+   * mocks rejecting. Each case below states what it wants the reads to do. */
+  const ready = () => {
+    getDefaultModelForThread.mockResolvedValue({ id: 'm1' } as never)
+    getSelectedModel.mockResolvedValue({ id: 'selected' } as never)
+  }
+
+  const publish = (defaultModelId: string | undefined) =>
+    useConfigStore.setState({
+      config: defaultModelId
+        ? ({ defaults: { models: { defaultModelId, version: 1, data: [] } } } as never)
+        : ({} as never),
+    })
+
+  it('passes the published preference down for a new chat', async () => {
+    ready()
+    publish('strong')
+
+    await resolveThreadModel(db, null, reads)
+
+    expect(getSelectedModel.mock.calls[0]?.[1]).toBe('strong')
+  })
+
+  it('passes nothing when the deployment published none', async () => {
+    ready()
+    publish(undefined)
+
+    await resolveThreadModel(db, null, reads)
+
+    expect(getSelectedModel.mock.calls[0]?.[1]).toBeUndefined()
+  })
+
+  it('does not consult the preference for an existing thread', async () => {
+    ready()
+    publish('strong')
+
+    await resolveThreadModel(db, 't1', reads)
+
+    expect(getSelectedModel).not.toHaveBeenCalled()
+    expect(getDefaultModelForThread).toHaveBeenCalled()
   })
 })
