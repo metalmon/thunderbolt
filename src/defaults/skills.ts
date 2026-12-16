@@ -266,7 +266,7 @@ export const defaultSkillFileSearch: Skill = {
   name: 'file-search',
   label: 'File search',
   description:
-    'Use this skill whenever the answer could be in the folders the user opened for file search on this computer. It explains how to search them, how to read a path#n reference, and that a claim must be quoted from a chunk actually read.',
+    'Load before using the files_* tools to answer from the folders opened for file search on this computer, including when asked to find, quote or hand over a file.',
   instruction: fileSearchSkillInstruction,
   enabled: 1,
   pinnedOrder: null,
@@ -455,4 +455,4 @@ export const defaultSkills: ReadonlyArray<Skill> = [
  * The paired snapshot test in `skills.test.ts` fails on any change to this
  * file's defaults without a matching version bump.
  */
-export const defaultSkillsVersion = 14
+export const defaultSkillsVersion = 15
