@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from 'bun:test'
 
-import { managedLaneBaseUrl } from './managed-lane'
+import { managedLaneBaseUrl, managedLaneProviderName } from './managed-lane'
 
 describe('managedLaneBaseUrl', () => {
   test('desktop carries an absolute cloudUrl through', () => {
@@ -18,5 +18,21 @@ describe('managedLaneBaseUrl', () => {
 
   test('the legacy path stays reachable for clients installed before the rename', () => {
     expect(managedLaneBaseUrl('https://x/v1', 'openrouter', 'https://x')).toBe('https://x/v1/openrouter')
+  })
+})
+
+/*
+ * The SDK keys provider options on `config.provider.split('.')[0]`, while the app keys
+ * them on `model.provider` — which for a lane row is `managed`. The two were
+ * `volt-managed` and `managed`, so a chosen reasoning effort was dropped on the floor
+ * with no error at either end: the selector drew, and nothing reached the server.
+ */
+describe('the lane name provider options are keyed on', () => {
+  test('matches the provider value a lane row carries', () => {
+    expect(`${managedLaneProviderName}.chat`.split('.')[0]).toBe('managed')
+  })
+
+  test('the old name would not have matched, which is what made the selector dead', () => {
+    expect('volt-managed.chat'.split('.')[0]).not.toBe('managed')
   })
 })

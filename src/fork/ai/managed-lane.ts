@@ -70,10 +70,21 @@ const laneFetch = (sso: boolean, token: string | null): typeof fetch =>
     { preconnect: fetch.preconnect },
   )
 
+/**
+ * The provider name the lane registers under.
+ *
+ * ⚠⚠ It must equal the `provider` value a lane row carries (`managed`), and not for
+ * tidiness: the AI SDK keys provider options on `config.provider.split('.')[0]`, while
+ * the app keys them on `model.provider`. While this read `volt-managed`, every chosen
+ * reasoning effort was dropped between the two with no error at either end — the
+ * selector drew and nothing reached the server.
+ */
+export const managedLaneProviderName = 'managed'
+
 /** The language model for a managed-lane row. */
 export const createManagedLaneModel = (model: string, path: ManagedLanePath = 'managed') => {
   const lane = createOpenAICompatible({
-    name: 'volt-managed',
+    name: managedLaneProviderName,
     baseURL: managedLaneBaseUrl(getLocalSetting('cloudUrl'), path, window.location.origin),
     // The SDK insists on a key; the real one never leaves the server.
     apiKey: 'volt-managed',
