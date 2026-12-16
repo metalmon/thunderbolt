@@ -133,6 +133,15 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # Fork: buildkit itself comes from a mirror, not from Docker Hub. The
+          # hosted runners share outbound addresses, so an anonymous pull of
+          # `docker.io/moby/buildkit` hits the hub's rate limit whenever the
+          # neighbours have been busy — three runs in a row died here on
+          # 16.12 with 429 and "authentication required", before a single
+          # layer of ours was built. Google's pull-through cache serves the
+          # same image and does not count against that limit.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
       # -- Build and push Docker images --
       # Production builds (those that publish :latest) never use a layer cache, so every
