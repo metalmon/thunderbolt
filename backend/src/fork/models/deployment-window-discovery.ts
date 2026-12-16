@@ -223,12 +223,26 @@ export const createLaneFacts = (probe: WindowProbe = fetchJson, now: () => numbe
             .map((entry) => (typeof entry === 'object' && entry !== null ? (entry as { id?: unknown }).id : undefined))
             .filter((id): id is string => typeof id === 'string'),
         )
+        /* Asked all at once and guarded one by one. `autoload=false` lets an unloaded
+         * model refuse while its neighbours answer, so one refusal must not void the
+         * set; and sequential probes would make `/config` — unauthenticated, on the
+         * boot path — wait the timeout once per model rather than once in total. */
         const found = new Map<string, Measured>()
-        for (const model of models) {
-          if (!served.has(model)) continue
-          const url = `${laneRoot(baseUrl)}/props?model=${encodeURIComponent(model)}&autoload=false`
-          found.set(model, readProps(await probe(url)))
-        }
+        await Promise.all(
+          models
+            .filter((model) => served.has(model))
+            .map(async (model) => {
+              const url = `${laneRoot(baseUrl)}/props?model=${encodeURIComponent(model)}&autoload=false`
+              try {
+                found.set(model, readProps(await probe(url)))
+              } catch (error) {
+                console.warn(
+                  `[models] Could not read properties of ${model}: ${error instanceof Error ? error.message : error}`,
+                )
+                found.set(model, { contextWindow: null, reasoningEfforts: [] })
+              }
+            }),
+        )
         return found
       } catch (error) {
         /* Cached as a failure for the full period, exactly as the neighbour caches one:
@@ -325,10 +339,12 @@ export const createDeploymentModelsPayload = ({
   const deployment = parseDeploymentModels({ raw, version, bundledVersion })
   const discover = createWindowDiscovery(probe)
   const facts = createLaneFacts(probe)
-  const lane = (laneBaseUrl ?? process.env.MANAGED_UPSTREAM_BASE_URL ?? process.env.OPENROUTER_BASE_URL ?? '').replace(
-    /\/$/,
-    '',
-  )
+  /* The address is deployment configuration and arrives from settings. Reading the
+   * environment here as well would give this module an address nobody passed it: a
+   * fixture with a `managed` row would fire a real request at whatever the developer's
+   * .env holds, and the legacy OpenRouter fallback would aim the props probe at
+   * openrouter.ai. With no address it is inert, which is the right default. */
+  const lane = (laneBaseUrl ?? '').replace(/\/$/, '')
   const bundled: DeploymentModelsPayload = {
     version: defaultModelsVersion,
     defaultModelId,

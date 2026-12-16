@@ -360,6 +360,38 @@ describe('createLaneFacts', () => {
     expect(after.contextWindow).toBe(4096)
   })
 
+  it('keeps the models whose properties answered when one of them fails', async () => {
+    // `autoload=false` means an unloaded model can refuse while its neighbours answer;
+    // one refusal must not void the whole set.
+    const probe = async (url: string) => {
+      if (url.endsWith('/models')) return { data: [{ id: 'good' }, { id: 'bad' }] }
+      if (url.includes('model=bad')) throw new Error('not loaded')
+      return props(4096, ['high'])
+    }
+
+    const facts = await createLaneFacts(probe)(lane, laneRows(['row-good', 'good'], ['row-bad', 'bad']))
+
+    expect(facts['row-good']).toMatchObject({ present: true, contextWindow: 4096 })
+    expect(facts['row-bad']).toMatchObject({ present: true, contextWindow: null, reasoningEfforts: [] })
+  })
+
+  it('asks for every model at once, not one after another', async () => {
+    let open = 0
+    let peak = 0
+    const probe = async (url: string) => {
+      if (url.endsWith('/models')) return { data: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }
+      open += 1
+      peak = Math.max(peak, open)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      open -= 1
+      return props(1024)
+    }
+
+    await createLaneFacts(probe)(lane, laneRows(['r-a', 'a'], ['r-b', 'b'], ['r-c', 'c']))
+
+    expect(peak).toBeGreaterThan(1)
+  })
+
   it('publishes nothing and throws nothing when the endpoint is unreachable', async () => {
     const facts = await createLaneFacts(async () => {
       throw new Error('down')
@@ -412,6 +444,23 @@ describe('createDeploymentModelsPayload — facts', () => {
     })()
 
     expect(payload.modelFacts['row-1']).toMatchObject({ present: true, contextWindow: 262144 })
+  })
+
+  it('reaches for no address of its own when the caller named none', async () => {
+    // The lane's address is deployment configuration and arrives from settings. Reading
+    // it here as well would mean a fixture with a `managed` row firing a real request at
+    // whatever the developer's .env happens to hold — and the legacy OpenRouter fallback
+    // would have aimed the props probe at openrouter.ai.
+    let asked = 0
+    const counting = async () => {
+      asked += 1
+      return { data: [] }
+    }
+
+    const payload = await createDeploymentModelsPayload({ raw, version: '', probe: counting })()
+
+    expect(payload.modelFacts).toEqual({})
+    expect(asked).toBe(0)
   })
 
   it('publishes an empty set of facts when no catalog was declared', async () => {
