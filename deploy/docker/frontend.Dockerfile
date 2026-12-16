@@ -39,9 +39,12 @@ ARG VITE_AUTH_MODE="sso"
 # ORG_ESCROW_ENABLED is switched on server-side — see
 # docs/self-hosting/configuration.md#organizational-key-escrow.
 ARG VITE_ORG_ESCROW_PUBLIC_KEY=""
+# Fork: see src/fork/cli-agent/cli-agent-enabled.ts — hidden unless turned back on.
+ARG VITE_CLI_AGENT_ENABLED="false"
 ENV VITE_THUNDERBOLT_CLOUD_URL=$VITE_THUNDERBOLT_CLOUD_URL
 ENV VITE_AUTH_MODE=$VITE_AUTH_MODE
 ENV VITE_ORG_ESCROW_PUBLIC_KEY=$VITE_ORG_ESCROW_PUBLIC_KEY
+ENV VITE_CLI_AGENT_ENABLED=$VITE_CLI_AGENT_ENABLED
 
 RUN bunx vite build && \
     find dist -name '*.map' -delete

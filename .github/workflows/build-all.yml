@@ -200,6 +200,11 @@ jobs:
           NO_STRIP: true
           VITE_THUNDERBOLT_CLOUD_URL: ${{ inputs.backend_url }}
           VITE_UPDATER_ENABLED: ${{ vars.VITE_UPDATER_ENABLED }}
+          # Fork: the «Вольт CLI» row is HIDDEN unless the repository variable turns it
+          # back on. The agent behind it needs a bash on Windows and a reachable model;
+          # offering it on an office machine ends in an error message (see
+          # src/fork/cli-agent/cli-agent-enabled.ts).
+          VITE_CLI_AGENT_ENABLED: ${{ vars.VITE_CLI_AGENT_ENABLED || 'false' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
@@ -388,6 +393,11 @@ jobs:
           SCCACHE_DISABLE: '1'
           VITE_THUNDERBOLT_CLOUD_URL: ${{ inputs.backend_url }}
           VITE_UPDATER_ENABLED: ${{ vars.VITE_UPDATER_ENABLED }}
+          # Fork: the «Вольт CLI» row is HIDDEN unless the repository variable turns it
+          # back on. The agent behind it needs a bash on Windows and a reachable model;
+          # offering it on an office machine ends in an error message (see
+          # src/fork/cli-agent/cli-agent-enabled.ts).
+          VITE_CLI_AGENT_ENABLED: ${{ vars.VITE_CLI_AGENT_ENABLED || 'false' }}
         run: bun tauri android build --apk --target aarch64
 
       - name: Build debug APK (unsigned fallback)
@@ -397,6 +407,11 @@ jobs:
           SCCACHE_DISABLE: '1'
           VITE_THUNDERBOLT_CLOUD_URL: ${{ inputs.backend_url }}
           VITE_UPDATER_ENABLED: ${{ vars.VITE_UPDATER_ENABLED }}
+          # Fork: the «Вольт CLI» row is HIDDEN unless the repository variable turns it
+          # back on. The agent behind it needs a bash on Windows and a reachable model;
+          # offering it on an office machine ends in an error message (see
+          # src/fork/cli-agent/cli-agent-enabled.ts).
+          VITE_CLI_AGENT_ENABLED: ${{ vars.VITE_CLI_AGENT_ENABLED || 'false' }}
         run: bun tauri android build --apk --debug --target aarch64
 
       - name: Collect APK
@@ -444,7 +459,7 @@ jobs:
       # and shares every build step, so one image proves the Dockerfile for both.
       - name: Build the web image
         run: |
-          docker build             -f dev-local/docker/web.Dockerfile             --build-arg VITE_AUTH_MODE=sso             --build-arg VITE_AUTH_ENABLE_ANONYMOUS=false             --build-arg VITE_BYPASS_WAITLIST=false             -t volt-web:pilot             .
+          docker build             -f dev-local/docker/web.Dockerfile             --build-arg VITE_AUTH_MODE=sso             --build-arg VITE_AUTH_ENABLE_ANONYMOUS=false             --build-arg VITE_BYPASS_WAITLIST=false --build-arg VITE_CLI_AGENT_ENABLED=false             -t volt-web:pilot             .
 
       # `volt-web:pilot` and this file name are exactly what the kit's
       # `scripts/load-images.*` and its compose expect, so the artifact drops into
