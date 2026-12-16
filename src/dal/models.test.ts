@@ -97,6 +97,14 @@ describe('Models DAL', () => {
     })
   })
 
+  /* ⚠ Bun 1.3.13: this file crossed 50 KiB with the block below, which is the size at
+   * which bun starts caching transpiler output in `~/.bun/install/cache/@t@`. Replaying
+   * a cached entry here loses the default export of `src/assets/logo.svg` (reached
+   * through `app-logo.tsx`, deep in this file's import graph), so a SECOND run of this
+   * file ALONE dies with "Missing 'default' export" and zero tests. The first run after
+   * `rm -rf ~/.bun/install/cache/@t@` passes, as does `bun test src/dal` and the whole
+   * suite; `BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun test src/dal/models.test.ts` is the
+   * single-file workaround. Nothing in the tests is wrong — do not go looking. */
   /*
    * The deployment names its default model, and that name has to beat alphabetical
    * order. Before this, the tiebreaker compared against a constant baked into the
