@@ -207,7 +207,10 @@ export const getSelectedModelQuery = (db: AnyDrizzleDatabase, preferredId: strin
        * without this the deployment's name could hand someone a model the operator
        * had switched off. Narrowing the tiebreaker cannot remove candidates — it only
        * declines to promote one. */
-      desc(and(eq(modelsTable.id, preferredId), eq(modelsTable.enabled, 1))),
+      /* Written as a CASE, like the two tiers above, because `and()` is typed
+       * `SQL | undefined` and `desc()` takes neither — `desc(and(...))` is a TS2345
+       * that only the repo's own `bun run type-check` reports. */
+      sql`CASE WHEN ${modelsTable.id} = ${preferredId} AND ${modelsTable.enabled} = 1 THEN 0 ELSE 1 END`,
       modelsTable.name,
     )
     .limit(1)
