@@ -6703,6 +6703,10 @@ msgstr "このファイルは {appName} のエクスポートではないよう�
 msgid "This helps us personalize your experience with local settings and features."
 msgstr "地域に応じた設定や機能で体験をパーソナライズするために使用します。"
 
+#: src/lib/mcp-url-validation.ts
+msgid "This is not an address, and not a bridge ticket. Paste the server's http(s) address, or the ticket the bridge issues for agents."
+msgstr ""
+
 #: src/components/sync-setup/sync-setup-modal.tsx
 msgid "This is the first device on your account. We'll create an encryption key to protect your data and give you a recovery key to keep safe."
 msgstr "これはアカウントで最初のデバイスです。データを保護する暗号化キーを作成し、大切に保管していただくためのリカバリーキーをお渡しします。"

@@ -6722,6 +6722,10 @@ msgstr ""
 msgid "This helps us personalize your experience with local settings and features."
 msgstr ""
 
+#: src/lib/mcp-url-validation.ts
+msgid "This is not an address, and not a bridge ticket. Paste the server's http(s) address, or the ticket the bridge issues for agents."
+msgstr ""
+
 #: src/components/sync-setup/sync-setup-modal.tsx
 msgid "This is the first device on your account. We'll create an encryption key to protect your data and give you a recovery key to keep safe."
 msgstr ""

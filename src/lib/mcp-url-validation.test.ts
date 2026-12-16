@@ -4,7 +4,7 @@
 
 import { i18n } from '@/i18n'
 import { describe, expect, it } from 'bun:test'
-import { isLoopbackHost, validateMcpServerUrl } from './mcp-url-validation'
+import { isLoopbackHost, malformedUrlReason, notAnAddressReason, validateMcpServerUrl } from './mcp-url-validation'
 import { seedDeclaredRelay } from '@/fork/iroh/test-relay'
 
 /* Fork: an iroh target is only judged against a declared transport, so the
@@ -145,5 +145,22 @@ describe('validateMcpServerUrl — iroh identifiers', () => {
   it('refuses a bare identifier, naming the reason rather than timing out', () => {
     const result = validateMcpServerUrl(bareNodeId)
     expect(result.ok).toBe(false)
+  })
+
+  /*
+   * ⚠ A bridge hands the operator more than one string, and only one of them is
+   * the agent code. The 1C connector, for instance, also issues a PAIRING code —
+   * base64url of a JSON block, nothing like iroh's base32 — and pasting it here
+   * used to be answered with "Enter a valid URL". That sends the operator to
+   * check a URL they never typed. Say what the input is instead.
+   */
+  it('tells an opaque code apart from a malformed URL', () => {
+    const pairingCode = 'eyJub2RlIjoiYWJjIiwidW50aWwiOjE3OTc1MjE5NjV9'
+
+    expect(validateMcpServerUrl(pairingCode)).toEqual({ ok: false, reason: notAnAddressReason })
+  })
+
+  it('still answers a plainly malformed URL as one', () => {
+    expect(validateMcpServerUrl('http://')).toEqual({ ok: false, reason: malformedUrlReason })
   })
 })
