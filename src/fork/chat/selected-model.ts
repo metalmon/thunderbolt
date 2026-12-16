@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { useConfigStore } from '@/api/config-store'
 import { getDefaultModelForThread, getSelectedModel } from '@/dal'
 import type { AnyDrizzleDatabase } from '@/db/database-interface'
 import type { Model } from '@/types'
@@ -32,8 +33,23 @@ export const resolveThreadModel = async (
   threadId: string | null,
   reads: ThreadModelReads = { getSelectedModel, getDefaultModelForThread },
 ): Promise<Model | null> => {
+  /*
+   * The deployment names its own default model and `/config` carries the name. Read
+   * here, not in the DAL: the DAL has no business reaching into a store, and this is
+   * the one place both reads pass through.
+   *
+   * Only the new-chat path consults it. An existing thread already recorded which
+   * model it opened with, and a deployment changing its mind must not rewrite history.
+   *
+   * The store is read without React (`getState`) because this is a plain async
+   * function called from hydration — the same shape `src/ai/reasoning-effort.ts` uses.
+   */
+  const preferredId = useConfigStore.getState().config.defaults?.models?.defaultModelId
+
   try {
-    return threadId === null ? await reads.getSelectedModel(db) : await reads.getDefaultModelForThread(db, threadId)
+    return threadId === null
+      ? await reads.getSelectedModel(db, preferredId)
+      : await reads.getDefaultModelForThread(db, threadId)
   } catch (error) {
     if (error instanceof Error && error.message === 'No system model found') {
       return null
