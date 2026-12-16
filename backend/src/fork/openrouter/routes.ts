@@ -37,6 +37,11 @@ export type CreateOpenrouterRoutesOptions = {
   /** Optional OpenRouter attribution headers. */
   referer?: string
   title?: string
+  /**
+   * Whether to ask the upstream for token usage on a streaming chat completion.
+   * Defaults to `MANAGED_UPSTREAM_STREAM_USAGE` (anything but `0`/`false`), i.e. on.
+   */
+  streamUsage?: boolean
 }
 
 /**
@@ -62,6 +67,7 @@ export const createOpenrouterRoutes = (options: CreateOpenrouterRoutesOptions) =
     'https://openrouter.ai/api/v1'
   ).replace(/\/$/, '')
   const freeRpm = options.freeRpm ?? Number(env('MANAGED_UPSTREAM_RPM', 'OPENROUTER_FREE_RPM') ?? '10')
+  const streamUsage = options.streamUsage ?? !['0', 'false'].includes(process.env.MANAGED_UPSTREAM_STREAM_USAGE ?? '')
   const referer = options.referer ?? process.env.OPENROUTER_REFERER
   const title = options.title ?? process.env.OPENROUTER_TITLE ?? 'Thunderbolt'
 
@@ -118,6 +124,45 @@ export const createOpenrouterRoutes = (options: CreateOpenrouterRoutesOptions) =
     return headers
   }
 
+  /**
+   * Ask the upstream for token usage, because nothing else on this path does.
+   *
+   * Upstream's own managed lane asks for it from a server-side model description
+   * (`supportsStreamUsage` in `inference/managed-models.ts`). This lane has no such
+   * description — it forwards the client's body — and the client does not ask either:
+   * `@ai-sdk/openai-compatible` only sends `stream_options` when built with
+   * `includeUsage`, which nothing in the app passes. Without the field an
+   * OpenAI-compatible server streams no `usage`, the client never records a thread's
+   * context size, and the context indicator stays dark forever with no error anywhere.
+   *
+   * Narrow on purpose:
+   * - only `/chat/completions`, because this handler forwards every path and
+   *   embellishing somebody else's request is not ours to do;
+   * - only a declared-JSON body that actually parses — anything else is forwarded
+   *   byte for byte, since a body we cannot read is a body we must not rewrite;
+   * - never over a `stream_options` the client set itself.
+   *
+   * ⚠ The rewritten body has a new length, and `buildHeaders` copies the inbound
+   * `content-length`: left in place it describes the old body and the upstream
+   * request fails. It is dropped, and `fetch` sets the right one.
+   */
+  const withStreamUsage = (subpath: string, body: ArrayBuffer | null, headers: Headers): ArrayBuffer | null => {
+    if (!streamUsage || !body || subpath !== '/chat/completions') return body
+    if (!(headers.get('content-type') ?? '').includes('json')) return body
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(new TextDecoder().decode(body))
+    } catch {
+      return body
+    }
+    if (typeof parsed !== 'object' || parsed === null) return body
+    const payload = parsed as { stream?: unknown; stream_options?: unknown }
+    if (payload.stream !== true || payload.stream_options !== undefined) return body
+    headers.delete('content-length')
+    return new TextEncoder().encode(JSON.stringify({ ...payload, stream_options: { include_usage: true } }))
+      .buffer as ArrayBuffer
+  }
+
   const streamBack = (upstream: Response): Response => {
     const responseHeaders = new Headers()
     upstream.headers.forEach((value, key) => {
@@ -148,8 +193,9 @@ export const createOpenrouterRoutes = (options: CreateOpenrouterRoutesOptions) =
     const upstreamUrl = `${baseUrl}${subpath}${search}`
     // Buffer the body so it can be re-sent to the next key on failover
     // (request streams are one-shot). Chat bodies are small.
-    const body = bodylessMethods.has(method) ? null : await request.arrayBuffer()
+    const buffered = bodylessMethods.has(method) ? null : await request.arrayBuffer()
     const headers = buildHeaders(request)
+    const body = withStreamUsage(subpath, buffered, headers)
 
     for (const key of ordered) {
       headers.set('Authorization', `Bearer ${key}`)
