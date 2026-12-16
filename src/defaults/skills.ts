@@ -261,7 +261,7 @@ export const defaultSkillFileSearch: Skill = {
   name: 'file-search',
   label: 'File search',
   description:
-    'Load before using the files_* tools to answer from the folders opened for file search on this computer, including when asked to find, quote or hand over a file.',
+    'Use this skill when the answer could be in the folders opened for file search on this computer, or when asked to find, quote or hand over a file: load it before answering with the files_* tools.',
   instruction: fileSearchSkillInstruction,
   enabled: 1,
   pinnedOrder: null,
