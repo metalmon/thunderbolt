@@ -232,7 +232,7 @@ generate() {
     <h3>Адрес сервера</h3>
     <p>При первом запуске программа спросит адрес. Введите:</p>
     <p class=\"addr-line\"><code class=\"addr\" id=\"addr\">$(esc "$VOLT_PUBLIC_URL")</code><button class=\"copy\" type=\"button\" data-copy=\"addr\">Скопировать</button></p>
-    <p class=\"note\">Вход — по учётной записи вашей организации, тем же логином, что и на рабочем компьютере.</p>
+    <p class=\"note\">Вход — по учётной записи вашей организации.</p>
   </div>
 "
   fi
