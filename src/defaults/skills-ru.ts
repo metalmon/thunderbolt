@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import {
+  defaultSkillDesign,
   defaultSkillFileSearch,
   defaultSkillOfficeDocx,
   defaultSkillOfficePptx,
@@ -518,7 +519,19 @@ export const defaultSkillRuFileSearch: Skill = {
   name: 'файлы',
   label: 'Поиск по файлам',
   description:
-    'Используй этот навык, когда ответ может быть в папках, которые человек открыл для поиска по файлам на этом компьютере. Он объясняет, как искать в них, как читать ссылку вида путь#номер и почему утверждение нужно цитировать из прочитанного куска.',
+    'Загрузить перед тем, как отвечать инструментами files_* по папкам, открытым для поиска на этом компьютере, — в том числе когда просят найти файл, процитировать его или отдать целиком.',
+}
+
+/* Дизайн. Как и поиск по файлам, построен НА апстримной строке: переводятся слаг,
+ * имя и описание, которые читает человек. Инструкция НЕ переводится здесь — она
+ * и так по-русски (см. src/fork/design/skill-instruction.ts). Описание — триггер,
+ * по которому агент решает тянуть тело, поэтому оно называет действие. */
+export const defaultSkillRuDesign: Skill = {
+  ...defaultSkillDesign,
+  name: 'дизайн',
+  label: 'Дизайн',
+  description:
+    'Загрузить перед тем, как рисовать страницу, на которую будет смотреть человек, — дашборд, отчёт, одностраничник, экран приложения, — и перед тем, как переделывать такую страницу по просьбе.',
 }
 
 export const defaultSkillsRu: ReadonlyArray<Skill> = [
@@ -535,4 +548,5 @@ export const defaultSkillsRu: ReadonlyArray<Skill> = [
   defaultSkillRuOfficeXlsx,
   defaultSkillRuOfficePptx,
   defaultSkillRuFileSearch,
+  defaultSkillRuDesign,
 ] as const
