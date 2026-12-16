@@ -63,27 +63,46 @@
   /* No pure white/black anywhere — remap Tailwind's white/black utilities
      (bg-white, text-white, bg-black/40 overlays, etc.) to the theme's off-white
      and slate so nothing renders as #ffffff or #000000. */
-  --color-white: #faf8f5;
+  --color-white: #f9f7f3;
   --color-black: #1c1e20;
 
-  --color-background: #f5f2ee;
+  /*
+   * Поверхности разведены по светлоте, а не по теням.
+   *
+   * Было: фон, карточка, панель, приглушённая заливка и наведение укладывались в
+   * полосу 1,03–1,10:1, и слои различались только тенью в 3–6 %. На калиброванном
+   * мониторе это читалось; на некалиброванной матрице при ярком свете — нет, и
+   * интерфейс схлопывался в одно плоское поле. Принятый с владельцем критерий
+   * приёмки: интерфейс остаётся разборчивым при ПОЛНОСТЬЮ выключенных тенях.
+   *
+   * Отсюда пара «шаг заливки + настоящая граница»: соседние слои дают не меньше
+   * 1,12:1, а структурная граница — не меньше 3:1 (WCAG 1.4.11). Требовать 1,25:1
+   * между слоями нельзя: у светлой темы это уводит фон в заметно коричневый тон,
+   * то есть меняет облик, а не чинит структуру. Закреплено в
+   * `src/fork/theme/contrast.test.ts`.
+   */
+  --color-background: #ece7dd;
   --color-foreground: #262120;
-  --color-card: #faf8f5;
+  --color-card: #f9f7f3;
   --color-card-foreground: #262120;
-  --color-popover: #faf8f5;
+  --color-popover: #f9f7f3;
   --color-popover-foreground: #262120;
   --color-primary: #393530;
   --color-primary-foreground: #faf8f5;
-  --color-secondary: #f0ede6;
+  --color-secondary: #e1dbce;
   --color-secondary-foreground: #262120;
-  --color-muted: #f0ede6;
-  --color-muted-foreground: #7f7870;
+  --color-muted: #e1dbce;
+  /* 4,66:1 на самой тёмной из поверхностей (наведение) и 5,27:1 на фоне. Прежний
+   * #7f7870 давал 3,66–4,28 — AA не проходил НИ НА ОДНОЙ поверхности, а этим
+   * цветом набран весь второй слой текста: подписи разделов, описания, пустые
+   * состояния, имя модели. */
+  --color-muted-foreground: #645d53;
   /* Hover/selected tint. Deliberately low-saturation: at these near-white
      lightness levels a yellow-warm beige reads as a color change rather than
      a shading change, which makes hovers feel louder than they are. Keep it
      darker than --color-background so hovered pills never blend into the
      page. */
-  --color-accent: #eeebe6;
+  --color-accent: #e0dacd;
   --color-accent-foreground: #262120;
   /* Brand accent — drawn from the logo's two color families: the bolt's
      golden yellow (#ffcc00, deepened to amber) and its magenta shadow facets
@@ -115,8 +134,13 @@
   /* Darker sibling of --color-border for focused-input borders — same warm
      hue, stepped-down lightness, so focus reads as "border, but firmer"
      instead of a black outline. */
-  --color-border-strong: #bfb4a3;
-  --color-input: #e5dfd5;
+  /* Структурная граница: 3,37:1 к фону, 3,88:1 к карточке. Прежний #bfb4a3 давал
+   * 1,83 — контур поля ввода и край карточки не существовали, а на этот же токен
+   * опирается видимость фокуса в шести компонентах. */
+  --color-border-strong: #857b6e;
+  /* Контур поля функциональный, а не косметический: 3,48:1 к карточке. Отделён от
+   * --color-border, который остаётся волосяным разделителем. */
+  --color-input: #8d8375;
   --color-ring: #393530;
   --color-chart-1: oklch(0.646 0.222 41.116);
   --color-chart-2: oklch(0.6 0.118 184.704);
@@ -124,8 +148,8 @@
   --color-chart-4: oklch(0.828 0.189 84.429);
   --color-chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.625rem;
-  --color-sidebar: #fefdfb;
-  --color-panel: #fefdfb;
+  --color-sidebar: #fdfcfa;
+  --color-panel: #fdfcfa;
   /* A step softer than --color-foreground so sidebar labels/icons read as
      chrome, not content. */
   --color-sidebar-foreground: #47413c;
@@ -429,9 +453,9 @@
 .dark {
   --color-background: #131313; /* editor.background */
   --color-foreground: #dddddd; /* editor.foreground — 13.7:1 on the canvas */
-  --color-card: #1e1d1e; /* surface.background */
+  --color-card: #222123; /* surface.background */
   --color-card-foreground: #dddddd;
-  --color-popover: #1e1d1e; /* elevated_surface.background */
+  --color-popover: #222123; /* elevated_surface.background */
   --color-popover-foreground: #dddddd;
   --color-primary: #dddddd;
   --color-primary-foreground: #131313;
@@ -481,8 +505,8 @@
      them: left behind, it keeps the old cold greys against a neutral canvas, which
      shows as a cold left panel beside a neutral chat. `--color-panel` arrived with
      0.1.176 as part of that family, so it takes the same surface. */
-  --color-sidebar: #1e1d1e;
-  --color-panel: #1e1d1e;
+  --color-sidebar: #222123;
+  --color-panel: #222123;
   /* A step dimmer than --color-foreground so sidebar labels/icons read as
      chrome, not content. */
   --color-sidebar-foreground: #cacaca; /* text */
