@@ -141,11 +141,155 @@ export const createWindowDiscovery = (probe: WindowProbe = fetchJson) => {
   }
 }
 
+/** What the deployment's own endpoint says about one catalog row, right now. */
+export type ModelFact = {
+  /** The name the server answers to — a row's `model`, not its id. */
+  model: string
+  /** Whether the server is serving it at all. False is not a reason to drop the row. */
+  present: boolean
+  contextWindow: number | null
+  /** Empty means the server reported no levels, which is a control the client must NOT draw. */
+  reasoningEfforts: string[]
+}
+
+/** Facts for the lane's rows, keyed by the catalog row's own id. */
+export type ModelFacts = Readonly<Record<string, ModelFact>>
+
+/** One model's measured properties, or nothing when the server did not describe it. */
+type Measured = { contextWindow: number | null; reasoningEfforts: string[] }
+
+/**
+ * The server's root, given the lane's base.
+ *
+ * `/props` sits ABOVE the OpenAI-compatible prefix, so the `/v1` tail is cut explicitly
+ * rather than left to `fetch` to normalise a `..` — a normalisation that is a property of
+ * the caller, not of the contract, and would be a silent 404 the day it changes.
+ */
+const laneRoot = (baseUrl: string): string => baseUrl.replace(/\/v1$/, '')
+
+/** Read `n_ctx` and the effort ladder out of one `/props` answer. */
+const readProps = (body: unknown): Measured => {
+  const record = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
+  const generation = record.default_generation_settings
+  const nCtx =
+    typeof generation === 'object' && generation !== null
+      ? positiveInt((generation as { n_ctx?: unknown }).n_ctx)
+      : undefined
+  const caps = record.chat_template_caps
+  const levels =
+    typeof caps === 'object' && caps !== null
+      ? (caps as { reasoning_effort_levels?: unknown }).reasoning_effort_levels
+      : undefined
+  return {
+    contextWindow: nCtx ?? null,
+    reasoningEfforts: Array.isArray(levels) ? levels.filter((level): level is string => typeof level === 'string') : [],
+  }
+}
+
+/**
+ * What the deployment's own endpoint says about the lane's models.
+ *
+ * The lane's rows name no `url` of their own — the address is the deployment's, known to
+ * the backend alone — so this takes it as an argument instead of reading it off the row,
+ * which is what separates it from `createWindowDiscovery` next door.
+ *
+ * Three answers, deliberately distinct:
+ *
+ * - the endpoint answered and serves the model: measured values, `present: true`;
+ * - the endpoint answered and does not serve it: `present: false`, and the LAST measured
+ *   window is kept — a model that is merely unloaded may come back, and forgetting a
+ *   measurement because of a restart buys nothing;
+ * - the endpoint did not answer: nothing is published at all, so the client keeps
+ *   whatever it had. "Could not ask" and "the answer is no" are not the same fact.
+ *
+ * Cached for the same five minutes and for the same reason as the neighbour: `/config` is
+ * unauthenticated, so an uncached probe would let any caller drive an outbound flood.
+ */
+export const createLaneFacts = (probe: WindowProbe = fetchJson, now: () => number = Date.now) => {
+  const cache = new Map<string, { expires: number; measured: Promise<Map<string, Measured> | null> }>()
+  const lastWindow = new Map<string, number>()
+
+  const forEndpoint = (baseUrl: string, models: string[]): Promise<Map<string, Measured> | null> => {
+    const key = `${baseUrl}|${models.join(',')}`
+    const cached = cache.get(key)
+    if (cached && cached.expires > now()) {
+      return cached.measured
+    }
+    const measured = (async () => {
+      try {
+        const listed = await probe(`${baseUrl}/models`)
+        const served = new Set(
+          (Array.isArray((listed as { data?: unknown })?.data) ? (listed as { data: unknown[] }).data : [])
+            .map((entry) => (typeof entry === 'object' && entry !== null ? (entry as { id?: unknown }).id : undefined))
+            .filter((id): id is string => typeof id === 'string'),
+        )
+        const found = new Map<string, Measured>()
+        for (const model of models) {
+          if (!served.has(model)) continue
+          const url = `${laneRoot(baseUrl)}/props?model=${encodeURIComponent(model)}&autoload=false`
+          found.set(model, readProps(await probe(url)))
+        }
+        return found
+      } catch (error) {
+        /* Cached as a failure for the full period, exactly as the neighbour caches one:
+         * dropping the entry would turn an unreachable endpoint into one outbound probe
+         * and one log line per incoming request. */
+        console.warn(
+          `[models] Could not read model facts from ${baseUrl}: ${error instanceof Error ? error.message : error}`,
+        )
+        return null
+      }
+    })()
+    cache.set(key, { expires: Infinity, measured })
+    void measured.then(() => {
+      const current = cache.get(key)
+      if (current?.measured === measured) {
+        current.expires = now() + cacheMs
+      }
+    })
+    return measured
+  }
+
+  return async (baseUrl: string, rows: readonly SharedModel[]): Promise<ModelFacts> => {
+    const laneRows = rows.filter((row) => row.provider === 'managed')
+    if (laneRows.length === 0 || !baseUrl) {
+      return {}
+    }
+    const measured = await forEndpoint(baseUrl, [...new Set(laneRows.map((row) => row.model))])
+    if (!measured) {
+      return {}
+    }
+    const facts: Record<string, ModelFact> = {}
+    for (const row of laneRows) {
+      const found = measured.get(row.model)
+      if (found?.contextWindow !== null && found?.contextWindow !== undefined) {
+        lastWindow.set(row.model, found.contextWindow)
+      }
+      facts[row.id] = {
+        model: row.model,
+        present: found !== undefined,
+        contextWindow: found?.contextWindow ?? lastWindow.get(row.model) ?? null,
+        reasoningEfforts: found?.reasoningEfforts ?? [],
+      }
+    }
+    return facts
+  }
+}
+
 export type DeploymentModelsPayload = {
   version: number
   defaultModelId: string
   data: readonly SharedModel[]
   imageSupport: typeof defaultModelImageSupport
+  /**
+   * Live measurements, deliberately OUTSIDE the versioned set.
+   *
+   * The set's version is `bundled + 1` and constant for a build, so a device that has
+   * already applied it never sees changed content. Measured values change on their own —
+   * a restarted server, a different `n_ctx` — so inside the set they would reach exactly
+   * nobody. The client reads these per boot instead and merges them in memory.
+   */
+  modelFacts: ModelFacts
 }
 
 /**
@@ -169,19 +313,28 @@ export const createDeploymentModelsPayload = ({
   version,
   bundledVersion = defaultModelsVersion,
   probe,
+  laneBaseUrl,
 }: {
   raw: string
   version: string
   bundledVersion?: number
   probe?: WindowProbe
+  /** The lane's upstream. Defaults to the same variable the lane itself reads. */
+  laneBaseUrl?: string
 }): (() => Promise<DeploymentModelsPayload>) => {
   const deployment = parseDeploymentModels({ raw, version, bundledVersion })
   const discover = createWindowDiscovery(probe)
+  const facts = createLaneFacts(probe)
+  const lane = (laneBaseUrl ?? process.env.MANAGED_UPSTREAM_BASE_URL ?? process.env.OPENROUTER_BASE_URL ?? '').replace(
+    /\/$/,
+    '',
+  )
   const bundled: DeploymentModelsPayload = {
     version: defaultModelsVersion,
     defaultModelId,
     data: defaultModels,
     imageSupport: defaultModelImageSupport,
+    modelFacts: {},
   }
   if (!deployment) {
     return async () => bundled
@@ -219,6 +372,7 @@ export const createDeploymentModelsPayload = ({
        * instead of the page.
        */
       imageSupport: { ...defaultModelImageSupport, ...deployment.imageSupport },
+      modelFacts: await facts(lane, deployment.data),
     }
   }
 }

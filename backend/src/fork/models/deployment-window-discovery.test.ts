@@ -5,7 +5,7 @@ import { describe, expect, it, spyOn } from 'bun:test'
 
 import { defaultModelsVersion, type SharedModel } from '@shared/defaults/models'
 
-import { createDeploymentModelsPayload, createWindowDiscovery } from './deployment-window-discovery'
+import { createDeploymentModelsPayload, createLaneFacts, createWindowDiscovery } from './deployment-window-discovery'
 
 const rows = (...entries: Partial<SharedModel>[]): SharedModel[] =>
   entries.map((entry) => ({ url: null, contextWindow: null, ...entry }) as SharedModel)
@@ -269,5 +269,154 @@ describe('createDeploymentModelsPayload', () => {
     const payload = createDeploymentModelsPayload({ raw: '', version: '', bundledVersion: 1 })
 
     expect((await payload()).version).toBe(defaultModelsVersion)
+  })
+})
+
+describe('createLaneFacts', () => {
+  const lane = 'http://gw.example/v1'
+
+  const props = (nCtx: number, levels: string[] = [], supports = levels.length > 0) => ({
+    default_generation_settings: { n_ctx: nCtx },
+    chat_template_caps: { reasoning_effort_levels: levels, supports_reasoning_effort: supports },
+  })
+
+  /** Answers `/models` from `served`, and `/props?model=` from `byModel`. */
+  const server = (served: string[], byModel: Record<string, unknown>) => {
+    const asked: string[] = []
+    const probe = async (url: string) => {
+      asked.push(url)
+      if (url.endsWith('/models')) return { data: served.map((id) => ({ id })) }
+      const id = new URL(url).searchParams.get('model') ?? ''
+      if (!(id in byModel)) throw new Error(`no props for ${id}`)
+      return byModel[id]
+    }
+    return { asked, probe }
+  }
+
+  const laneRows = (...ids: [string, string][]) =>
+    rows(...ids.map(([id, model]) => ({ id, model, provider: 'managed' }) as Partial<SharedModel>))
+
+  it('reads the window and the effort levels per model', async () => {
+    const { probe } = server(['qwen4-35b-a3b'], { 'qwen4-35b-a3b': props(262144, ['low', 'high', 'xhigh']) })
+
+    const facts = await createLaneFacts(probe)(lane, laneRows(['row-1', 'qwen4-35b-a3b']))
+
+    expect(facts['row-1']).toEqual({
+      model: 'qwen4-35b-a3b',
+      present: true,
+      contextWindow: 262144,
+      reasoningEfforts: ['low', 'high', 'xhigh'],
+    })
+  })
+
+  it('reports no efforts when the server says it honours none', async () => {
+    const { probe } = server(['small'], { small: props(65536, [], false) })
+
+    expect((await createLaneFacts(probe)(lane, laneRows(['row-1', 'small'])))['row-1'].reasoningEfforts).toEqual([])
+  })
+
+  it('never takes the router root answer for a window', async () => {
+    // A router-mode llama-server answers the bare /props with n_ctx 0 and no model.
+    const { probe } = server(['m'], { m: props(0, ['low']) })
+
+    expect((await createLaneFacts(probe)(lane, laneRows(['row-1', 'm'])))['row-1'].contextWindow).toBeNull()
+  })
+
+  it('asks for properties with the model named, not the bare path', async () => {
+    const { asked, probe } = server(['m'], { m: props(1024) })
+
+    await createLaneFacts(probe)(lane, laneRows(['row-1', 'm']))
+
+    expect(asked.some((url) => url.includes('/props?model=m') && url.includes('autoload=false'))).toBe(true)
+    expect(asked.some((url) => url.includes('/v1/props'))).toBe(false)
+  })
+
+  it('reports a declared model the server does not serve', async () => {
+    const { probe } = server([], {})
+
+    expect((await createLaneFacts(probe)(lane, laneRows(['row-1', 'gone'])))['row-1']).toEqual({
+      model: 'gone',
+      present: false,
+      contextWindow: null,
+      reasoningEfforts: [],
+    })
+  })
+
+  it('keeps the last measured window when the model goes missing', async () => {
+    let served = ['m']
+    const probe = async (url: string) => {
+      if (url.endsWith('/models')) return { data: served.map((id) => ({ id })) }
+      return props(4096, ['high'])
+    }
+    let clock = 0
+    const facts = createLaneFacts(probe, () => clock)
+
+    expect((await facts(lane, laneRows(['row-1', 'm'])))['row-1'].contextWindow).toBe(4096)
+    served = []
+    clock += 300_001
+    const after = (await facts(lane, laneRows(['row-1', 'm'])))['row-1']
+
+    expect(after.present).toBe(false)
+    expect(after.contextWindow).toBe(4096)
+  })
+
+  it('publishes nothing and throws nothing when the endpoint is unreachable', async () => {
+    const facts = await createLaneFacts(async () => {
+      throw new Error('down')
+    })(lane, laneRows(['row-1', 'm']))
+
+    expect(facts).toEqual({})
+  })
+
+  it('asks the endpoint at most once per cache period', async () => {
+    const { asked, probe } = server(['m'], { m: props(1024) })
+    const facts = createLaneFacts(probe)
+
+    await facts(lane, laneRows(['row-1', 'm']))
+    const first = asked.length
+    await facts(lane, laneRows(['row-1', 'm']))
+
+    expect(asked.length).toBe(first)
+  })
+
+  it('only looks at rows the lane serves', async () => {
+    const { asked, probe } = server(['m'], { m: props(1024) })
+
+    const facts = await createLaneFacts(probe)(
+      lane,
+      rows({ id: 'other', model: 'm', provider: 'openai', url: 'https://api.openai.com/v1' } as Partial<SharedModel>),
+    )
+
+    expect(facts).toEqual({})
+    expect(asked).toEqual([])
+  })
+})
+
+describe('createDeploymentModelsPayload — facts', () => {
+  const raw = JSON.stringify([{ id: 'row-1', name: 'Qwen', provider: 'managed', model: 'qwen4-35b-a3b' }])
+
+  const probe = async (url: string) => {
+    if (url.endsWith('/models')) return { data: [{ id: 'qwen4-35b-a3b' }] }
+    return {
+      default_generation_settings: { n_ctx: 262144 },
+      chat_template_caps: { reasoning_effort_levels: ['low', 'high'], supports_reasoning_effort: true },
+    }
+  }
+
+  it('publishes the lane facts beside the set', async () => {
+    const payload = await createDeploymentModelsPayload({
+      raw,
+      version: '',
+      probe,
+      laneBaseUrl: 'http://gw.example/v1',
+    })()
+
+    expect(payload.modelFacts['row-1']).toMatchObject({ present: true, contextWindow: 262144 })
+  })
+
+  it('publishes an empty set of facts when no catalog was declared', async () => {
+    const payload = await createDeploymentModelsPayload({ raw: '', version: '', probe })()
+
+    expect(payload.modelFacts).toEqual({})
   })
 })
