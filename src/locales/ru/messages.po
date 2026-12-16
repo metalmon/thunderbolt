@@ -7024,6 +7024,10 @@ msgstr "Это поможет персонализировать опыт с у�
 #~ msgid "This installation works on this device only. Connect a server to sign in and sync across devices."
 #~ msgstr "Это приложение работает только на этом устройстве. Подключите сервер, чтобы входить и синхронизироваться между устройствами."
 
+#: src/lib/mcp-url-validation.ts
+msgid "This is not an address, and not a bridge ticket. Paste the server's http(s) address, or the ticket the bridge issues for agents."
+msgstr "Это не адрес и не тикет моста. Вставьте http(s)-адрес сервера или тикет, который мост выдаёт для агентов."
+
 #: src/components/sync-setup/sync-setup-modal.tsx
 msgid "This is the first device on your account. We'll create an encryption key to protect your data and give you a recovery key to keep safe."
 msgstr "Это первое устройство в аккаунте. Мы создадим ключ шифрования для защиты данных и выдадим фразу восстановления — сохраните её в надёжном месте."
