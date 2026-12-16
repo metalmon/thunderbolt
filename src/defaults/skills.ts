@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { designSkillInstruction } from '@/fork/design/skill-instruction'
 import { hashValues } from '@/lib/utils'
 import { officeSkillNames } from '@/office/constants'
 import { loadOfficeSkillBody, officeSkillLengths, type OfficeSkillFormat } from '@/office/skills'
@@ -249,6 +250,29 @@ export const defaultSkillMap: Skill = {
 }
 
 /**
+ * Fork: how a page the agent draws should look. Read-only in place like every
+ * other contract row, and switchable off by anyone who disagrees with it.
+ *
+ * The description is a trigger, not a summary — the agent sees only this line and
+ * decides from it whether to pull the body, exactly as the Office rows do. It
+ * names the act (drawing a page) rather than the subject matter, because the
+ * body applies to any page a person will look at.
+ */
+export const defaultSkillDesign: Skill = {
+  id: '01996330-0000-7000-8000-000000000014',
+  name: 'design',
+  label: 'Design',
+  description:
+    'Load before drawing a page a person will look at — a dashboard, a report, a one-pager, an app screen — and before redrawing one you were asked to improve.',
+  instruction: designSkillInstruction,
+  enabled: 1,
+  pinnedOrder: null,
+  deletedAt: null,
+  defaultHash: null,
+  userId: null,
+}
+
+/**
  * The whole `instruction` of an Office row. Builds older than the Office tool get these rows through sync but have no
  * `run_office_script`, so the row says only what is true there, also for an external agent that can write the file
  * with its own tools. A build with the tool serves its own manual through {@link officeSkillManual}, so the text always
@@ -382,6 +406,7 @@ export const defaultSkills: ReadonlyArray<Skill> = [
   defaultSkillOfficeDocx,
   defaultSkillOfficeXlsx,
   defaultSkillOfficePptx,
+  defaultSkillDesign,
 ] as const
 
 /**
