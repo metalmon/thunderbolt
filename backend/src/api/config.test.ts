@@ -38,6 +38,30 @@ describe('Config Routes', () => {
       },
     )
 
+    /*
+     * Live measurements ride BESIDE the versioned set, never inside it: that version is
+     * constant for a build, so a device that already applied the set would never see a
+     * changed `defaults.models`.
+     */
+    it('serves the lane facts at the top level, not inside the versioned set', async () => {
+      const { body } = await fetchConfig(createTestSettings())
+
+      expect(body.modelFacts).toEqual({})
+      expect(body.defaults.models).not.toHaveProperty('modelFacts')
+    })
+
+    /*
+     * Live measurements ride BESIDE the versioned set, never inside it: that version is
+     * constant for a build, so a device that already applied the set would never see a
+     * changed `defaults.models`.
+     */
+    it('serves the lane facts at the top level, not inside the versioned set', async () => {
+      const { body } = await fetchConfig(createTestSettings())
+
+      expect(body.modelFacts).toEqual({})
+      expect(body.defaults.models).not.toHaveProperty('modelFacts')
+    })
+
     it('always reports e2eeEnabled: true (stale-client compatibility shim)', async () => {
       const { body } = await fetchConfig(createTestSettings())
       expect(body.e2eeEnabled).toBe(true)

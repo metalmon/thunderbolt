@@ -128,7 +128,10 @@ export const createConfigRoutes = (settings: Settings, brandingAssets: BrandingA
         irohRelayUrl: settings.irohRelayUrl || undefined,
         // Fork: absent or false means the client keeps the Pro lane off.
         integrationsProEnabled: settings.integrationsProEnabled,
-        defaults: { models: await models() },
+        // Fork: the measured half is lifted OUT of the set deliberately — see
+        // `modelFacts` in `deployment-window-discovery.ts` for why a live value
+        // inside a version-gated set reaches nobody.
+        ...(({ modelFacts, ...set }) => ({ modelFacts, defaults: { models: set } }))(await models()),
       }))
       // The light logo for emails: the operator's when email clients can show it,
       // else a redirect to the bundled mark.
