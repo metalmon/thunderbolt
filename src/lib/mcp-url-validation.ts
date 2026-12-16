@@ -16,6 +16,16 @@ export type McpUrlValidation = { ok: true } | { ok: false; reason: MessageDescri
 
 const httpsRequiredReason = msg`Use https:// (http is only allowed for localhost or a local network)`
 
+/** Something that was meant to be a URL and is not one. */
+export const malformedUrlReason = msg`Enter a valid URL`
+
+/* Fork: a bridge hands the operator several strings and only one of them belongs
+ * in this field. The 1C connector issues an agent ticket (iroh's own base32) AND
+ * a pairing code (base64url of a JSON block); the pairing code is the one that
+ * gets pasted here, and answering it with "Enter a valid URL" sends the operator
+ * to check an address they never typed. */
+export const notAnAddressReason = msg`This is not an address, and not a bridge ticket. Paste the server's http(s) address, or the ticket the bridge issues for agents.`
+
 /** Parses a dotted-quad IPv4 string into its four octets, or null if malformed. */
 const parseIpv4Octets = (host: string): [number, number, number, number] | null => {
   const parts = host.split('.')
@@ -94,6 +104,15 @@ const isLocalOrPrivateHost = (rawHost: string): boolean => {
  * permitted only for loopback (localhost, *.localhost, 127.0.0.0/8, ::1) or
  * private LAN addresses (RFC-1918 10/8, 172.16/12, 192.168/16; IPv6 ULA fc00::/7).
  */
+/**
+ * A single long token with nothing URL-shaped in it — the shape every bridge
+ * code shares, whatever its alphabet. Deliberately not a format check: the point
+ * is only to tell "you pasted a code" apart from "you mistyped an address", and
+ * a format check would have to know every bridge's encoding to do it.
+ */
+const looksLikeAnOpaqueCode = (value: string): boolean =>
+  value.length >= 32 && !/[\s/:?#]/.test(value)
+
 export const validateMcpServerUrl = (url: string): McpUrlValidation => {
   // Fork: an iroh ticket is not a URL and must not be judged as one — and when
   // the deployment declares no relay, the honest answer is that bridge
@@ -109,7 +128,7 @@ export const validateMcpServerUrl = (url: string): McpUrlValidation => {
   }
   const parsed = URL.canParse(url) ? new URL(url) : null
   if (!parsed) {
-    return { ok: false, reason: msg`Enter a valid URL` }
+    return { ok: false, reason: looksLikeAnOpaqueCode(url) ? notAnAddressReason : malformedUrlReason }
   }
   if (parsed.protocol === 'https:') {
     return { ok: true }
