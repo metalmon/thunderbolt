@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { describe, expect, it } from 'bun:test'
-import { fetchVoltdRoster } from './roster'
+import { describeEmptyRoster, fetchVoltdRoster } from './roster'
 
 /** Minimal scriptable stand-in for the global WebSocket. */
 class FakeSocket {
@@ -153,5 +153,48 @@ describe('fetchVoltdRoster', () => {
     await expect(
       fetchVoltdRoster({ gatewayUrl: 'wss://g/acp', token: '  ', webSocketFactory: factory }),
     ).rejects.toThrow(/requires a token/)
+  })
+})
+
+/*
+ * An empty roster is answered with 200 and an empty list, and that reply DELETES
+ * the agent rows the device already had. When the gateway changes the shape of
+ * `_meta`, every user silently loses every agent and nothing anywhere says why —
+ * the comment above `readRoster` has described that failure since the 0.9.0
+ * rebrand, and on 16.12 it happened again on a 440 gateway. Describing the empty
+ * answer is what turns the next one into a log line instead of an afternoon.
+ *
+ * Shapes only: the keys seen, never the values. A roster entry carries display
+ * names and aliases a deployment may consider its own business.
+ */
+describe('describeEmptyRoster', () => {
+  it('stays silent when the gateway sends no _meta — that is an older build, not a fault', () => {
+    expect(describeEmptyRoster({})).toBeNull()
+  })
+
+  /*
+   * ⚠ An empty array is NOT ordinary and must not be silent. It deletes every
+   * agent row the device holds, and it is indistinguishable from "the gateway
+   * lost them" without a line saying which. 16.12: the gateway owner could show
+   * that all four agents passed every filter on their side, we could show the
+   * answer arrived — and neither end could say what was in the frame.
+   */
+  it('speaks up when the agents array is present but empty', () => {
+    expect(describeEmptyRoster({ _meta: { volt: { agents: [] } } })).toContain('empty')
+  })
+
+  it('names the _meta keys when none of them carries an agents array', () => {
+    const complaint = describeEmptyRoster({ _meta: { volt: { roster: [{ alias: 'gost' }] }, other: {} } })
+
+    expect(complaint).toContain('volt')
+    expect(complaint).toContain('other')
+  })
+
+  it('counts the entries dropped for want of an alias, and names their keys', () => {
+    const complaint = describeEmptyRoster({ _meta: { volt: { agents: [{ name: 'gost' }, { name: 'buh' }] } } })
+
+    expect(complaint).toContain('2')
+    expect(complaint).toContain('name')
+    expect(complaint).not.toContain('gost')
   })
 })
