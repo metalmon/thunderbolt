@@ -44,6 +44,10 @@ self_check() {
   generate "$work/files" "$work/page" ""
   grep -q 'okta-plus-root.cer' "$page" || fail 'корень издателя не попал на страницу'
   grep -q 'Корень издателя' "$page" || fail 'корень издателя не назван разделом'
+  # Корни убраны с глаз, но не со страницы: обычному человеку они не нужны,
+  # администратору — нужны по той же ссылке.
+  grep -q '<details class="admin">' "$page" || fail 'корни не убраны в раздел администратора'
+  grep -q '<details class="admin" open' "$page" && fail 'раздел администратора раскрыт по умолчанию'
   # Считаем ссылки, а не строки с именем: имя встречается и в ссылке, и в
   # подписи к ней — это одна строка раздачи, а не две.
   grep -c 'href="files/okta-plus-root.cer"' "$page" | grep -qx '1' || fail 'корень издателя задвоился'
@@ -266,6 +270,19 @@ $pub_rows      </ul>
 "
   fi
 
+  # Корни доверия — работа администратора, а не того, кто пришёл за программой.
+  # Поэтому они свёрнуты в один закрытый раздел: на виду они отвлекают и пугают
+  # («мне что, сертификаты ставить?»), а убирать их со страницы нельзя —
+  # ставит их человек, и ссылка нужна там же, где установщик. <details> держит
+  # и без JS, и в почтовом клиенте, если страницу перешлют.
+  admin_block=''
+  if [ -n "$ca_block$pub_block" ]; then
+    admin_block="    <details class=\"admin\">
+      <summary>Для администратора: корни доверия</summary>
+$ca_block$pub_block    </details>
+"
+  fi
+
   cat > "$out" <<HTML
 <!doctype html>
 <html lang="ru">
@@ -293,6 +310,10 @@ $pub_rows      </ul>
   .warn { border-left:3px solid #bfb4a3; padding-left:.8rem; margin:.6rem 0 0; }
   .addr { font-size:1.05rem; background:#efe9e0; padding:.35rem .6rem; border-radius:.4rem; user-select:all; }
   .empty { color:#6b6259; padding:.9rem 0; border-top:1px solid var(--line); }
+  .admin { margin-top:2rem; border-top:1px solid var(--line); padding-top:1rem; }
+  .admin > summary { cursor:pointer; color:#6b6259; font-size:.9rem; }
+  .admin > summary::marker { color:#a79b8c; }
+  .admin h2:first-of-type { margin-top:1rem; }
 </style>
 </head>
 <body><main>
@@ -308,8 +329,7 @@ $(if [ -n "$rows" ]; then printf '%s' "$rows"; else printf '      <li class="emp
     </ul>
   </section>
 
-$ca_block
-$pub_block
+$admin_block
   <section>
     <h2>Как поставить</h2>
 
