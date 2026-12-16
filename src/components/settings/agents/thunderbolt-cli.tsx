@@ -24,7 +24,10 @@ import { IconTile } from '@/components/settings/icon-tile'
 
 /** Shell one-liner to build the CLI from source when no prebuilt binary applies. */
 const manualBuildCommand = 'cd cli && bun install && bun run build && ./install.sh'
-const cliInstallGuideUrl = 'https://github.com/thunderbird/thunderbolt/blob/main/cli/README.md#install'
+/* Fork: upstream points this at its own GitHub. Inside a closed perimeter that
+ * opens nothing, and it names Thunderbird where the product says «Вольт» — so the
+ * guide lives on our own site instead. */
+const cliInstallGuideUrl = 'https://oktaplus.ru/'
 
 /** Secondary line shared by the list row and the detail-header subtitle, the
  *  same pairing rule the agent rows follow via `agentProvenanceLine`. */
