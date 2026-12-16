@@ -48,6 +48,17 @@ self_check() {
   # администратору — нужны по той же ссылке.
   grep -q '<details class="admin">' "$page" || fail 'корни не убраны в раздел администратора'
   grep -q '<details class="admin" open' "$page" && fail 'раздел администратора раскрыт по умолчанию'
+
+  # Архивный путь для Windows: человек распаковывает, а не запускает из архива.
+  grep -q 'Извлечь всё' "$page" || fail 'в подсказке для Windows нет шага распаковки'
+
+  # ⚠ Сертификат площадки обязан быть ДОСТУПЕН ИЗ САМОГО ШАГА про Android: он
+  # свёрнут в раздел администратора, а ставит его человек своими руками.
+  printf 'ca' > "$work/ca.crt"
+  generate "$work/files" "$work/page" "$work/ca.crt"
+  grep -q 'иначе «Вольт» не подключится. <a href="ca/ca.crt"' "$page" ||
+    fail 'в шаге про Android нет ссылки на сертификат площадки'
+  generate "$work/files" "$work/page" ""
   # Считаем ссылки, а не строки с именем: имя встречается и в ссылке, и в
   # подписи к ней — это одна строка раздачи, а не две.
   grep -c 'href="files/okta-plus-root.cer"' "$page" | grep -qx '1' || fail 'корень издателя задвоился'
@@ -218,7 +229,7 @@ generate() {
     addr_block="  <div class=\"guide\">
     <h3>Адрес сервера</h3>
     <p>При первом запуске программа спросит адрес. Введите:</p>
-    <p><code class=\"addr\">$(esc "$VOLT_PUBLIC_URL")</code></p>
+    <p class=\"addr-line\"><code class=\"addr\" id=\"addr\">$(esc "$VOLT_PUBLIC_URL")</code><button class=\"copy\" type=\"button\" data-copy=\"addr\">Скопировать</button></p>
     <p class=\"note\">Вход — по учётной записи вашей организации, тем же логином, что и на рабочем компьютере.</p>
   </div>
 "
@@ -239,6 +250,16 @@ generate() {
       <p class=\"note\">В домене его раскладывают групповой политикой — ставить руками на каждой машине не нужно.</p>
     </section>
 "
+  fi
+
+  # ⚠ Сертификат площадки на Android ставит САМ человек, руками, и без него
+  # приложение не подключится. Поэтому ссылка стоит прямо в шаге инструкции, а
+  # не только в свёрнутом разделе администратора: указание «поищите где-то внизу
+  # страницы» — это не инструкция. Та же ссылка в двух местах дешевле, чем
+  # звонок в поддержку.
+  ca_step_link=''
+  if [ -n "$ca_file" ] && [ -f "$ca_file" ]; then
+    ca_step_link=" <a href=\"ca/$(urlencode "$(basename "$ca_file")")\" download>Скачать сертификат</a>."
   fi
 
   # Корень издателя программ: лежит в том же каталоге, что и установщики, —
@@ -310,6 +331,10 @@ $ca_block$pub_block    </details>
   .warn { border-left:3px solid #bfb4a3; padding-left:.8rem; margin:.6rem 0 0; }
   .addr { font-size:1.05rem; background:#efe9e0; padding:.35rem .6rem; border-radius:.4rem; user-select:all; }
   .empty { color:#6b6259; padding:.9rem 0; border-top:1px solid var(--line); }
+  .addr-line { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
+  .copy { font:inherit; font-size:.85rem; cursor:pointer; background:transparent; color:var(--strong); border:1px solid var(--line); border-radius:.5rem; padding:.3rem .7rem; }
+  .copy:hover { background:#efe9e0; }
+  .copy[data-done] { color:#5f7d4f; border-color:#5f7d4f; }
   .admin { margin-top:2rem; border-top:1px solid var(--line); padding-top:1rem; }
   .admin > summary { cursor:pointer; color:#6b6259; font-size:.9rem; }
   .admin > summary::marker { color:#a79b8c; }
@@ -336,17 +361,19 @@ $admin_block
     <div class="guide">
       <h3>Windows</h3>
       <ol>
-        <li>Скачайте установщик и запустите его.</li>
+        <li>Скачайте архив.</li>
+        <li>Щёлкните по нему правой кнопкой → <b>«Извлечь всё»</b>. Запускать установщик прямо из архива не надо.</li>
+        <li>Запустите установщик из распакованной папки.</li>
         <li>Windows покажет синее окно «Защитник Windows предотвратил запуск». Нажмите <b>«Подробнее»</b>, затем <b>«Выполнить в любом случае»</b>.</li>
         <li>Дождитесь окончания установки, откройте «Вольт» и введите адрес сервера, указанный выше.</li>
       </ol>
-      <p class="warn note">Так Windows встречает любой редко скачиваемый файл: SmartScreen судит не по подписи, а по тому, сколько раз его уже ставили. Это не признак порчи — сверьте сумму рядом с кнопкой, если хотите убедиться.</p>
+      <p class="warn note">Программа раздаётся архивом потому, что установщик браузер скачивать отказывается: SmartScreen судит не по подписи, а по тому, сколько раз файл уже скачивали в мире, и свежий выпуск для него всегда незнакомый. На подпись это не влияет — после установки в свойствах файла стоит издатель «Окта Плюс», а сумму архива можно сверить с напечатанной рядом с кнопкой.</p>
     </div>
 
     <div class="guide">
       <h3>Android</h3>
       <ol>
-        <li><b>Сначала корневой сертификат</b>, потом приложение — иначе «Вольт» не подключится.</li>
+        <li><b>Сначала корневой сертификат</b>, потом приложение — иначе «Вольт» не подключится.$ca_step_link</li>
         <li>Откройте скачанный сертификат: «Настройки» → «Безопасность» → «Шифрование и учётные данные» → «Установка сертификатов» → <b>«Сертификат центра сертификации»</b>.</li>
         <li>Поставьте приложение из файла APK, разрешив установку из этого источника.</li>
         <li>Откройте «Вольт» и введите адрес сервера, указанный выше.</li>
@@ -354,7 +381,25 @@ $admin_block
       <p class="warn note">Рядом есть похожий пункт «Сертификат пользователя для VPN и приложений». Он <b>не подходит</b>: установка пройдёт без ошибки, а подключения всё равно не будет.</p>
     </div>
   </section>
-</main></body>
+</main>
+<script>
+  /* Адрес человек перепечатывает в окно программы, и опечатка там стоит звонка в
+     поддержку. Кнопка есть только пока работает скрипт и буфер; без них остаётся
+     user-select:all на самом адресе — одним щелчком он выделяется целиком. */
+  document.querySelectorAll('.copy').forEach(function (b) {
+    if (!navigator.clipboard) { b.remove(); return }
+    b.addEventListener('click', function () {
+      var src = document.getElementById(b.dataset.copy)
+      if (!src) return
+      navigator.clipboard.writeText(src.textContent.trim()).then(function () {
+        b.textContent = 'Скопировано'
+        b.dataset.done = '1'
+        setTimeout(function () { b.textContent = 'Скопировать'; delete b.dataset.done }, 2000)
+      })
+    })
+  })
+</script>
+</body>
 </html>
 HTML
 }
