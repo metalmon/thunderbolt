@@ -85,19 +85,19 @@ export type AppConfig = {
     models?: {
       version: number
       /**
-       * TODO (fork): nothing reads this yet — decide how a deployment names its
-       * default model.
+       * Fork: the model this deployment opens a new chat on.
        *
-       * The selected-model tiebreaker (`getSelectedModelQuery` in `@/dal/models`)
-       * pins the BUNDLED `defaultModelId` constant, which on this fork names a model
-       * the build does not ship. Harmless today — it is only an `ORDER BY`
-       * preference, so the pick falls through to name order — but it means a pilot
-       * that publishes its lineup here cannot say which of those models is the
-       * default one, and the first by name wins instead.
+       * It is read by `src/fork/chat/selected-model.ts`, which lifts it out of this
+       * store and passes it to `getSelectedModel` / `getDefaultModelForThread` as
+       * `preferredId`; the memory screen reads it through `pickPreferredModel`. The
+       * DAL itself never touches this store — the id arrives as a parameter whose
+       * default is still the bundled `defaultModelId` constant, so upstream and the
+       * standalone build are unchanged.
        *
-       * Wiring it needs a signature change: the DAL query has no business reading
-       * this store, so the preferred id should arrive as a parameter (defaulting to
-       * the bundled constant) from the callers that do have config access.
+       * It ranks BELOW the person's own `selected_model` and above name order, and
+       * nothing is ever written to the settings table from it: `selected_model`
+       * syncs across devices, so seeding it would turn a deployment default into an
+       * irreversible personal choice.
        */
       defaultModelId: string
       data: SharedModel[]

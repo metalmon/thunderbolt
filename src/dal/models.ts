@@ -246,8 +246,17 @@ export const getSelectedModel = async (db: AnyDrizzleDatabase, preferredId?: str
 
 /**
  * Uses the last message's enabled model, falling back to the selected or system default model.
+ *
+ * Fork: `preferredId` is the model the deployment named; it reaches the fallback only,
+ * never the thread's own recorded model. A thread arrives here with nothing to keep —
+ * its model was retired, or its key never reached this device — so the fallback has to
+ * answer the same question a new chat asks, with the same answer.
  */
-export const getDefaultModelForThread = async (db: AnyDrizzleDatabase, threadId: string): Promise<Model> => {
+export const getDefaultModelForThread = async (
+  db: AnyDrizzleDatabase,
+  threadId: string,
+  preferredId?: string,
+): Promise<Model> => {
   const lastMessage = await getLastMessage(db, threadId)
 
   if (lastMessage?.modelId) {
@@ -259,7 +268,7 @@ export const getDefaultModelForThread = async (db: AnyDrizzleDatabase, threadId:
     }
   }
 
-  return await getSelectedModel(db)
+  return await getSelectedModel(db, preferredId)
 }
 
 type ModelTransaction = Parameters<Parameters<AnyDrizzleDatabase['transaction']>[0]>[0]
