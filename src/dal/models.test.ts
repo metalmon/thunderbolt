@@ -161,6 +161,18 @@ describe('Models DAL', () => {
       expect((await getSelectedModel(getDb(), strongId)).id).toBe(weakId)
     })
 
+    /* A thread resolves through the SAME default when its own model is gone — the
+     * operator retired it, or its key never reached this device. "The thread keeps
+     * its model" does not apply: there is no model to keep, and the alternative is
+     * the first row by name, which is the bug this whole change is about. */
+    it('resolves a thread with no model of its own through the named model', async () => {
+      const { strongId } = await twoSystemModels()
+      const threadId = uuidv7()
+      await getDb().insert(chatThreadsTable).values({ id: threadId, title: 'Thread', isEncrypted: 0 })
+
+      expect((await getDefaultModelForThread(getDb(), threadId, strongId)).id).toBe(strongId)
+    })
+
     it('keeps the human choice above the preference', async () => {
       const { weakId, strongId } = await twoSystemModels()
       await updateSettings(getDb(), { selected_model: weakId })
