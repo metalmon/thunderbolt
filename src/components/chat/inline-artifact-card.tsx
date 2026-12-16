@@ -13,22 +13,10 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { AppWindow, PanelRight } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-/**
- * Whether the (possibly partial) HTML has anything renderable in `<body>` yet.
- * Used to avoid showing a blank frame while only the `<head>`/CSS is streaming.
- */
-const hasRenderableBody = (html: string): boolean => {
-  if (!html.trim()) {
-    return false
-  }
-  const body = new DOMParser().parseFromString(html, 'text/html').body
-  return !!body && (body.children.length > 0 || (body.textContent ?? '').trim().length > 0)
-}
-
 type InlineArtifactCardProps = {
   html: string
   title: string
-  /** While true, render a live scripts-off preview of the (partial) HTML as it streams in. */
+  /** While true the card stays shut: header and a shimmer, no frame. See the note on the component. */
   streaming?: boolean
   /** Opens the artifact in the side panel; omitted while streaming or when no panel is available. */
   onOpenInPanel?: () => void
@@ -41,7 +29,8 @@ type InlineArtifactCardProps = {
  * it collapses the card on click and highlights on hover across its full width,
  * with no chevron. It's open by default with ephemeral collapse state. While
  * streaming the header is inert (no toggle, no hover) and shows a shimmering
- * "Generating…"; no blank frame appears until the body has content. Once done
+ * "Generating…" over a shut card — the frame appears only when the call is done,
+ * because a live preview of the growing HTML strobes. Once done
  * the iframe auto-sizes to its content (so a tall artifact grows the card rather
  * than scrolling inside it) and runtime errors surface as a strip.
  */
@@ -54,13 +43,11 @@ export const InlineArtifactCard = ({ html, title, streaming = false, onOpenInPan
   const onScreen = useOnScreen(containerRef)
   // Run the artifact's scripts only once the app has settled after its initial load AND it's on screen.
   const active = settled && onScreen
-  // Latch once the body has content (or streaming ends) so we don't re-parse the growing
-  // HTML with DOMParser on every streamed token — once shown, it stays shown.
-  const shownRef = useRef(false)
-  if (!shownRef.current && (!streaming || hasRenderableBody(html))) {
-    shownRef.current = true
-  }
-  const showContent = shownRef.current
+  /* ⚠ Nothing is mounted until the call finishes. Upstream previewed the partial HTML
+   * live, which replaces the iframe document every ~120 ms: each replacement repaints
+   * from blank and `autoHeight` re-measures, so a real generation strobes and the card
+   * jumps. Waiting costs a few seconds of shimmer and buys a still page. */
+  const showContent = !streaming
   // Clear a stale error only at a reload boundary (the document changed). The harness reports a
   // load-time error *before* `ready`, so clearing on `ready` would wipe an error the user never
   // saw. Adjusting state during render is the React-blessed reset-on-prop-change.

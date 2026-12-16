@@ -75,15 +75,20 @@ describe('ArtifactMessagePart', () => {
     expect(container.querySelector('iframe')).toBeNull()
   })
 
-  it('reveals the live preview once the streaming HTML has body content', async () => {
+  /*
+   * Fork: no frame at all until the call finishes, however much body content has
+   * arrived. Upstream previewed the partial HTML live, which meant replacing the
+   * iframe document every ~120 ms — on a real generation that is a strobe, and
+   * `autoHeight` made the card jump with every repaint. The owner asked for the
+   * card to stay shut until the drawing is done.
+   */
+  it('shows no frame while streaming, even once body content has arrived', async () => {
     const { container } = renderPart(
       toolPart({ toolCallId: 'a1b', state: 'input-streaming', html: '<body><h1>Hi</h1></body>' }),
     )
     await settleFrame()
-    expect(container.querySelector('iframe')).not.toBeNull()
-    // Scripts off during the preview — asserted where the gate now lives.
-    expect(registrations.at(-1)?.csp).toContain('sandbox')
-    expect(registrations.at(-1)?.csp).not.toContain('allow-scripts')
+    expect(container.querySelector('iframe')).toBeNull()
+    expect(container.textContent).toContain('Generating')
   })
 
   it('renders a verified inline artifact, running scripts once visible + settled', async () => {
