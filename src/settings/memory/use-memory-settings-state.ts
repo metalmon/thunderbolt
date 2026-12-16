@@ -12,6 +12,8 @@ import { useLingui } from '@lingui/react/macro'
 import { useDatabase } from '@/contexts'
 import { useSettings } from '@/hooks/use-settings'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { useConfigStore } from '@/api/config-store'
+import { pickPreferredModel } from '@/fork/chat/preferred-model'
 import { getAvailableModels, getModel, getModelProfile } from '@/dal'
 import { saveMemoryDocument, MemoryConflictError } from '@/dal/memories'
 import { compactMemories, MemoryCompactionError, type MemoryCompactionFailure } from '@/memory/compact'
@@ -20,7 +22,6 @@ import { useProxyFetchGetter } from '@/lib/proxy-fetch-context'
 import { createIdentityController, getIdentitySignal } from '@/lib/identity-lifetime'
 import { i18n } from '@/i18n'
 import { isModelReady } from '@/settings/models/model-policy'
-import { defaultModelId } from '@shared/defaults/models'
 
 /** Guidance for each way an action can fail, resolved when the failure is shown. */
 const errorMessages = {
@@ -72,11 +73,11 @@ export const useMemorySettingsState = ({ initialEditContent }: { initialEditCont
     query: toCompilableQuery(getAvailableModels(db)),
   })
   const models = availableModels.filter((model) => isModelReady(model))
-  const model = selectedModel.isLoading
-    ? undefined
-    : (models.find(({ id }) => id === selectedModel.value) ??
-      models.find(({ id }) => id === defaultModelId) ??
-      models[0])
+  /* Fork: the same precedence the chat resolves in SQL, and the deployment's own
+   * choice instead of a constant compiled into the build — that constant names a
+   * model this fork does not ship, so it matched nothing and the first by name won. */
+  const preferredId = useConfigStore((state) => state.config.defaults?.models?.defaultModelId)
+  const model = selectedModel.isLoading ? undefined : pickPreferredModel(models, selectedModel.value, preferredId)
   const text = state.edit?.draft ?? memoryContent.value
   const usage = getMemoryUsage(text)
   const run = (action: (signal: AbortSignal) => Promise<void>, compacting = false) => {
