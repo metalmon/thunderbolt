@@ -15,7 +15,12 @@
  */
 
 import { PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
+import { createStandaloneLogger } from '@/config/logger'
+import { getSettings } from '@/config/settings'
 import { buildAgentSubprotocols } from '@shared/zeroclaw-acp'
+
+/** Complaints already logged, so a changed gateway says it once and not on every sign-in. */
+const complainedAbout = new Set<string>()
 
 /** One entry of voltd's roster, as it appears under `_meta.<vendor>.agents`. */
 export type VoltdRosterAgent = {
@@ -93,7 +98,21 @@ export const fetchVoltdRoster = async (options: FetchVoltdRosterOptions): Promis
         settle(new Error(`voltd rejected initialize: ${frame.error.message ?? 'unknown error'}`))
         return
       }
-      settle(null, readRoster(frame.result))
+      const roster = readRoster(frame.result)
+      // Once per distinct complaint, not once per request: this runs on every
+      // sign-in, and a gateway that changed shape would otherwise fill the log
+      // with the same line until someone noticed it.
+      if (roster.length === 0) {
+        const complaint = describeEmptyRoster(frame.result)
+        if (complaint && !complainedAbout.has(complaint)) {
+          complainedAbout.add(complaint)
+          createStandaloneLogger(getSettings()).warn(
+            { gatewayUrl: options.gatewayUrl },
+            `voltd roster came back empty: ${complaint}`,
+          )
+        }
+      }
+      settle(null, roster)
     }
 
     socket.onerror = () => settle(new Error('voltd roster socket failed'))
@@ -133,6 +152,44 @@ const parseFrame = (data: unknown): JsonRpcFrame | null => {
  *
  * @param result - the `initialize` result object
  */
+/**
+ * Why an empty roster came back empty, or null when the emptiness is ordinary.
+ *
+ * ⚠ The empty answer is indistinguishable from a healthy one at every layer
+ * above: `/v1/agents` returns 200, and that reply DELETES the agent rows the
+ * device already holds. So a shape change at the gateway takes every agent away
+ * from every user and says nothing — which is exactly what the comment on
+ * {@link readRoster} has warned about since the 0.9.0 rebrand, and what happened
+ * again on 16.12 against a v0.9.0-440 gateway. This function is the warning the
+ * comment never got round to emitting.
+ *
+ * Only one emptiness is ordinary and stays silent: no `_meta` at all, which is
+ * an older gateway or one with no catalogue. An empty `agents` array is not
+ * ordinary — it wipes the device's rows, and whether the gateway meant it or
+ * lost them is exactly the question a log line has to answer.
+ *
+ * Keys only, never values: an entry carries aliases and display names that are
+ * the deployment's business, and this ends up in a log.
+ */
+export const describeEmptyRoster = (result: unknown): string | null => {
+  const meta = (result as { _meta?: Record<string, unknown> } | null | undefined)?._meta
+  if (!meta || typeof meta !== 'object') return null
+  const agents = Object.values(meta)
+    .map((entry) => (entry as { agents?: unknown } | null)?.agents)
+    .find((candidate) => Array.isArray(candidate))
+  if (!Array.isArray(agents)) {
+    return `no _meta entry carries an "agents" array; keys seen: ${Object.keys(meta).join(', ') || '(none)'}`
+  }
+  if (agents.length === 0) {
+    return `the gateway sent an empty "agents" array under _meta.${Object.keys(meta).join('/')}`
+  }
+  const keys = new Set<string>()
+  for (const entry of agents) {
+    if (entry && typeof entry === 'object') for (const key of Object.keys(entry)) keys.add(key)
+  }
+  return `${agents.length} roster entries carried no string "alias" and were dropped; their keys: ${[...keys].sort().join(', ') || '(none)'}`
+}
+
 const readRoster = (result: unknown): VoltdRosterAgent[] => {
   const meta = (result as { _meta?: Record<string, unknown> } | null | undefined)?._meta
   const agents = Object.values(meta ?? {})
