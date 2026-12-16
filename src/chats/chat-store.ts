@@ -19,6 +19,8 @@ import type { MiniAppTool } from '@shared/mini-app-protocol'
 import { useShallow } from 'zustand/react/shallow'
 import { resolveSessionAgent, type AgentPreference } from './resolve-session-agent'
 import { resolveSessionModel } from './resolve-session-model'
+import { applyModelFacts } from '@/fork/models/model-facts'
+import { useConfigStore } from '@/api/config-store'
 import type { CompactionStatus } from '@shared/agent-core'
 import type { AgentAdapterContext } from '@/types/acp'
 
@@ -380,7 +382,12 @@ export const useChatStore = create<ChatStore>()((set, get) => ({
     set({ reconnectClient })
   },
 
-  setModels: (models) => {
+  setModels: (incoming) => {
+    /* Fork: the deployment measures its own endpoint and `/config` carries the answer.
+     * Merged here, in memory, because this is the one funnel every caller passes
+     * through — and because writing a measured window to the row would mark a DEFAULT
+     * row as user-modified and drop it out of reconciliation for good. */
+    const models = applyModelFacts(incoming, useConfigStore.getState().config.modelFacts)
     const swapped = [...get().sessions].flatMap(([id, session]) => {
       const selectedModel = resolveSessionModel(session.selectedAgent, session.selectedModel, models)
       return selectedModel === session.selectedModel ? [] : [[id, { ...session, selectedModel }] as const]
