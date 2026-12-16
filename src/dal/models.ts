@@ -202,7 +202,12 @@ export const getSelectedModelQuery = (db: AnyDrizzleDatabase, preferredId: strin
        * standalone build behaving exactly as before — on this fork it names a model
        * the empty bundled catalog does not contain, so it simply never matches and
        * the pick falls through to name order, as it always did. */
-      desc(eq(modelsTable.id, preferredId)),
+      /* ⚠ Only an ENABLED row may be preferred. A system row stays a candidate even
+       * when disabled (the `enabled` check above guards the settings join alone), so
+       * without this the deployment's name could hand someone a model the operator
+       * had switched off. Narrowing the tiebreaker cannot remove candidates — it only
+       * declines to promote one. */
+      desc(and(eq(modelsTable.id, preferredId), eq(modelsTable.enabled, 1))),
       modelsTable.name,
     )
     .limit(1)
