@@ -29,6 +29,15 @@ self_check() {
 
   grep -q '%20' "$page" || fail 'имя с пробелом не закодировано в ссылке'
 
+  # Архив раздаётся как программа, а не отсеивается фильтром расширений, и
+  # приходит с подсказкой: без неё человек скачает и не поймёт, что внутри
+  # ещё один шаг.
+  printf 'zip' > "$work/files/Volt_0.1.176_x64-setup.zip"
+  generate "$work/files" "$work/page" ""
+  grep -q 'Volt_0.1.176_x64-setup.zip' "$page" || fail 'архив не попал в список программ'
+  grep -q 'распакуйте и запустите' "$page" || fail 'у архива нет подсказки про распаковку'
+  rm "$work/files/Volt_0.1.176_x64-setup.zip"
+
   # Корень издателя программ лежит рядом с установщиками и раздаётся как
   # доверие, а не как программа.
   printf 'cert' > "$work/files/okta-plus-root.cer"
@@ -128,6 +137,10 @@ human_size() {
 app_title() {
   case "$1" in
     *.exe|*.msi) printf 'Клиент для Windows' ;;
+    # Архив, а не голый .exe: SmartScreen отказывается отдавать незнакомый
+    # установщик, и «Всё равно сохранить» в Edge упирается во второй экран,
+    # которого человек не находит. К архиву он мягче. Подпись внутри та же.
+    *.zip)       printf 'Клиент для Windows' ;;
     *.apk)       printf 'Клиент для Android' ;;
     *.deb)       printf 'Клиент для Linux (deb)' ;;
     *.rpm)       printf 'Клиент для Linux (rpm)' ;;
@@ -157,7 +170,7 @@ generate() {
   list="$(mktemp)"
   find "$files_dir" -maxdepth 2 -type f 2>/dev/null | while IFS= read -r p; do
     case "$p" in
-      *.exe|*.msi) printf '1	%s
+      *.exe|*.msi|*.zip) printf '1	%s
 ' "$p" ;;
       *.apk)       printf '2	%s
 ' "$p" ;;
@@ -167,7 +180,7 @@ generate() {
   done | sort | cut -f2- > "$list"
   while IFS= read -r f; do
     case "$f" in
-      *.exe|*.msi|*.deb|*.rpm|*.apk|*.AppImage) ;;
+      *.exe|*.msi|*.zip|*.deb|*.rpm|*.apk|*.AppImage) ;;
       *) continue ;;
     esac
     name="$(basename "$f")"
@@ -180,8 +193,14 @@ generate() {
     sum="$(sha256sum "$f" | cut -c1-64)"
     short="$(printf '%s' "$sum" | cut -c1-4)…$(printf '%s' "$sum" | cut -c61-64)"
     href="files/$(urlencode "$name")"
+    # Архив приходит с подсказкой: иначе человек скачает и не поймёт, что внутри
+    # ещё один шаг. Подсказка у строки, а не общим текстом внизу, — там её не читают.
+    hint=''
+    case "$name" in
+      *.zip) hint="<div class=\"meta\">Внутри установщик — распакуйте и запустите его.</div>" ;;
+    esac
     rows="$rows      <li class=\"row\">
-        <div><b>$(esc "$(app_title "$name")")</b><div class=\"meta\">$ver$size · $when · sha256 <span title=\"$sum\">$short</span></div></div>
+        <div><b>$(esc "$(app_title "$name")")</b><div class=\"meta\">$ver$size · $when · sha256 <span title=\"$sum\">$short</span></div>$hint</div>
         <a class=\"btn\" href=\"$href\" download title=\"$(esc "$name")\">Скачать</a>
       </li>
 "
