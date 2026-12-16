@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import type { ImageSupport, SharedModel } from '@shared/defaults/models'
+import type { ModelFacts } from '@/fork/models/model-facts'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { usesLocalProviders } from '@/lib/provider-mode'
@@ -69,6 +70,14 @@ export type AppConfig = {
   /** Minimum semver string the server allows. Clients below this are hard-blocked
    *  until they upgrade. Absent/empty = no enforcement. */
   minAppVersion?: string
+  /**
+   * Fork: what the deployment's own inference endpoint says about its models,
+   * right now. Deliberately NOT inside `defaults` — that set is version-gated and
+   * its version is constant for a build, so a measured value placed there would
+   * never reach a device that had already applied the set. Absent on a backend
+   * that predates it, which is simply "nobody measured".
+   */
+  modelFacts?: ModelFacts
   /** Server-shipped default sets, versioned so the client can pick between
    *  server and bundled by whichever declares the higher version. See
    *  "Reconciled defaults and version bumps" in AGENTS.md. */
