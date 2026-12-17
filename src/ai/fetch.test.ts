@@ -1874,3 +1874,21 @@ it('has no dead ollama export', async () => {
   // it and no reason to keep a provider nothing imported
   expect(Object.keys(await import('./fetch'))).not.toContain('ollama')
 })
+/*
+ * Fork: the deployment's own lane. Pi's engine runs a model only when this resolves
+ * one, so while `managed` fell through to `default: return null` the perimeter's only
+ * models stayed on the legacy pipeline — and compaction there answers "this model does
+ * not support context compaction", with the measured context window in the same tooltip.
+ */
+describe('resolveOpenAiCompatConnection (the managed lane)', () => {
+  it('resolves from the deployment address alone, with neither key nor URL on the row', () => {
+    useLocalSettingsStore.setState({ cloudUrl: 'https://ai.example/v1' })
+    const conn = resolveOpenAiCompatConnection(
+      { provider: 'managed', url: null, apiKey: null } as unknown as Model,
+      () => stubProxyFetch,
+    )
+    expect(conn?.baseURL).toBe('https://ai.example/v1/managed')
+    // What the adapter gates on: an empty key sends the model back to legacy.
+    expect(conn?.apiKey).toBeTruthy()
+  })
+})

@@ -62,7 +62,7 @@ import { handleSessionRejected } from '@/lib/session-rejected'
 import { isSsoMode } from '@/lib/auth-mode'
 import { getAuthToken } from '@/lib/auth-token'
 import { usesLocalProviders } from '@/lib/provider-mode'
-import { createManagedLaneModel } from '@/fork/ai/managed-lane'
+import { createManagedLaneModel, resolveManagedLaneConnection } from '@/fork/ai/managed-lane'
 import { withImageFollowUp } from '@/fork/mcp/image-follow-up'
 import { createPageChannel, type PageChannel } from '@/fork/mcp/page-channel'
 import { attachmentCitationNote, attachmentSourcesOfTurn } from '@/fork/citations/attachment-sources'
@@ -482,6 +482,12 @@ export const resolveOpenAiCompatConnection = (
             fetch: createLiveProxyFetch(getProxyFetch),
           }
         : null
+    // Fork: the deployment's own lane. The key lives on the server and the address is
+    // our backend, so there is nothing on the row to resolve from — and without a case
+    // here it fell to `default`, which is what kept the perimeter's only models off
+    // Pi's engine and out of context compaction.
+    case 'managed':
+      return resolveManagedLaneConnection()
     default:
       return null
   }
