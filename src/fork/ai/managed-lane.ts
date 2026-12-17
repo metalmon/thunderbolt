@@ -81,14 +81,56 @@ const laneFetch = (sso: boolean, token: string | null): typeof fetch =>
  */
 export const managedLaneProviderName = 'managed'
 
+/**
+ * What the client puts in the key field. Both clients refuse to build a request
+ * without one, and neither value reaches the gateway: `laneFetch` either overwrites
+ * the header with the session bearer or deletes it and goes by cookie. The real key
+ * is attached on the server.
+ */
+export const managedLaneKeyPlaceholder = 'volt-managed'
+
+/**
+ * The lane as an OpenAI-compatible connection: address, key field, transport.
+ *
+ * Both engines need the same three things, and for a while only one of them could get
+ * them. Pi is where compaction, the harness and the skills live, and it runs a model
+ * only if `resolveOpenAiCompatConnection` can resolve one — which for `managed` fell
+ * through to `default: return null`. So the perimeter's only models quietly stayed on
+ * the legacy pipeline and answered "this model does not support context compaction"
+ * while their measured context window showed in the same tooltip.
+ *
+ * Takes its inputs rather than reading the stores, so the behaviour that matters here
+ * — which header leaves the machine — is testable without a browser.
+ */
+export const managedLaneConnection = (
+  ambient: { cloudUrl: string; origin: string; sso: boolean; token: string | null },
+  path: ManagedLanePath = 'managed',
+) => ({
+  baseURL: managedLaneBaseUrl(ambient.cloudUrl, path, ambient.origin),
+  apiKey: managedLaneKeyPlaceholder,
+  fetch: laneFetch(ambient.sso, ambient.token),
+})
+
+/** The same connection, read off this client's own session. */
+export const resolveManagedLaneConnection = (path: ManagedLanePath = 'managed') =>
+  managedLaneConnection(
+    {
+      cloudUrl: getLocalSetting('cloudUrl'),
+      origin: window.location.origin,
+      sso: isSsoMode(),
+      token: getAuthToken(),
+    },
+    path,
+  )
+
 /** The language model for a managed-lane row. */
 export const createManagedLaneModel = (model: string, path: ManagedLanePath = 'managed') => {
+  const connection = resolveManagedLaneConnection(path)
   const lane = createOpenAICompatible({
     name: managedLaneProviderName,
-    baseURL: managedLaneBaseUrl(getLocalSetting('cloudUrl'), path, window.location.origin),
-    // The SDK insists on a key; the real one never leaves the server.
-    apiKey: 'volt-managed',
-    fetch: laneFetch(isSsoMode(), getAuthToken()),
+    baseURL: connection.baseURL,
+    apiKey: connection.apiKey,
+    fetch: connection.fetch,
     // The lane fronts an arbitrary deployment gateway, and not every one of
     // them digests `tool_choice`. Dropping `auto` is a no-op per the spec.
     transformRequestBody: omitDefaultToolChoice,

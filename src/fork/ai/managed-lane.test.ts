@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 
-import { managedLaneBaseUrl, managedLaneProviderName } from './managed-lane'
+import { managedLaneBaseUrl, managedLaneConnection, managedLaneProviderName } from './managed-lane'
 
 describe('managedLaneBaseUrl', () => {
   test('desktop carries an absolute cloudUrl through', () => {
@@ -42,5 +42,90 @@ describe('the key provider options actually arrive under', () => {
 
   test('would not have been, under the old name', () => {
     expect(optionsKey('volt-managed')).not.toBe('managed')
+  })
+})
+
+/*
+ * The lane as a connection, which is what lets Pi's engine run a managed row.
+ *
+ * Pi is where compaction and the harness live; a provider whose connection cannot be
+ * resolved falls back to the legacy pipeline, and compaction there answers "this model
+ * does not support context compaction". The lane had no connection of its own, so the
+ * perimeter's only models sat on the wrong side of that line while their measured
+ * context window showed in the same tooltip.
+ */
+describe('managedLaneConnection', () => {
+  const read = async (response: Promise<Response>) => await response
+
+  /** Capture what the lane hands the network, without touching it. */
+  const withCapturedFetch = async (run: () => Promise<unknown>) => {
+    const calls: { init: RequestInit | undefined }[] = []
+    const original = globalThis.fetch
+    globalThis.fetch = Object.assign(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ init })
+        return new Response('{}')
+      },
+      { preconnect: original.preconnect },
+    ) as typeof fetch
+    try {
+      await run()
+    } finally {
+      globalThis.fetch = original
+    }
+    return calls
+  }
+
+  test('addresses our own backend and carries a key both clients will accept', () => {
+    const connection = managedLaneConnection({
+      cloudUrl: 'https://ai.metall.com/v1',
+      origin: 'http://tauri.localhost',
+      sso: true,
+      token: null,
+    })
+    expect(connection.baseURL).toBe('https://ai.metall.com/v1/managed')
+    // Pi and the AI SDK both refuse to build a request without one; it never leaves.
+    expect(connection.apiKey.length).toBeGreaterThan(0)
+  })
+
+  test('under SSO it goes by cookie and drops whatever key the client put in the header', async () => {
+    const connection = managedLaneConnection({
+      cloudUrl: '/v1',
+      origin: 'https://demo.example',
+      sso: true,
+      token: null,
+    })
+    const calls = await withCapturedFetch(() =>
+      read(
+        connection.fetch('https://demo.example/v1/managed/chat/completions', {
+          headers: { authorization: 'Bearer unused' },
+        }),
+      ),
+    )
+    expect(new Headers(calls[0].init?.headers).get('authorization')).toBeNull()
+    expect(calls[0].init?.credentials).toBe('include')
+  })
+
+  test('with a token it overwrites the header with the session bearer', async () => {
+    const connection = managedLaneConnection({
+      cloudUrl: '/v1',
+      origin: 'https://demo.example',
+      sso: false,
+      token: 'session-token',
+    })
+    const calls = await withCapturedFetch(() =>
+      read(
+        connection.fetch('https://demo.example/v1/managed/chat/completions', {
+          headers: { authorization: 'Bearer volt-managed' },
+        }),
+      ),
+    )
+    expect(new Headers(calls[0].init?.headers).get('authorization')).toBe('Bearer session-token')
+  })
+
+  test('the legacy alias stays addressable for clients installed before the rename', () => {
+    expect(
+      managedLaneConnection({ cloudUrl: '/v1', origin: 'https://x', sso: false, token: 't' }, 'openrouter').baseURL,
+    ).toBe('https://x/v1/openrouter')
   })
 })
