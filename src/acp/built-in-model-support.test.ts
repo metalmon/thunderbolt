@@ -44,4 +44,26 @@ describe('supportsPiCompaction', () => {
     ).toBe(true)
     expect(supportsPiCompaction(createMockModel({ provider: 'anthropic', toolUsage: 0 }))).toBe(false)
   })
+
+  /*
+   * ⚠ The deployment's own lane. It carries no key and no URL on the client by
+   * design — llama.cpp is not exposed outward, the backend attaches the key —
+   * so every check that asks for one is the wrong question here.
+   *
+   * The fork added three providers and taught this table two: `llamacpp` and
+   * `lmstudio` are here, `managed` was not, and the composer answered "this
+   * model or agent does not offer context compaction" on the only models the
+   * perimeter actually serves. The context window had been measured and was on
+   * screen in the same tooltip.
+   */
+  it('accepts the managed lane, which has neither key nor URL on the client', () => {
+    expect(supportsPiCompaction(createMockModel({ provider: 'managed', toolUsage: 1 }))).toBe(true)
+    expect(
+      supportsPiCompaction(createMockModel({ provider: 'managed', toolUsage: 1, apiKey: null, url: null })),
+    ).toBe(true)
+  })
+
+  it('still refuses a managed model the deployment marked as tool-less', () => {
+    expect(supportsPiCompaction(createMockModel({ provider: 'managed', toolUsage: 0 }))).toBe(false)
+  })
 })

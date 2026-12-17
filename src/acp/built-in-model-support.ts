@@ -21,6 +21,12 @@ const piProviders = new Set<Model['provider']>([
   // context window in the first place.
   'llamacpp',
   'lmstudio',
+  // Fork: and the deployment's own lane, which was added later and missed this list —
+  // so the perimeter's only models answered "does not offer context compaction" while
+  // their measured window sat in the same tooltip. It needs no case of its own below:
+  // the key lives on the server and the address is our backend, so there is nothing
+  // on the row to check.
+  'managed',
 ])
 
 /** Whether a model is eligible for Pi resolution. Tinfoil has no legacy fallback. */
