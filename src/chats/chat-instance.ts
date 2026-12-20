@@ -75,7 +75,7 @@ import { applyAcpSessionEvent, getAcpCompactions } from './acp-session-events'
 import { deriveToolKey, findAllowOption, useChatStore, type ChatSession } from './chat-store'
 import { applyEmittingAgentStamp } from '@/fork/zeroclaw/canvas-emitting-agent'
 import { createSessionSendQueue } from '@/fork/chat/session-send-queue'
-import { hasOpenToolCall, turnWatchdogMs } from '@/fork/chat/turn-liveness'
+import { createTurnLiveness, turnWatchdogMs } from '@/fork/chat/turn-liveness'
 
 export const maxRetries = 3
 const baseRetryDelayMs = 2000
@@ -1061,6 +1061,9 @@ export const createChatInstance = (
    * the fully-initialized instance. Release happens at a single choke-point in
    * `onFinish` below.
    */
+  // Fork: one probe per session. It remembers the shape of the turn between
+  // watchdog ticks, which is what makes «did it move» answerable at all.
+  const turnMoved = createTurnLiveness()
   const sendQueue = createSessionSendQueue({
     abort: () => instance.stop(),
     now: () => Date.now(),
@@ -1068,10 +1071,12 @@ export const createChatInstance = (
       const timeoutId = setTimeout(fn, ms)
       return () => clearTimeout(timeoutId)
     },
-    // Fork: a turn waiting on a tool call is working, not hung — an agent running
-    // synchronous delegates is silent for as long as they take. See
-    // src/fork/chat/turn-liveness.ts.
-    isWorking: () => hasOpenToolCall(instance.messages),
+    // Fork: a turn that MOVED since the last look is working, not hung. An agent
+    // running synchronous delegates is silent for as long as they take, and one
+    // that reasons for minutes between calls holds nothing open at all — asking
+    // only «is a tool call open right now» cancelled those at exactly the window.
+    // See src/fork/chat/turn-liveness.ts.
+    isWorking: () => turnMoved(instance.messages),
     watchdogMs: turnWatchdogMs,
     maxQueued: 3,
   })
