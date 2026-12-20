@@ -272,7 +272,13 @@ impl FileSearch {
         }
         self.bump_generation();
         self.documents.lock().unwrap().remove(label);
-        self.forget()
+        let outcome = self.forget();
+        // ⚠ Removal WAITS for the index to agree. A plain `refresh_now` returns early
+        // when another pass is running — right for a toggle, wrong here: a person who
+        // said «remove» is told it is done, and the acceptance for this feature is that
+        // the documents are then found by no tool. Rare and slow beats quick and untrue.
+        self.wait_until_caught_up();
+        outcome
     }
 
     /// Turning a folder off IS a filter on the way out — the opposite of what this
@@ -327,6 +333,11 @@ impl FileSearch {
         self.documents.lock().unwrap().clear();
         *self.updated_at.lock().unwrap() = None;
         self.unreadable.lock().unwrap().clear();
+        // ⚠ The index is gone, so the list and the index agree by definition. Without
+        // this the two never converge: the indexing line stays lit for ever, and anyone
+        // waiting for the index to catch up waits out their whole budget. Caught by the
+        // suite's running time going from eight seconds to thirty-seven.
+        *self.indexed.lock().unwrap() = *self.generation.lock().unwrap();
         Ok(())
     }
 
@@ -366,6 +377,24 @@ impl FileSearch {
         *self.generation.lock().unwrap() += 1;
     }
 
+    /// Block until the index matches the folder list.
+    ///
+    /// Polling rather than a condvar: this is reached by `remove` alone, which a person
+    /// performs by hand, so the simplest thing that is correct wins over the fastest.
+    /// ⚠ Bounded, and it returns whether or not the index caught up. A person is
+    /// waiting on this: a removal that blocks the settings page for half a minute is
+    /// its own defect, and the reconciliation continues behind it either way. Five
+    /// seconds is the budget — enough to cover a pass another thread was already
+    /// finishing, not enough to look frozen.
+    fn wait_until_caught_up(&self) {
+        for _ in 0..100 {
+            if *self.generation.lock().unwrap() == *self.indexed.lock().unwrap() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+
     /// How many passes wait behind the running one. Zero or one, never more: a storm
     /// of switches moves the target rather than queueing work.
     pub fn queued_passes(&self) -> usize {
@@ -389,6 +418,13 @@ impl FileSearch {
         }
         let outcome = self.reconcile_until_caught_up();
         *self.pass_running.lock().unwrap() = false;
+        // ⚠ The same gap once more, in the window between the loop ending and the flag
+        // clearing: a bump landing there was turned away by the flag and then found
+        // nobody running. One more turn closes it, and it costs a dirsig check when
+        // there is nothing to do.
+        if outcome.is_ok() && *self.generation.lock().unwrap() != *self.indexed.lock().unwrap() {
+            return self.refresh_now();
+        }
         outcome
     }
 
@@ -408,10 +444,20 @@ impl FileSearch {
                 *self.indexed.lock().unwrap() = target;
                 return Ok(());
             }
-            let summary = self.run_one_pass()?;
-            if !summary {
+            let did_work = self.run_one_pass()?;
+            if !did_work {
+                // ⚠⚠ Record the target this turn aimed at, then check whether the list
+                // moved WHILE the pass ran. Returning here unconditionally loses that
+                // bump: whoever made it had already been turned away by the running
+                // flag, so nobody would come back for it — the index would sit behind
+                // the list with the indexing line lit and no pass ever starting. That
+                // is the endless indexing this whole change exists to remove, rebuilt
+                // one level up. Found by review, not by me.
                 *self.indexed.lock().unwrap() = target;
-                return Ok(());
+                if *self.generation.lock().unwrap() == target {
+                    return Ok(());
+                }
+                continue;
             }
             // Something moved; if the list moved too, the next turn targets the newer
             // generation instead of recording a stale one.
