@@ -45,6 +45,14 @@ msgid "# chart sheet"
 msgid_plural "# chart sheets"
 msgstr[0] "グラフシート # 枚"
 
+#. placeholder {0}: folder.stillIndexed
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+document+still+in+the+index%7D+other+%7B%23+documents+still+in+the+index%7D%7D&pluralize_on=0
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "# document still in the index"
+msgid_plural "# documents still in the index"
+msgstr[0] ""
+msgstr[1] ""
+
 #. placeholder {0}: earlier.length
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+earlier+version%7D+other+%7B%23+earlier+versions%7D%7D&pluralize_on=0
 #: src/components/chat/created-file-version-group.tsx
@@ -95,6 +103,14 @@ msgstr[0] "# 個のツール"
 #~ msgid_plural "Ask about them"
 #~ msgstr[0] ""
 #~ msgstr[1] ""
+
+#. placeholder {0}: folder.unreadable.length
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7BCould+not+be+read+%E2%80%94+%23+file%7D+other+%7BCould+not+be+read+%E2%80%94+%23+files%7D%7D&pluralize_on=0
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Could not be read — # file"
+msgid_plural "Could not be read — # files"
+msgstr[0] ""
+msgstr[1] ""
 
 #. placeholder {0}: pendingChat.messageCount
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+message.%7D+other+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+messages.%7D%7D&pluralize_on=0
@@ -378,6 +394,7 @@ msgstr ""
 msgid "Activity"
 msgstr "アクティビティ"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/settings/encryption/passkey-section.tsx
 msgid "Add"
 msgstr ""
@@ -393,6 +410,10 @@ msgstr "<0>~/.local/bin</0> を PATH に追加し、シェルを再起動して�
 #: src/settings/search/index.tsx
 #~ msgid "Add a connection"
 #~ msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Add a folder and the agent can search the documents in it — no cloud, no uploads."
+msgstr ""
 
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Add a model"
@@ -443,6 +464,11 @@ msgstr ""
 #: src/settings/connections/index.tsx
 msgid "Add failed"
 msgstr "追加できませんでした"
+
+#: src/fork/file-search/settings/folder-form.tsx
+#: src/fork/file-search/settings/index.tsx
+msgid "Add folder"
+msgstr ""
 
 #: src/skills/suggestion-chip.tsx
 msgid "Add instructions to chat"
@@ -1106,6 +1132,15 @@ msgstr "確認中…"
 
 #: src/settings/models/add-provider-models.tsx
 msgid "Choose a connection"
+msgstr ""
+
+#: src/fork/file-search/settings/folder-form.tsx
+#: src/fork/file-search/settings/index.tsx
+msgid "Choose a folder"
+msgstr ""
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Choose a folder on this computer"
 msgstr ""
 
 #: src/components/otari-connection/otari-connection.tsx
@@ -1826,6 +1861,10 @@ msgstr ""
 msgid "Continue with your organization's sign-in to connect to this server."
 msgstr ""
 
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Contracts"
+msgstr ""
+
 #: src/components/sync-setup/approval-waiting-step.tsx
 #: src/components/sync-setup/recovery-key-display-step.tsx
 #: src/settings/memory/memory-document-panel.tsx
@@ -2244,6 +2283,10 @@ msgstr "AI への安全な接続を検証できませんでした。通常は一
 #: src/hooks/use-sync-setup.ts
 msgid "Couldn't verify this device's approval. Select Check now to try again, or choose another option below."
 msgstr "このデバイスの承認を確認できませんでした。「今すぐ確認」を選んでもう一度試すか、下の別の方法を選んでください。"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "counting…"
+msgstr ""
 
 #: src/projects/project-create-form.tsx
 #: src/search/palette/search-palette.tsx
@@ -2719,6 +2762,10 @@ msgstr "距離の単位"
 #: src/widgets/connect-integration/widget.tsx
 msgid "Do not ask again"
 msgstr "今後は確認しない"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Documents"
+msgstr ""
 
 #: src/widgets/ask/display.tsx
 #: src/widgets/ask/review.tsx
@@ -3211,8 +3258,29 @@ msgstr "MCP サーバーを更新できませんでした"
 msgid "Failed to update the model."
 msgstr ""
 
+#: src/lib/tool-metadata.ts
+msgid "Fetching the document…"
+msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+#: src/layout/sidebar/settings-sidebar.tsx
+msgid "File search"
+msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+msgid "File search is only available in the desktop app"
+msgstr ""
+
 #: src/settings/connections/new-connection-picker.tsx
 msgid "Filter by type"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Finding documents named \"{name}\"…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Finding documents…"
 msgstr ""
 
 #: src/components/onboarding/onboarding-model-step.tsx
@@ -3535,6 +3603,10 @@ msgstr ""
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "バージョンのプレフィックス（例: /v1）を含めてください。その後「モデルを読み込む」を押すと、下の選択肢が設定されます。"
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Indexing your folders…"
+msgstr ""
+
 #: src/content-view/object-sidebar-content.tsx
 msgid "Input"
 msgstr "入力"
@@ -3830,6 +3902,10 @@ msgstr "ログアウト"
 msgid "Logging out…"
 msgstr "ログアウトしています…"
 
+#: src/lib/tool-metadata.ts
+msgid "Looking for documents…"
+msgstr ""
+
 #: src/components/chat/effort-selector/use-effort-selector-state.ts
 msgid "Low"
 msgstr ""
@@ -4121,6 +4197,7 @@ msgstr "マイエージェント"
 #: src/components/onboarding/onboarding-name-step.tsx
 #: src/components/settings/agents/add-custom-agent-form.tsx
 #: src/components/settings/agents/agent-detail.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
 #: src/settings/connections/mcp-server-form.tsx
@@ -4150,6 +4227,10 @@ msgstr "ネットワーク"
 #: src/settings/models/model-catalog.ts
 msgid "Network request failed (the browser blocked the request or the server is unreachable)."
 msgstr "ネットワークリクエストに失敗しました（ブラウザーがリクエストをブロックしたか、サーバーに到達できません）。"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "never"
+msgstr ""
 
 #: src/routes/settings/agents/index.tsx
 msgid "New Agent"
@@ -4256,6 +4337,10 @@ msgstr ""
 #: src/settings/devices.tsx
 msgid "No devices yet. Sign in with sync to see devices here."
 msgstr "まだデバイスはありません。同期を有効にしてサインインすると、ここにデバイスが表示されます。"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "No folders yet"
+msgstr ""
 
 #: src/components/ui/searchable-menu/searchable-menu.tsx
 msgid "No items found"
@@ -4422,6 +4507,10 @@ msgstr "見つかりません"
 msgid "Not now"
 msgstr "後で"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Not searched"
+msgstr ""
+
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"
 msgstr "このプレビューには表示されません"
@@ -4528,7 +4617,9 @@ msgstr "OneDrive へのアクセス"
 
 #. placeholder {0}: agent.name
 #. placeholder {0}: connection.name
+#. placeholder {0}: folder.name
 #: src/components/settings/agents/agent-row.tsx
+#: src/fork/file-search/settings/index.tsx
 #: src/settings/search/index.tsx
 msgid "Open {0}"
 msgstr ""
@@ -4568,6 +4659,10 @@ msgstr ""
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open External Link"
 msgstr "外部リンクを開く"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Open folder"
+msgstr ""
 
 #: src/components/external-link-toggle-group.tsx
 #: src/content-view/sidebar-webview.tsx
@@ -4621,6 +4716,10 @@ msgstr ""
 #: src/components/settings/agents/thunderbolt-cli.tsx
 msgid "Open Thunderbolt CLI"
 msgstr "Thunderbolt CLI を開く"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Open Volt on your computer to let the agent search your own folders."
+msgstr ""
 
 #: src/settings/connections/new-connection-picker.tsx
 #~ msgid "OpenAI-compatible"
@@ -4801,6 +4900,10 @@ msgstr "ペアリングコードを貼り付けるか、その QR 画像をア�
 #: src/settings/connections/mcp-server-form.tsx
 msgid "Paste an <0>mcpServers</0> config. Only remote (http/sse) servers are supported; non-Bearer auth headers are ignored."
 msgstr "<0>mcpServers</0> の設定を貼り付けてください。対応しているのはリモート（http/sse）サーバーのみで、Bearer 以外の認証ヘッダーは無視されます。"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Path"
+msgstr ""
 
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Peer-to-peer via iroh — the connection is verified when a chat starts."
@@ -5012,8 +5115,16 @@ msgid "Read, compose, and organize your emails."
 msgstr "メールの読み取り、作成、整理を行います。"
 
 #: src/lib/tool-metadata.ts
+msgid "Reading {document}…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
 msgid "Reading {fileName}…"
 msgstr "{fileName} を読み込み中…"
+
+#: src/lib/tool-metadata.ts
+msgid "Reading the document…"
+msgstr ""
 
 #: src/components/provider-authorization-result.tsx
 #~ msgid "Ready to continue"
@@ -5161,6 +5272,10 @@ msgstr ""
 msgid "Remove from project"
 msgstr "プロジェクトから削除"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Remove from search"
+msgstr ""
+
 #: src/projects/emoji-picker.tsx
 msgid "Remove icon"
 msgstr "アイコンを削除"
@@ -5183,6 +5298,7 @@ msgstr "パスキーを削除しますか？"
 msgid "Removing…"
 msgstr "削除しています…"
 
+#: src/fork/file-search/settings/folder-card.tsx
 #: src/layout/sidebar/chat-list-item.tsx
 msgid "Rename"
 msgstr "名前を変更"
@@ -5190,6 +5306,10 @@ msgstr "名前を変更"
 #: src/layout/sidebar/rename-chat-dialog.tsx
 msgid "Rename chat"
 msgstr "チャットの名前を変更"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Rename folder"
+msgstr ""
 
 #: src/skills/suggestion-chip.tsx
 msgid "Reorder"
@@ -5360,6 +5480,7 @@ msgstr "ブリッジをホストしているマシンでこれを実行してか
 
 #: src/components/set-node-id-dialog.tsx
 #: src/components/settings/agents/editable-field.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/mini-apps/mini-app-download-prompt.tsx
 #: src/settings/memory/memory-document-panel.tsx
@@ -5445,7 +5566,6 @@ msgid "Scroll to bottom"
 msgstr "最下部にスクロール"
 
 #: src/components/ui/page-search.tsx
-#: src/layout/sidebar/settings-sidebar.tsx
 #: src/layout/sidebar/sidebar-header-actions.tsx
 #: src/search/commands/navigation.ts
 #: src/search/palette/search-palette.tsx
@@ -5453,6 +5573,11 @@ msgstr "最下部にスクロール"
 #: src/settings/search/index.tsx
 msgid "Search"
 msgstr "検索"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Search {0}"
+msgstr ""
 
 #: src/search/palette/search-palette.tsx
 msgid "Search across chats, models, skills, agents, and more"
@@ -5574,8 +5699,24 @@ msgid "Search…"
 msgstr "検索…"
 
 #: src/lib/tool-metadata.ts
+msgid "Searching files for \"{query}\"…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Searching files…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
 msgid "Searching for \"{query}\"…"
 msgstr "「{query}」を検索中…"
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text for \"{pattern}\"…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text…"
+msgstr ""
 
 #: src/lib/tool-metadata.ts
 msgid "Searching…"
@@ -6138,6 +6279,11 @@ msgstr "株価チャート"
 #: src/components/ui/prompt-input.tsx
 msgid "Stop generating"
 msgstr "生成を停止"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Stop searching {0}"
+msgstr ""
 
 #: src/components/ui/prompt-input.tsx
 msgid "Stopping"
@@ -7325,6 +7471,10 @@ msgstr ""
 msgid "Update your recovery phrase."
 msgstr ""
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Updated"
+msgstr ""
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Updated on another device"
 msgstr ""
@@ -7671,6 +7821,10 @@ msgstr "次の手順を記載したメールを <0>{email}</0> に送信しま�
 #: src/widgets/weather-forecast/display.tsx
 msgid "Weather data provided by Open-Meteo.com"
 msgstr "気象データの提供元: Open-Meteo.com"
+
+#: src/layout/sidebar/settings-sidebar.tsx
+msgid "Web search"
+msgstr ""
 
 #: src/components/otari-connection/otari-connection.tsx
 msgid "Web search is disabled in this Otari workspace."

@@ -47,6 +47,14 @@ msgid_plural "# chart sheets"
 msgstr[0] "# Diagrammblatt"
 msgstr[1] "# Diagrammblätter"
 
+#. placeholder {0}: folder.stillIndexed
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+document+still+in+the+index%7D+other+%7B%23+documents+still+in+the+index%7D%7D&pluralize_on=0
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "# document still in the index"
+msgid_plural "# documents still in the index"
+msgstr[0] ""
+msgstr[1] ""
+
 #. placeholder {0}: earlier.length
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+earlier+version%7D+other+%7B%23+earlier+versions%7D%7D&pluralize_on=0
 #: src/components/chat/created-file-version-group.tsx
@@ -102,6 +110,14 @@ msgstr[1] "# Tools"
 #~ msgid_plural "Ask about them"
 #~ msgstr[0] ""
 #~ msgstr[1] ""
+
+#. placeholder {0}: folder.unreadable.length
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7BCould+not+be+read+%E2%80%94+%23+file%7D+other+%7BCould+not+be+read+%E2%80%94+%23+files%7D%7D&pluralize_on=0
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Could not be read — # file"
+msgid_plural "Could not be read — # files"
+msgstr[0] ""
+msgstr[1] ""
 
 #. placeholder {0}: pendingChat.messageCount
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+message.%7D+other+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+messages.%7D%7D&pluralize_on=0
@@ -397,6 +413,7 @@ msgstr ""
 msgid "Activity"
 msgstr "Aktivität"
 
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/settings/encryption/passkey-section.tsx
 msgid "Add"
 msgstr ""
@@ -412,6 +429,10 @@ msgstr "Fügen Sie <0>~/.local/bin</0> zu Ihrem PATH hinzu und starten Sie dann 
 #: src/settings/search/index.tsx
 #~ msgid "Add a connection"
 #~ msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Add a folder and the agent can search the documents in it — no cloud, no uploads."
+msgstr ""
 
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Add a model"
@@ -462,6 +483,11 @@ msgstr ""
 #: src/settings/connections/index.tsx
 msgid "Add failed"
 msgstr "Hinzufügen fehlgeschlagen"
+
+#: src/fork/file-search/settings/folder-form.tsx
+#: src/fork/file-search/settings/index.tsx
+msgid "Add folder"
+msgstr ""
 
 #: src/skills/suggestion-chip.tsx
 msgid "Add instructions to chat"
@@ -1125,6 +1151,15 @@ msgstr "Wird geprüft…"
 
 #: src/settings/models/add-provider-models.tsx
 msgid "Choose a connection"
+msgstr ""
+
+#: src/fork/file-search/settings/folder-form.tsx
+#: src/fork/file-search/settings/index.tsx
+msgid "Choose a folder"
+msgstr ""
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Choose a folder on this computer"
 msgstr ""
 
 #: src/components/otari-connection/otari-connection.tsx
@@ -1845,6 +1880,10 @@ msgstr ""
 msgid "Continue with your organization's sign-in to connect to this server."
 msgstr ""
 
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Contracts"
+msgstr ""
+
 #: src/components/sync-setup/approval-waiting-step.tsx
 #: src/components/sync-setup/recovery-key-display-step.tsx
 #: src/settings/memory/memory-document-panel.tsx
@@ -2263,6 +2302,10 @@ msgstr "Die sichere KI-Verbindung konnte nicht verifiziert werden. Das ist meist
 #: src/hooks/use-sync-setup.ts
 msgid "Couldn't verify this device's approval. Select Check now to try again, or choose another option below."
 msgstr "Die Genehmigung dieses Geräts konnte nicht überprüft werden. Wählen Sie „Jetzt prüfen“, um es erneut zu versuchen, oder wählen Sie unten eine andere Option."
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "counting…"
+msgstr ""
 
 #: src/projects/project-create-form.tsx
 #: src/search/palette/search-palette.tsx
@@ -2738,6 +2781,10 @@ msgstr "Entfernungseinheit"
 #: src/widgets/connect-integration/widget.tsx
 msgid "Do not ask again"
 msgstr "Nicht mehr fragen"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Documents"
+msgstr ""
 
 #: src/widgets/ask/display.tsx
 #: src/widgets/ask/review.tsx
@@ -3230,8 +3277,29 @@ msgstr "Der MCP-Server konnte nicht aktualisiert werden"
 msgid "Failed to update the model."
 msgstr ""
 
+#: src/lib/tool-metadata.ts
+msgid "Fetching the document…"
+msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+#: src/layout/sidebar/settings-sidebar.tsx
+msgid "File search"
+msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+msgid "File search is only available in the desktop app"
+msgstr ""
+
 #: src/settings/connections/new-connection-picker.tsx
 msgid "Filter by type"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Finding documents named \"{name}\"…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Finding documents…"
 msgstr ""
 
 #: src/components/onboarding/onboarding-model-step.tsx
@@ -3554,6 +3622,10 @@ msgstr ""
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "Geben Sie das Versionspräfix mit an (z. B. /v1). Klicken Sie dann auf „Modelle laden“, um die Auswahlfelder unten zu füllen."
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Indexing your folders…"
+msgstr ""
+
 #: src/content-view/object-sidebar-content.tsx
 msgid "Input"
 msgstr "Eingabe"
@@ -3849,6 +3921,10 @@ msgstr "Abmelden"
 msgid "Logging out…"
 msgstr "Abmeldung…"
 
+#: src/lib/tool-metadata.ts
+msgid "Looking for documents…"
+msgstr ""
+
 #: src/components/chat/effort-selector/use-effort-selector-state.ts
 msgid "Low"
 msgstr ""
@@ -4140,6 +4216,7 @@ msgstr "Mein Agent"
 #: src/components/onboarding/onboarding-name-step.tsx
 #: src/components/settings/agents/add-custom-agent-form.tsx
 #: src/components/settings/agents/agent-detail.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
 #: src/settings/connections/mcp-server-form.tsx
@@ -4169,6 +4246,10 @@ msgstr "Netzwerk"
 #: src/settings/models/model-catalog.ts
 msgid "Network request failed (the browser blocked the request or the server is unreachable)."
 msgstr "Netzwerkanfrage fehlgeschlagen (der Browser hat die Anfrage blockiert oder der Server ist nicht erreichbar)."
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "never"
+msgstr ""
 
 #: src/routes/settings/agents/index.tsx
 msgid "New Agent"
@@ -4275,6 +4356,10 @@ msgstr ""
 #: src/settings/devices.tsx
 msgid "No devices yet. Sign in with sync to see devices here."
 msgstr "Noch keine Geräte. Melden Sie sich mit Synchronisierung an, um hier Geräte zu sehen."
+
+#: src/fork/file-search/settings/index.tsx
+msgid "No folders yet"
+msgstr ""
 
 #: src/components/ui/searchable-menu/searchable-menu.tsx
 msgid "No items found"
@@ -4441,6 +4526,10 @@ msgstr "Nicht gefunden"
 msgid "Not now"
 msgstr "Jetzt nicht"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Not searched"
+msgstr ""
+
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"
 msgstr "In dieser Vorschau nicht angezeigt"
@@ -4547,7 +4636,9 @@ msgstr "OneDrive-Zugriff"
 
 #. placeholder {0}: agent.name
 #. placeholder {0}: connection.name
+#. placeholder {0}: folder.name
 #: src/components/settings/agents/agent-row.tsx
+#: src/fork/file-search/settings/index.tsx
 #: src/settings/search/index.tsx
 msgid "Open {0}"
 msgstr ""
@@ -4587,6 +4678,10 @@ msgstr ""
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open External Link"
 msgstr "Externen Link öffnen"
+
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Open folder"
+msgstr ""
 
 #: src/components/external-link-toggle-group.tsx
 #: src/content-view/sidebar-webview.tsx
@@ -4640,6 +4735,10 @@ msgstr ""
 #: src/components/settings/agents/thunderbolt-cli.tsx
 msgid "Open Thunderbolt CLI"
 msgstr "Thunderbolt CLI öffnen"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Open Volt on your computer to let the agent search your own folders."
+msgstr ""
 
 #: src/settings/connections/new-connection-picker.tsx
 #~ msgid "OpenAI-compatible"
@@ -4820,6 +4919,10 @@ msgstr "Fügen Sie einen Kopplungscode ein oder laden Sie dessen QR-Bild hoch, u
 #: src/settings/connections/mcp-server-form.tsx
 msgid "Paste an <0>mcpServers</0> config. Only remote (http/sse) servers are supported; non-Bearer auth headers are ignored."
 msgstr "Fügen Sie eine <0>mcpServers</0>-Konfiguration ein. Es werden nur Remote-Server (http/sse) unterstützt; Auth-Header ohne Bearer werden ignoriert."
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Path"
+msgstr ""
 
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Peer-to-peer via iroh — the connection is verified when a chat starts."
@@ -5031,8 +5134,16 @@ msgid "Read, compose, and organize your emails."
 msgstr "Ihre E-Mails lesen, schreiben und organisieren."
 
 #: src/lib/tool-metadata.ts
+msgid "Reading {document}…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
 msgid "Reading {fileName}…"
 msgstr "{fileName} wird gelesen…"
+
+#: src/lib/tool-metadata.ts
+msgid "Reading the document…"
+msgstr ""
 
 #: src/components/provider-authorization-result.tsx
 #~ msgid "Ready to continue"
@@ -5180,6 +5291,10 @@ msgstr ""
 msgid "Remove from project"
 msgstr "Aus Projekt entfernen"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Remove from search"
+msgstr ""
+
 #: src/projects/emoji-picker.tsx
 msgid "Remove icon"
 msgstr "Symbol entfernen"
@@ -5202,6 +5317,7 @@ msgstr "Passkey entfernen?"
 msgid "Removing…"
 msgstr "Wird entfernt…"
 
+#: src/fork/file-search/settings/folder-card.tsx
 #: src/layout/sidebar/chat-list-item.tsx
 msgid "Rename"
 msgstr "Umbenennen"
@@ -5209,6 +5325,10 @@ msgstr "Umbenennen"
 #: src/layout/sidebar/rename-chat-dialog.tsx
 msgid "Rename chat"
 msgstr "Chat umbenennen"
+
+#: src/fork/file-search/settings/folder-form.tsx
+msgid "Rename folder"
+msgstr ""
 
 #: src/skills/suggestion-chip.tsx
 msgid "Reorder"
@@ -5379,6 +5499,7 @@ msgstr "Führen Sie dies auf dem Rechner aus, der die Bridge hostet, und fügen 
 
 #: src/components/set-node-id-dialog.tsx
 #: src/components/settings/agents/editable-field.tsx
+#: src/fork/file-search/settings/folder-form.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/mini-apps/mini-app-download-prompt.tsx
 #: src/settings/memory/memory-document-panel.tsx
@@ -5464,7 +5585,6 @@ msgid "Scroll to bottom"
 msgstr "Nach unten scrollen"
 
 #: src/components/ui/page-search.tsx
-#: src/layout/sidebar/settings-sidebar.tsx
 #: src/layout/sidebar/sidebar-header-actions.tsx
 #: src/search/commands/navigation.ts
 #: src/search/palette/search-palette.tsx
@@ -5472,6 +5592,11 @@ msgstr "Nach unten scrollen"
 #: src/settings/search/index.tsx
 msgid "Search"
 msgstr "Suchen"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Search {0}"
+msgstr ""
 
 #: src/search/palette/search-palette.tsx
 msgid "Search across chats, models, skills, agents, and more"
@@ -5593,8 +5718,24 @@ msgid "Search…"
 msgstr "Suchen…"
 
 #: src/lib/tool-metadata.ts
+msgid "Searching files for \"{query}\"…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Searching files…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
 msgid "Searching for \"{query}\"…"
 msgstr "Suche nach „{query}“…"
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text for \"{pattern}\"…"
+msgstr ""
+
+#: src/lib/tool-metadata.ts
+msgid "Searching the text…"
+msgstr ""
 
 #: src/lib/tool-metadata.ts
 msgid "Searching…"
@@ -6157,6 +6298,11 @@ msgstr "Kursdiagramm"
 #: src/components/ui/prompt-input.tsx
 msgid "Stop generating"
 msgstr "Generierung stoppen"
+
+#. placeholder {0}: folder.name
+#: src/fork/file-search/settings/index.tsx
+msgid "Stop searching {0}"
+msgstr ""
 
 #: src/components/ui/prompt-input.tsx
 msgid "Stopping"
@@ -7344,6 +7490,10 @@ msgstr ""
 msgid "Update your recovery phrase."
 msgstr ""
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Updated"
+msgstr ""
+
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Updated on another device"
 msgstr ""
@@ -7690,6 +7840,10 @@ msgstr "Wir haben eine E-Mail mit den nächsten Schritten an <0>{email}</0> gese
 #: src/widgets/weather-forecast/display.tsx
 msgid "Weather data provided by Open-Meteo.com"
 msgstr "Wetterdaten bereitgestellt von Open-Meteo.com"
+
+#: src/layout/sidebar/settings-sidebar.tsx
+msgid "Web search"
+msgstr ""
 
 #: src/components/otari-connection/otari-connection.tsx
 msgid "Web search is disabled in this Otari workspace."
