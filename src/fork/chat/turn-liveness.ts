@@ -42,10 +42,55 @@
  */
 export const turnWatchdogMs = 600_000
 
+/**
+ * A turn is alive if it MOVED since the last look, not only if it is inside an
+ * open tool call at this instant.
+ *
+ * ⚠⚠ Measured on the pilot: eight cancellations out of thirty, every one at
+ * 600.0 s exactly. The watchdog wakes once per window and asks whether a tool
+ * call is open RIGHT NOW. An agent that reasons for 150–300 s per step holds
+ * nothing open between calls, so whether it survives depends on where the tick
+ * happens to land — and a turn that had been working the whole ten minutes is
+ * cancelled. The agent's own log then reads «the client interrupted».
+ *
+ * Widening the window does not fix that; it only moves the same coin toss. What
+ * the watchdog is actually for is a turn that will never settle, and «nothing
+ * changed in ten minutes» is that question asked directly.
+ *
+ * Returns a stateful probe: each call compares the turn against the previous
+ * call and remembers the new shape. One probe per session, called only by the
+ * watchdog, so the comparison runs once per window rather than per render.
+ */
+export const createTurnLiveness = (): ((messages: readonly MessageLike[]) => boolean) => {
+  let previous: string | null = null
+  return (messages) => {
+    const shape = turnShape(messages)
+    const moved = previous !== null && shape !== previous
+    previous = shape
+    // An open tool call is still liveness on its own: a synchronous delegate can
+    // run for minutes without the turn changing shape at all.
+    return moved || hasOpenToolCall(messages)
+  }
+}
+
+/**
+ * What the turn looks like now, cheaply. Part count, each part's type and state,
+ * and the length of any text — enough to notice a token arriving, a tool call
+ * opening or closing, and a part being added, without copying the content.
+ */
+const turnShape = (messages: readonly MessageLike[]): string => {
+  const last = messages.at(-1)
+  if (!last || last.role !== 'assistant') {
+    return `${messages.length}:none`
+  }
+  const parts = (last.parts ?? []).map((part) => `${part.type}/${part.state ?? ''}/${part.text?.length ?? 0}`).join('|')
+  return `${messages.length}:${parts}`
+}
+
 /** The non-terminal tool states: the call has been made and no result is in yet. */
 const openToolStates = new Set(['input-streaming', 'input-available'])
 
-type PartLike = { type: string; state?: string }
+type PartLike = { type: string; state?: string; text?: string }
 type MessageLike = { role: string; parts?: readonly PartLike[] }
 
 /** Whether any tool call in the last assistant message is still awaiting its result. */
