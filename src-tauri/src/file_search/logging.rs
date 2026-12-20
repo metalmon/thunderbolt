@@ -1,0 +1,123 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+//! Fork-owned (metalmon / Volt). Where glossa's own log goes.
+//!
+//! glossa reports a pass through `tracing`, and it reports exactly what a person
+//! waiting on a long index needs: a root that walked zero files when it used to
+//! hold documents (an unmounted share), a transient read failure that will be
+//! retried, a permanent one that will not, a root it refused to rebuild from.
+//! Linked into this binary with no subscriber installed, every one of those lines
+//! is discarded — which is how an index that is merely slow became
+//! indistinguishable from one that is stuck.
+//!
+//! ⚠ glossa ships its own installer (`glossa::logreload::install`) and it writes to
+//! **stderr**, which is right for its server and useless here: a Windows GUI build
+//! has no console attached, so stderr goes nowhere. This installs the same
+//! `tracing_subscriber` glossa itself uses, with a rolling file as the writer.
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use tracing_appender::rolling::{RollingFileAppender, Rotation};
+use tracing_subscriber::{filter::EnvFilter, prelude::*, Registry};
+
+/// How many days of log to keep. ⚠ Rotation, not truncation: a log deleted the
+/// moment it grows is deleted exactly when it has the most to say, and the run
+/// that filled it is the run someone wants to read.
+const KEPT_LOG_FILES: usize = 5;
+
+/// Base name of the rolling file; `tracing-appender` appends the date.
+const LOG_PREFIX: &str = "file-search";
+const LOG_SUFFIX: &str = "log";
+
+/// What is recorded unless `VOLT_FILE_SEARCH_LOG` says otherwise. `info` for
+/// glossa and for our own pass bookkeeping; everything else only when it warns.
+const DEFAULT_FILTER: &str = "glossa=info,volt_file_search=info,warn";
+
+/// Set once the subscriber is installed, so a caller can tell the user where to look.
+static LOG_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// The directory glossa's log is written into, once `install` has run.
+pub fn dir() -> Option<&'static Path> {
+    LOG_DIR.get().map(PathBuf::as_path)
+}
+
+/// The rolling writer itself, apart from the global subscriber so the rotation
+/// settings can be exercised by a test: installing a subscriber is a once-per-process
+/// act, and a test that depends on winning that race proves nothing on the second run.
+fn appender(dir: &Path) -> Option<RollingFileAppender> {
+    RollingFileAppender::builder()
+        .rotation(Rotation::DAILY)
+        .filename_prefix(LOG_PREFIX)
+        .filename_suffix(LOG_SUFFIX)
+        .max_log_files(KEPT_LOG_FILES)
+        .build(dir)
+        .ok()
+}
+
+/// Install the subscriber that records glossa's pass into `<state_base>/logs/`.
+///
+/// Best-effort: a second install is refused by `tracing` itself, and a log that
+/// cannot be opened leaves the app working without one rather than failing to start.
+///
+/// ⚠ Deliberately the blocking appender, not `tracing_appender::non_blocking`: the
+/// non-blocking writer hands lines to a worker thread and **stops logging when its
+/// guard is dropped**, which in a Tauri setup is the easiest way to end up with an
+/// empty log and no sign of why. A pass writes few enough lines that the write cost
+/// does not matter, and indexing already runs off the thread that answers the webview.
+pub fn install(state_base: &Path) {
+    let dir = state_base.join("logs");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let Some(appender) = appender(&dir) else {
+        return;
+    };
+    let filter = std::env::var("VOLT_FILE_SEARCH_LOG")
+        .ok()
+        .and_then(|value| EnvFilter::try_new(value).ok())
+        .unwrap_or_else(|| EnvFilter::new(DEFAULT_FILTER));
+    // No ANSI: the reader is a text file, and escape codes in it are noise a person
+    // has to look past.
+    let layer = tracing_subscriber::fmt::layer().with_ansi(false).with_writer(appender);
+    if Registry::default().with(filter).with(layer).try_init().is_ok() {
+        let _ = LOG_DIR.set(dir);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn the_appender_writes_a_dated_file_under_the_directory_it_is_given() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut writer = appender(dir.path()).expect("the appender builds");
+        writeln!(writer, "a line glossa would have written").unwrap();
+        writer.flush().unwrap();
+
+        let written: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(written.len(), 1, "one file per day, got {written:?}");
+        let name = &written[0];
+        assert!(name.starts_with(LOG_PREFIX), "named for the feature: {name}");
+        assert!(name.ends_with(LOG_SUFFIX), "ends in the suffix: {name}");
+        let text = std::fs::read_to_string(dir.path().join(name)).unwrap();
+        assert!(text.contains("a line glossa would have written"), "the line reached the file");
+    }
+
+    #[test]
+    fn install_creates_the_log_directory_next_to_the_index() {
+        let base = tempfile::tempdir().unwrap();
+        install(base.path());
+        // The subscriber is global and another test may hold it, so the directory —
+        // which `install` makes before touching anything global — is what is asserted.
+        assert!(base.path().join("logs").is_dir(), "the log directory is made");
+    }
+}

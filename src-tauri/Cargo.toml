@@ -87,6 +87,12 @@ rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] 
 # it rmcp, tokio, axum, tower), which glossa made optional for exactly this
 # consumer. Never enable `tls`: it pulls `tokio-rustls`, and tokio comes back.
 glossa = { git = "https://github.com/metalmon/glossa.git", rev = "235afca4", default-features = false }
+# Fork: glossa reports a pass through `tracing`, and linked in with no subscriber
+# installed it reports into nothing. Same crates glossa itself uses; the writer is a
+# file, because a Windows GUI build has no stderr to read.
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tracing-appender = "0.2"
 tauri-plugin-single-instance = "2"
 # Decodes the bytes platform_utils::save_to_downloads receives. Already in the lock via tauri.
 base64 = "0.22.1"
