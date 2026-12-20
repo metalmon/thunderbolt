@@ -189,6 +189,69 @@ pub async fn file_search_pick_folder(app: tauri::AppHandle) -> Option<String> {
 mod tests {
     use super::*;
 
+
+    /// Замер: во сколько раз граф тяжелее индекса, который он описывает.
+    ///
+    /// Поставлен, чтобы не отправлять в glossa цифру, не убедившись, что она про ЕЁ
+    /// поведение, а не про наше использование. Чистый временный корпус, один проход,
+    /// никаких наших меток и переключений.
+    ///
+    /// Запуск: cargo test --lib graph_outweighs -- --ignored --nocapture
+    #[test]
+    #[ignore = "замер, не проверка: пишет на диск и печатает числа"]
+    fn graph_outweighs_the_index_it_describes() {
+        let corpus = tempfile::tempdir().unwrap();
+        for n in 0..400 {
+            let body = format!(
+                "# Документ {n}\n\nПеремычка опирается на закладную деталь. \
+                 Расчёт по сечению {n} выполнен с коэффициентом надёжности. \
+                 Нагрузка собрана по грузовой площади, момент в середине пролёта.\n\n\
+                 ## Раздел два\n\nПерпендикулярность граней проверяется шаблоном.\n"
+            );
+            std::fs::write(corpus.path().join(format!("doc-{n}.md")), body).unwrap();
+        }
+
+        // Состояние НЕ во временной папке: граф надо успеть осмотреть снаружи
+        // (узлы и рёбра читаются sqlite-клиентом), а tempdir удаляется по концу теста.
+        let state = std::env::temp_dir().join("volt-graph-probe");
+        let _ = std::fs::remove_dir_all(&state);
+        std::fs::create_dir_all(&state).unwrap();
+        let search = FileSearch::new(state.clone());
+        search.add(corpus.path(), None).unwrap();
+        search.refresh_now().unwrap();
+
+        let base = state.join(".glossa");
+        let index = dir_bytes(&base.join("index"));
+        let graph = std::fs::metadata(base.join("graph.sqlite")).map(|m| m.len()).unwrap_or(0);
+        let wal = std::fs::metadata(base.join("graph.sqlite-wal")).map(|m| m.len()).unwrap_or(0);
+
+        // ЧИСЛО КУСКОВ, а не только документов: цена графа идёт по разделам
+        // (каждый даёт узел плюс связи), поэтому отношение без него не читается.
+        // ⚠ Карточка считает ДОКУМЕНТЫ (`glob_docs`), не куски. Число кусков и степень
+        // ветвления графа берутся из самой базы — поэтому путь печатается.
+        let documents: u64 = search.folders().first().and_then(|f| f.documents).unwrap_or(0) as u64;
+
+        println!("корпус: 400 файлов, документов в индексе: {documents}");
+        println!("состояние:    {}", base.display());
+        println!("index/:        {index} байт");
+        println!("graph.sqlite:  {graph} байт (+ wal {wal})");
+        println!("отношение граф/индекс: {:.2}", (graph + wal) as f64 / index.max(1) as f64);
+    }
+
+    fn dir_bytes(dir: &Path) -> u64 {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return 0;
+        };
+        entries
+            .filter_map(Result::ok)
+            .map(|e| match e.metadata() {
+                Ok(m) if m.is_dir() => dir_bytes(&e.path()),
+                Ok(m) => m.len(),
+                Err(_) => 0,
+            })
+            .sum()
+    }
+
     fn corpus_with(name: &str, text: &str) -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join(name), text).unwrap();

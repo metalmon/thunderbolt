@@ -151,18 +151,54 @@ impl Engine {
     /// retrieval gets a fresh one by construction. The `reload` below covers the only
     /// window that is ours — this same call, where `count_per_folder` asks right after.
     pub fn refresh(&self) -> anyhow::Result<IndexSummary> {
+        // ⚠⚠ The pass reports ITSELF, and it has to: glossa carries nine `warn!` events on
+        // this path and not one `info!`, so a pass that is merely slow logs absolutely
+        // nothing. A log that only speaks once something is already broken cannot answer
+        // "what is it doing for the last forty minutes", which is the question that made
+        // us want one. The target is spelled out so the installed filter matches it.
+        let started = SystemTime::now();
+        tracing::info!(
+            target: "volt_file_search",
+            roots = self.roots.len(),
+            labels = ?self.labels,
+            "pass started"
+        );
         let outcome = Freshener::new(self.roots.clone(), &self.state_base)
             .with_lock_timeout(LOCK_WAIT)
             .until_converged()
             .freshen(None);
+        let elapsed_ms = started.elapsed().map(|d| d.as_millis()).unwrap_or_default();
         let stats = match outcome {
-            Outcome::Ran(stats) => stats,
+            Outcome::Ran(stats) => {
+                // Everything glossa measured, including the three this summary used to
+                // drop on the floor. `empty_mount_holds` is a share that went away:
+                // without it a vanished network folder reads as an empty one.
+                tracing::info!(
+                    target: "volt_file_search",
+                    elapsed_ms,
+                    added = stats.added,
+                    removed = stats.removed,
+                    unchanged = stats.unchanged,
+                    unreadable = stats.errors.len(),
+                    transient_failures = stats.transient_failures,
+                    permanent_skips = stats.permanent_skips,
+                    empty_mount_holds = stats.empty_mount_holds,
+                    "pass finished"
+                );
+                stats
+            }
             // ⚠ Skipped is NOT «nothing to do» — it is «the window had not elapsed». A
             // caller that reads it as convergence records a generation the index has not
             // reached, and then nobody comes back for it. It cannot happen with a
             // per-pass Freshener, and is refused here so that it cannot start to.
-            Outcome::Skipped => anyhow::bail!("the freshen window swallowed a pass that was owed"),
-            Outcome::Failed(why) => anyhow::bail!("{why}"),
+            Outcome::Skipped => {
+                tracing::warn!(target: "volt_file_search", elapsed_ms, "pass skipped by the window");
+                anyhow::bail!("the freshen window swallowed a pass that was owed")
+            }
+            Outcome::Failed(why) => {
+                tracing::warn!(target: "volt_file_search", elapsed_ms, why = %why, "pass failed");
+                anyhow::bail!("{why}")
+            }
         };
         self.index.reload()?;
         Ok(IndexSummary {
