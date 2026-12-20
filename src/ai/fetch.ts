@@ -3,8 +3,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { bindModelProvider } from '@/providers/model-connection'
-import { isLocalModelProvider } from '@/fork/models/local-providers'
-import { localServerFetch } from '@/fork/models/local-server-fetch'
 import { loadReasoningCapabilities } from './reasoning-effort'
 import { reasoningProviderOptions } from './reasoning-provider-options'
 import type { ReasoningEffort } from '@shared/reasoning-effort'
@@ -50,7 +48,6 @@ import { extractLastUserText, loadSkillTokenInstructions } from '@/skills/resolv
 import { createSkillTool, selectEnabledSkillDefinitions, type RequestSkillDefinition } from '@/skills/skill-tool'
 import { loadPerSendNotes } from './per-send-notes'
 import { getKnownImageSupport } from '@/ai/image-support'
-import { ensureToolResults } from '@/fork/ai/ensure-tool-results'
 import { wrapMcpToolsWithIntake, type WrapMcpToolsOptions } from '@/fork/mcp/wrap-mcp-tools'
 import { getDb } from '@/db/database'
 import { getLocalSetting } from '@/stores/local-settings-store'
@@ -111,7 +108,6 @@ import { withTimeout } from '@/lib/timeout'
 import { smoothStreamWordDelayMs } from '@/chats/chat-throttle'
 import type { SkillDefinition } from '@shared/agent-core/skills'
 import { sanitizeToolPrefix } from '@shared/mcp-tool-names'
-import { directPageFetchNote } from '@/fork/local-mode/direct-page-note'
 import { detectStreamChunk } from './smooth-chunking'
 import { createMessageMetadata } from './message-metadata'
 
@@ -157,6 +153,13 @@ export const withAppVersionHeader = (base: typeof fetch): typeof fetch => {
   wrapped.preconnect = base.preconnect
   return wrapped
 }
+
+export const ollama = createOpenAI({
+  baseURL: 'http://localhost:11434/v1',
+  // compatibility: 'compatible',
+  apiKey: 'ollama',
+  fetch,
+})
 
 type AiFetchStreamingResponseOptions = {
   reasoningEffort?: ReasoningEffort
@@ -451,10 +454,6 @@ export const resolveOpenAiCompatConnection = (
             fetch: otariFetch,
           }
         : null
-    // Fork: a local inference server resolves exactly as `custom` does — the address
-    // is on the model row, and loopback stays device-direct.
-    case 'llamacpp':
-    case 'lmstudio':
     case 'custom': {
       if (!modelConfig.url) {
         return null
@@ -464,14 +463,7 @@ export const resolveOpenAiCompatConnection = (
       // hosted proxy (and its SSRF checks) on web or with the toggle on.
       const baseURL = normalizeOpenAiBaseUrl(modelConfig.url)
       const hostname = URL.canParse(baseURL) ? new URL(baseURL).hostname : ''
-      // Fork: a local inference server is always read natively on the desktop — LM Studio
-      // sends no CORS headers by default, so a webview fetch never leaves. See
-      // `localServerFetch`.
-      const providerFetch: FetchFn = isLocalModelProvider(modelConfig.provider)
-        ? localServerFetch(isLoopbackHost(hostname) ? baseFetch : createLiveProxyFetch(getProxyFetch))
-        : isLoopbackHost(hostname)
-          ? baseFetch
-          : createLiveProxyFetch(getProxyFetch)
+      const providerFetch: FetchFn = isLoopbackHost(hostname) ? baseFetch : createLiveProxyFetch(getProxyFetch)
       return { baseURL, apiKey: modelConfig.apiKey ?? '', fetch: providerFetch }
     }
     case 'openrouter':
@@ -616,11 +608,7 @@ export const createModel = async (inputModel: Model, getProxyFetch: () => FetchF
       })
       return openai(modelConfig.model)
     }
-    // Fork: local inference servers speak the OpenAI-compatible protocol here. The
-    // native llama.cpp API is deliberately left for later (spec decision 4).
     case 'otari':
-    case 'llamacpp':
-    case 'lmstudio':
     case 'custom': {
       const conn = resolveOpenAiCompatConnection(modelConfig, getProxyFetch)
       if (!conn) {
@@ -769,7 +757,6 @@ export const prepareAiRequestConfig = async ({
     currency: 'USD',
     integrations_do_not_ask_again: false,
     experimental_feature_tasks: false,
-    experimental_feature_voice: false,
     integrations_pro_is_enabled: false,
     memory_enabled: false,
     memory_provider: 'builtin',
@@ -808,15 +795,7 @@ export const prepareAiRequestConfig = async ({
         sourceCollector,
         { settings, integrationStatus, ...(await loadConnectedSearchApis(db)) },
         webToolBudget?.priorSources,
-        {
-          chatThreadId,
-          readWorkspaceFile,
-          skills: officeSkills,
-          loadedSkills,
-          // Fork: the file-search read hands a scanned page over only when the
-          // model can actually see it, down the same channel Mini App pages use.
-          intake: () => ({ modelSeesImages: getKnownImageSupport(model), pages: pageChannel }),
-        },
+        { chatThreadId, readWorkspaceFile, skills: officeSkills, loadedSkills },
       )
     : []
   const appToolset = addSkillTool(
@@ -1045,15 +1024,9 @@ export const prepareAiRequestConfig = async ({
     // The note rides the volatile prompt rather than a separate field so every
     // engine that composes stable + volatile (this file and the ACP harness)
     // carries it without knowing it exists.
-    volatileSystemPrompt: [
-      prompt.volatilePrompt,
-      miniAppContextNote,
-      // Fork: `hasWebTools` above needs BOTH web tools, so a fetch-only lane would
-      // reach the model undocumented. See src/fork/local-mode/direct-page-note.ts.
-      directPageFetchNote(Object.keys(merged.toolset)),
-    ]
-      .filter((part) => part)
-      .join('\n\n'),
+    volatileSystemPrompt: miniAppContextNote
+      ? `${prompt.volatilePrompt}\n\n${miniAppContextNote}`
+      : prompt.volatilePrompt,
     embeddedSurface: surface,
     pageChannel,
   }
@@ -1224,15 +1197,7 @@ export const aiFetchStreamingResponse = async ({
         temperature: modelTemperature,
         model: wrappedModel,
         system: input.system,
-        // Fork: guarantee no assistant tool-call reaches the provider without a
-        // matching result. A turn torn down mid-tool-call (an overlapping voice
-        // submit_prompt, an approval-gated tool) leaves an unresolved tool-call
-        // in `response.messages`; the retry loop below then appends a user nudge
-        // after it, and the SDK's prompt standardization fires
-        // `MissingToolResultsError` ("Tool result is missing for tool call …"),
-        // retried to no effect. Synthesizing error results keeps the turn alive.
-        // See src/fork/ai/ensure-tool-results.ts.
-        messages: ensureToolResults(input.messages),
+        messages: input.messages,
         tools: supportsTools ? (toolset as ToolSet) : undefined,
         stopWhen: stepCountIs(maxSteps),
         providerOptions,
@@ -1275,14 +1240,6 @@ export const aiFetchStreamingResponse = async ({
         abortSignal,
         onStepFinish: () => {
           telemetry?.recordStep()
-        },
-        onFinish: (finish) => {
-          console.info('finish', {
-            text: finish.text,
-            finishReason: finish.finishReason,
-            toolCallCount: finish.toolCalls?.length || 0,
-            usage: finish.totalUsage,
-          })
         },
         onError: ({ error }) => {
           console.error('streamText error', { kind: classifyErrorKind(error) ?? 'unknown' })
