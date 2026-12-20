@@ -102,8 +102,17 @@ pub struct FolderView {
     pub name: String,
     pub path: String,
     pub enabled: bool,
-    /// None until the first pass over this folder has finished.
+    /// None until the first pass over this folder has finished. A disabled folder has
+    /// none: it is not searched, so there is no number to report for it.
     pub documents: Option<usize>,
+    /// For a DISABLED folder: how many of its documents the index still holds.
+    ///
+    /// Switching a folder off silences retrieval at once, but the extracted text stays
+    /// beside the installation until a pass drops it, and a pass can be minutes away.
+    /// Saying only «выключена» would read as «it is gone from here», which is not true
+    /// yet — and inside a closed perimeter that difference is the whole question. None
+    /// for an enabled folder, and None once the index no longer holds anything of it.
+    pub still_indexed: Option<usize>,
     /// When the last pass finished, in milliseconds since the epoch.
     pub updated_at: Option<u64>,
     /// Files reached but not readable, as the card's third line lists them.
@@ -201,7 +210,14 @@ impl FileSearch {
                 enabled: folder.enabled,
                 // Per folder, not per corpus: one shared number had every card
                 // claiming all the documents and listing the others' bad files.
-                documents: documents.get(&folder.label).copied(),
+                documents: folder
+                    .enabled
+                    .then(|| documents.get(&folder.label).copied())
+                    .flatten(),
+                still_indexed: (!folder.enabled)
+                    .then(|| documents.get(&folder.label).copied())
+                    .flatten()
+                    .filter(|held| *held > 0),
                 updated_at,
                 unreadable: unreadable
                     .iter()
@@ -235,6 +251,9 @@ impl FileSearch {
             path: spec.path.display().to_string(),
             enabled: true,
             documents: None,
+            // A folder that has just been added is enabled and has never been indexed,
+            // so there is nothing of it in the index to still hold.
+            still_indexed: None,
             updated_at: None,
             unreadable: Vec::new(),
         })
@@ -257,11 +276,18 @@ impl FileSearch {
         self.forget()
     }
 
-    /// Turning a folder off is not a filter on the way out: glossa answers from
-    /// the index, and a root it is not given is simply not walked. The pass that
-    /// follows is what drops the folder's documents (glossa counts a key no walk
-    /// reached as removed, exactly like a corpus-side delete), and turning the
-    /// folder back on re-indexes it. See the ruling in the task ledger.
+    /// Turning a folder off IS a filter on the way out — the opposite of what this
+    /// comment used to say, and the old reading is why the switch did not switch.
+    ///
+    /// ⚠⚠ Measured on a live host: with the folder dropped from the root list, `search`,
+    /// `read` and `source` all kept answering out of the index. It only ever looked
+    /// otherwise because the one-shot entry point reindexed every root in full, and a
+    /// key no walk reached counts as removed — the same full reindex that produced the
+    /// endless indexing. The live entry point is scoped and does not do that.
+    ///
+    /// So: `label_filter` silences retrieval the moment the switch moves, and the pass
+    /// that follows drops the documents when it gets to them. Turning the folder back on
+    /// before that costs nothing — the documents are still there.
     pub fn set_enabled(&self, label: &str, enabled: bool) -> Result<(), String> {
         {
             let mut folders = self.folders.lock().unwrap();
@@ -278,7 +304,9 @@ impl FileSearch {
         if enabled {
             return self.refresh_now();
         }
-        self.documents.lock().unwrap().remove(label);
+        // ⚠ The count is NOT dropped here any more. It is what the card's second line
+        // reports — the documents this folder still has in the index — and removing it
+        // was what let «выключена» read as «её тут больше нет».
         self.forget()
     }
 
@@ -442,9 +470,14 @@ impl FileSearch {
         })
     }
 
-    /// Open the index for the folders as they stand right now. Opening per call
-    /// is what keeps a just-enabled folder searchable and a just-disabled one
-    /// silent without a restart; the index itself is on disk, so this is cheap.
+    /// Open the index for the folders as they stand right now. Opening per call is what
+    /// makes a just-enabled folder searchable without a restart, and what hands the
+    /// engine the current enabled set, which is where the filter comes from.
+    ///
+    /// ⚠ It is NOT what silences a just-disabled one — this comment claimed that, and it
+    /// was measured false: the index keeps the folder's documents and glossa answers out
+    /// of the index. `label_filter` is what silences it. The index itself is on disk, so
+    /// opening per call is cheap either way.
     fn with_engine<T>(&self, run: impl FnOnce(&Engine) -> Result<T, String>) -> Result<T, String> {
         let folders = self.enabled_folders();
         if folders.is_empty() {
@@ -461,14 +494,20 @@ impl FileSearch {
     /// it per folder opened the same index once per folder — work that grows with
     /// the number of folders for an answer that does not.
     ///
-    /// A disabled folder is absent from the result on purpose: turning it off
-    /// drops its documents from the index, so there is no number to report, and
-    /// the card says "not searched" rather than counting something that is gone.
+    /// ⚠ Every folder is counted, enabled or not. A disabled one used to be left out
+    /// on the grounds that switching it off drops its documents — which was only ever
+    /// true as a side effect of the full reindex the one-shot entry point performed, and
+    /// is not true now: the text stays until a pass reaches it. The card reports that as
+    /// `still_indexed`, so the number has to be taken.
     fn count_per_folder(&self) -> HashMap<String, usize> {
-        let folders = self.enabled_folders();
+        let folders = self.folders.lock().unwrap().clone();
         if folders.is_empty() {
             return HashMap::new();
         }
+        // The engine is opened over the ENABLED roots — `count_under` globs the index by
+        // key prefix, which no root list restricts, so a disabled folder is countable
+        // through it. With nothing enabled there is no engine, and no index either:
+        // `forget` deletes it outright, so an empty map is the honest answer.
         self.with_engine(|engine| {
             Ok(folders
                 .iter()

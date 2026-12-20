@@ -504,4 +504,40 @@ mod tests {
 
         assert_ne!(one.label, two.label);
     }
+
+    /// Выключенная папка честно сообщает, что её документы ещё в индексе.
+    ///
+    /// Иначе «выключена» читается как «её тут больше нет», а это неправда до
+    /// ближайшего прохода: выдача замолкает сразу, а извлечённый текст лежит
+    /// рядом с установкой. Для закрытого контура разница существенная, поэтому
+    /// она на карточке, а не только в спеке.
+    #[test]
+    fn a_disabled_folder_says_its_documents_are_still_indexed() {
+        // ⚠ Две папки, а не одна: выключение ПОСЛЕДНЕЙ включённой удаляет индекс
+        // целиком (`forget`), и тогда держать в нём нечего — `None` там и есть
+        // правда. Отчитываться есть о чём ровно пока индекс жив.
+        let kept = tempfile::tempdir().unwrap();
+        std::fs::write(kept.path().join("kept.txt"), "ostayowayasya").unwrap();
+        let corpus = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join("note.txt"), "perpendikulyarnosti").unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.add(kept.path(), None).unwrap();
+        let off = search.add(corpus.path(), None).unwrap();
+        search.refresh_now().unwrap();
+
+        search.set_enabled(&off.label, false).unwrap();
+
+        let card = search
+            .folders()
+            .into_iter()
+            .find(|folder| folder.label == off.label)
+            .expect("karto4ka propala");
+        assert!(!card.enabled);
+        assert_eq!(
+            card.still_indexed,
+            Some(1),
+            "karto4ka molchit o tom, 4to dokumenty ewyo v indekse"
+        );
+    }
 }
