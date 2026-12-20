@@ -154,4 +154,202 @@ mod tests {
         // The index still answers from what it holds; refreshing a gone folder must not panic.
         assert!(engine.refresh().is_ok() || engine.refresh().is_err());
     }
+
+    /* ── Полевая проба (20.12), по запросу агента glossa ──────────────────────
+     *
+     * У glossa кириллический ПУТЬ не покрыт ни одним тестом (кириллица есть
+     * только в СОДЕРЖИМОМ документов), а у нас метку корня задаёт человек, так
+     * что ключ `<метка>/<путь>` почти всегда кириллический. Эта проба гоняет на
+     * живом хосте то, что нельзя проверить во временном ASCII-каталоге.
+     *
+     * Помечена `#[ignore]`: ей нужен корпус на диске, которого в CI нет. Запуск:
+     *   cargo test --features file-search cyrillic_and_unc -- --ignored --nocapture
+     * Корпус готовит `make_corpus.py` (каталог заданий сессии).
+     *
+     * Обе двери зовутся РЯДОМ намеренно: `ensure_fresh_at` — тот одноразовый
+     * вход, который звали мы, `freshen_blocking_at` — живой путь `kb mcp`.
+     * Проба и нужна, чтобы разница была измерена, а не заявлена.
+     */
+    const PROBE_ROOT: &str = r"C:\Проверка глоссы\Договоры";
+    const PROBE_ROOT_UNC: &str = r"\\localhost\C$\Проверка глоссы\Договоры";
+
+    /// Положить рядом с индексом ТОТ ЖЕ белый список, что пишет сеятель glossa.
+    fn seed_whitelist(state: &std::path::Path) {
+        let dir = state.join(".glossa");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("ignore"), glossa::default_ignore::DEFAULT_IGNORE).unwrap();
+    }
+
+    fn probe_roots(path: &str) -> Vec<glossa::root::Root> {
+        vec![glossa::root::Root {
+            label: String::from("Договоры"),
+            path: std::path::PathBuf::from(path),
+        }]
+    }
+
+    #[test]
+    #[ignore = "нужен корпус на диске; см. комментарий выше"]
+    fn cyrillic_and_unc_roots_survive_a_real_pass() {
+        for (which, path) in [("локальный", PROBE_ROOT), ("UNC", PROBE_ROOT_UNC)] {
+            if !std::path::Path::new(path).exists() {
+                println!("{which}: {path} отсутствует — пропуск");
+                continue;
+            }
+            let state = tempfile::tempdir().unwrap();
+            seed_whitelist(state.path());
+            let roots = probe_roots(path);
+
+            // (1) первый проход на чистом состоянии
+            let first = glossa::index::store::freshen_blocking_at(
+                &roots,
+                state.path(),
+                std::time::Duration::from_secs(60),
+            )
+            .unwrap();
+            println!(
+                "{which} проход 1: added={} removed={} unchanged={} transient={} skips={} holds={}",
+                first.added,
+                first.removed,
+                first.unchanged,
+                first.transient_failures,
+                first.permanent_skips,
+                first.empty_mount_holds
+            );
+
+            // (2) второй проход сразу следом: added обязан быть нулём
+            let second = glossa::index::store::freshen_blocking_at(
+                &roots,
+                state.path(),
+                std::time::Duration::from_secs(60),
+            )
+            .unwrap();
+            println!(
+                "{which} проход 2: added={} removed={} unchanged={}",
+                second.added, second.removed, second.unchanged
+            );
+            assert_eq!(second.added, 0, "{which}: дирсиг не сошёлся — повторный проход переиндексирует");
+
+            // Белый список обязан был оставить .bin снаружи.
+            let engine = Engine::open(
+                &[FolderSpec::new("Договоры", "Договоры", std::path::Path::new(path))],
+                state.path(),
+            )
+            .unwrap();
+            let listing = engine.glob("**/*").unwrap();
+            println!("{which} glob:\n{listing}");
+            assert!(!listing.contains(".bin"), "{which}: двоичное просочилось мимо белого списка");
+
+            // (4) ключ с кириллицей: выдача поиска → обратный ход в read
+            let hit = engine.search("вертоград", 50).unwrap();
+            println!("{which} search:\n{hit}");
+            // ⚠ Резать по пробелам нельзя: ссылка — это `<метка>/<путь>#N`, а в пути
+            // живут и пробелы, и кириллица («договор поставки.md»). Строка выдачи
+            // устроена как `ссылка · заголовок · фрагмент`, поэтому берём первое поле.
+            let reference = hit
+                .lines()
+                .find(|line| line.contains('#'))
+                .and_then(|line| line.split(" · ").next())
+                .map(str::trim)
+                .unwrap_or_default()
+                .to_owned();
+            println!("{which} ссылка: {reference:?}");
+            assert!(!reference.is_empty(), "{which}: в выдаче нет ссылки path#N");
+            let back = engine.read(&reference, false).unwrap();
+            assert!(
+                back.text.contains("вертоград"),
+                "{which}: ссылка {reference} не открылась обратно"
+            );
+
+            // (3) новый файл в кириллической подпапке виден на следующем проходе
+            let added_file =
+                std::path::Path::new(PROBE_ROOT).join("Подпапка с пробелом/акт сверки.md");
+            std::fs::write(&added_file, "# Акт сверки\n\nМаркер второго прохода: шелковица.\n")
+                .unwrap();
+            let third = glossa::index::store::freshen_blocking_at(
+                &roots,
+                state.path(),
+                std::time::Duration::from_secs(60),
+            )
+            .unwrap();
+            println!("{which} проход 3 (после добавления файла): added={}", third.added);
+            let engine = Engine::open(
+                &[FolderSpec::new("Договоры", "Договоры", std::path::Path::new(path))],
+                state.path(),
+            )
+            .unwrap();
+            let found = engine.search("шелковица", 50).unwrap();
+            println!("{which} поиск нового файла:\n{found}");
+            assert!(
+                found.contains("акт сверки"),
+                "{which}: файл, добавленный в кириллическую подпапку, не нашёлся"
+            );
+            std::fs::remove_file(&added_file).ok();
+        }
+    }
+
+    /// Во что обходится проход по дереву разработки, КОГДА белый список посеян.
+    ///
+    /// Это и есть число, за которым просил агент glossa: 2236 МБ графа копились
+    /// четыре дня по НЕпосеянному корню, где `.rlib` и объекты `.git` читались как
+    /// текст. Проба гоняет живой вход до состояния «свежо» (у него стена 3 с на
+    /// вызов, поэтому проходов нужно несколько) и печатает, сколько их вышло,
+    /// сколько документов вошло и во что обошёлся граф.
+    #[test]
+    #[ignore = "ходит по C:\\dev целиком; запускать осознанно"]
+    fn what_a_development_tree_costs_with_the_whitelist_seeded() {
+        let root = std::path::Path::new(r"C:\dev");
+        if !root.exists() {
+            println!("{} отсутствует — пропуск", root.display());
+            return;
+        }
+        let state = tempfile::tempdir().unwrap();
+        seed_whitelist(state.path());
+        let roots = vec![glossa::root::Root {
+            label: String::from("dev"),
+            path: root.to_path_buf(),
+        }];
+
+        let started = std::time::Instant::now();
+        let mut passes = 0usize;
+        let mut total_added = 0usize;
+        loop {
+            let stats = glossa::index::store::freshen_blocking_at(
+                &roots,
+                state.path(),
+                std::time::Duration::from_secs(60),
+            )
+            .unwrap();
+            passes += 1;
+            total_added += stats.added;
+            println!(
+                "проход {passes}: added={} removed={} unchanged={} skips={} за {:?}",
+                stats.added,
+                stats.removed,
+                stats.unchanged,
+                stats.permanent_skips,
+                started.elapsed()
+            );
+            // «Свежо» — это когда входу больше нечего делать.
+            if stats.added == 0 && stats.removed == 0 {
+                break;
+            }
+            assert!(passes < 400, "не сошлось за 400 проходов — это само по себе ответ");
+        }
+
+        let glossa_dir = state.path().join(".glossa");
+        let size_of = |name: &str| {
+            std::fs::metadata(glossa_dir.join(name))
+                .map(|meta| meta.len() / 1024 / 1024)
+                .unwrap_or(0)
+        };
+        println!(
+            "ИТОГО: проходов={passes} документов={total_added} за {:?}; graph.sqlite={} МБ (+wal {} МБ), manifest={} КБ",
+            started.elapsed(),
+            size_of("graph.sqlite"),
+            size_of("graph.sqlite-wal"),
+            std::fs::metadata(glossa_dir.join("manifest.json"))
+                .map(|meta| meta.len() / 1024)
+                .unwrap_or(0)
+        );
+    }
 }
