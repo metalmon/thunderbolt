@@ -29,7 +29,10 @@ import { useDecodedText } from './use-decoded-text'
  * app's own origin. The invariant has its own test.
  */
 export const ForeignMarkdownPreview = ({ blob, id }: { blob: Blob; id: string }) => {
-  const decoded = useDecodedText(blob, 'text/markdown; charset=utf-8')
+  // ⚠ No charset passed: declaring one here would pin every `.md` to UTF-8 and defeat
+  // the cp1251 fallback the decoder exists for — a Russian note saved from Notepad would
+  // render as mojibake. The resolver reads the bytes instead.
+  const decoded = useDecodedText(blob)
   if (decoded.status === 'loading') {
     return (
       <div className="flex flex-1 items-center justify-center">
