@@ -145,6 +145,11 @@ pub struct DeliveredSource {
 /// large PDF down to the cited page, so this is a backstop, not the normal path.
 const MAX_SOURCE_BYTES: u64 = 10 * 1024 * 1024;
 
+/// How long deleting the corpus waits for glossa's index lock before going ahead without
+/// it. Long enough to outlast a pass that is finishing, short enough that the switch the
+/// person just moved does not appear frozen.
+const CORPUS_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// The folders, their index, and the rules about both.
 pub struct FileSearch {
     folders: Mutex<Vec<FolderSpec>>,
@@ -331,19 +336,52 @@ impl FileSearch {
         if !self.enabled_folders().is_empty() {
             return self.refresh_now();
         }
-        let index = self.state_base.join(".glossa");
-        if index.exists() {
-            std::fs::remove_dir_all(&index).map_err(|error| error.to_string())?;
-        }
+        let removed = self.delete_corpus();
         self.documents.lock().unwrap().clear();
         *self.updated_at.lock().unwrap() = None;
         self.unreadable.lock().unwrap().clear();
-        // ⚠ The index is gone, so the list and the index agree by definition. Without
-        // this the two never converge: the indexing line stays lit for ever, and anyone
-        // waiting for the index to catch up waits out their whole budget. Caught by the
-        // suite's running time going from eight seconds to thirty-seven.
+        // ⚠⚠ Recorded whether or not the delete succeeded, and this ordering is the
+        // whole repair. It used to sit behind a `?` on the delete, so a delete that lost
+        // the race with a running pass returned early and left the index BEHIND the list
+        // for ever: the indexing line stayed lit with nothing to index, and no later call
+        // came back for it, because `forget` is reached only from `remove` and the switch.
         *self.indexed.lock().unwrap() = *self.generation.lock().unwrap();
-        Ok(())
+        removed
+    }
+
+    /// Delete the corpus, returning this installation to the state a fresh install is in.
+    ///
+    /// ⚠ Serialized through glossa's own `index.lock` — the cross-process advisory lock
+    /// its `index_dir` takes for exactly this hazard, in its own words: "one process is
+    /// removing the directory another is opening", which on Windows is `Access is denied`.
+    /// Deleting without it raced the pass this very call had just made obsolete, and that
+    /// race is what left a 600 MB corpus on disk with no folder left to search it.
+    ///
+    /// The wait is bounded: a person is waiting on the switch, and a corpus that outlives
+    /// one attempt is retried by the next one rather than holding the UI.
+    fn delete_corpus(&self) -> Result<(), String> {
+        let corpus = self.state_base.join(".glossa");
+        if !corpus.exists() {
+            return Ok(());
+        }
+        let _guard = self.take_index_lock();
+        std::fs::remove_dir_all(&corpus).map_err(|error| error.to_string())
+    }
+
+    /// glossa's index lock, waited for up to `CORPUS_LOCK_WAIT`. `None` when the wait
+    /// ran out: the delete is then attempted anyway, because the alternative is to leave
+    /// the corpus for ever and the failure is reported either way.
+    fn take_index_lock(&self) -> Option<glossa::index::lock::IndexLockGuard> {
+        let deadline = std::time::Instant::now() + CORPUS_LOCK_WAIT;
+        loop {
+            if let Some(guard) = glossa::index::lock::try_index_lock(&self.state_base) {
+                return Some(guard);
+            }
+            if std::time::Instant::now() >= deadline {
+                return None;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
     }
 
     /// Give the folder the name the person wants on its card. The LABEL is not
