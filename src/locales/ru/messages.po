@@ -2192,6 +2192,8 @@ msgid "Couldn't reach Thunderbolt Cloud. Try again, or set up without a server f
 msgstr "Не удалось связаться с облаком Вольта. Попробуйте снова или пока настройте работу без сервера."
 
 #: src/components/chat/chat-prompt-input.tsx
+#: src/fork/documents/local-html-viewer.tsx
+#: src/fork/documents/local-markdown-viewer.tsx
 msgid "Couldn't read \"{filename}\"."
 msgstr "Не удалось прочитать «{filename}»."
 

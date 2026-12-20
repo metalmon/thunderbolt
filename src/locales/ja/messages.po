@@ -2327,6 +2327,8 @@ msgid "Couldn't reach Thunderbolt Cloud. Try again, or set up without a server f
 msgstr ""
 
 #: src/components/chat/chat-prompt-input.tsx
+#: src/fork/documents/local-html-viewer.tsx
+#: src/fork/documents/local-markdown-viewer.tsx
 msgid "Couldn't read \"{filename}\"."
 msgstr "「{filename}」を読み込めませんでした。"
 
