@@ -4,7 +4,7 @@
 
 /* Fork-owned (metalmon). New file — do not upstream. */
 
-import { Trans } from '@lingui/react/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Loader2 } from 'lucide-react'
 
 import { MemoizedMarkdown } from '@/components/chat/memoized-markdown'
@@ -28,7 +28,8 @@ import { useDecodedText } from './use-decoded-text'
  * renderer escapes raw HTML, and with it a `.md` file could run arbitrary markup in the
  * app's own origin. The invariant has its own test.
  */
-export const ForeignMarkdownPreview = ({ blob, id }: { blob: Blob; id: string }) => {
+export const ForeignMarkdownPreview = ({ blob, id, fileName: filename }: { blob: Blob; id: string; fileName: string }) => {
+  const { t } = useLingui()
   // ⚠ No charset passed: declaring one here would pin every `.md` to UTF-8 and defeat
   // the cp1251 fallback the decoder exists for — a Russian note saved from Notepad would
   // render as mojibake. The resolver reads the bytes instead.
@@ -43,7 +44,7 @@ export const ForeignMarkdownPreview = ({ blob, id }: { blob: Blob; id: string })
   if (decoded.status === 'error') {
     return (
       <p role="alert" className="p-4 text-sm text-destructive">
-        <Trans>Couldn't read this file</Trans>
+        {t`Couldn't read "${filename}".`}
       </p>
     )
   }
@@ -59,7 +60,7 @@ export const LocalMarkdownSidebarViewer = ({ localFileId, fileName }: { localFil
   const state = useLocalDocumentBlob(localFileId, 'unsupported')
   return (
     <DocumentPreviewFrame fileName={fileName} state={state}>
-      {({ blob }) => <ForeignMarkdownPreview blob={blob} id={localFileId} />}
+      {({ blob }) => <ForeignMarkdownPreview blob={blob} id={localFileId} fileName={fileName} />}
     </DocumentPreviewFrame>
   )
 }

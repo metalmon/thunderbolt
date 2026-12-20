@@ -4,7 +4,7 @@
 
 /* Fork-owned (metalmon). New file — do not upstream. */
 
-import { Trans } from '@lingui/react/macro'
+import { useLingui } from '@lingui/react/macro'
 import { Loader2 } from 'lucide-react'
 
 import { SandboxedHtmlFrame } from '@/components/artifact/sandboxed-html-frame'
@@ -33,7 +33,8 @@ export const foreignFrameProps = (text: string, scriptsAllowed: boolean = foreig
 })
 
 /** Render a `.html` file's text in the artifact sandbox, with no harness and no bridge. */
-export const ForeignHtmlPreview = ({ blob, title }: { blob: Blob; title: string }) => {
+export const ForeignHtmlPreview = ({ blob, fileName: filename }: { blob: Blob; fileName: string }) => {
+  const { t } = useLingui()
   const decoded = useDecodedText(blob)
   if (decoded.status === 'loading') {
     return (
@@ -45,14 +46,14 @@ export const ForeignHtmlPreview = ({ blob, title }: { blob: Blob; title: string 
   if (decoded.status === 'error') {
     return (
       <p role="alert" className="p-4 text-sm text-destructive">
-        <Trans>Couldn't read this file</Trans>
+        {t`Couldn't read "${filename}".`}
       </p>
     )
   }
   // No `onBridgeMessage`, no artifact id: there is no channel to this document, by
   // absence. A fixed-height frame with its own scrolling — the `sandbox` attribute gives
   // the frame an opaque origin, so the parent cannot read its height to size itself.
-  return <SandboxedHtmlFrame {...foreignFrameProps(decoded.text)} title={title} className="h-full w-full flex-1" />
+  return <SandboxedHtmlFrame {...foreignFrameProps(decoded.text)} title={filename} className="h-full w-full flex-1" />
 }
 
 /** Preview an HTML file from this device's attachment store. */
@@ -60,7 +61,7 @@ export const LocalHtmlSidebarViewer = ({ localFileId, fileName }: { localFileId:
   const state = useLocalDocumentBlob(localFileId, 'unsupported')
   return (
     <DocumentPreviewFrame fileName={fileName} state={state}>
-      {({ blob }) => <ForeignHtmlPreview blob={blob} title={fileName} />}
+      {({ blob }) => <ForeignHtmlPreview blob={blob} fileName={fileName} />}
     </DocumentPreviewFrame>
   )
 }
