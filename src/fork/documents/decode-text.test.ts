@@ -27,7 +27,11 @@ const withBom = (bytes: Uint8Array): Uint8Array => {
   return out
 }
 
-const buffer = (bytes: Uint8Array): ArrayBuffer => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)
+const buffer = (bytes: Uint8Array): ArrayBuffer => {
+  const out = new ArrayBuffer(bytes.length)
+  new Uint8Array(out).set(bytes)
+  return out
+}
 
 // The policy — which encoding these bytes get read as — is ours, and this is where it is
 // pinned. The decoding itself belongs to the platform and is covered only by the UTF-8
