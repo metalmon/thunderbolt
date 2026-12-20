@@ -54,28 +54,28 @@ describe('the key provider options actually arrive under', () => {
  * perimeter's only models sat on the wrong side of that line while their measured
  * context window showed in the same tooltip.
  */
-describe('managedLaneConnection', () => {
-  const read = async (response: Promise<Response>) => await response
+const read = async (response: Promise<Response>) => await response
 
-  /** Capture what the lane hands the network, without touching it. */
-  const withCapturedFetch = async (run: () => Promise<unknown>) => {
-    const calls: { init: RequestInit | undefined }[] = []
-    const original = globalThis.fetch
-    globalThis.fetch = Object.assign(
-      async (_input: RequestInfo | URL, init?: RequestInit) => {
-        calls.push({ init })
-        return new Response('{}')
-      },
-      { preconnect: original.preconnect },
-    ) as typeof fetch
-    try {
-      await run()
-    } finally {
-      globalThis.fetch = original
-    }
-    return calls
+/** Capture what the lane hands the network, without touching it. */
+const withCapturedFetch = async (run: () => Promise<unknown>) => {
+  const calls: { init: RequestInit | undefined }[] = []
+  const original = globalThis.fetch
+  globalThis.fetch = Object.assign(
+    async (_input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ init })
+      return new Response('{}')
+    },
+    { preconnect: original.preconnect },
+  ) as typeof fetch
+  try {
+    await run()
+  } finally {
+    globalThis.fetch = original
   }
+  return calls
+}
 
+describe('managedLaneConnection', () => {
   test('addresses our own backend and carries a key both clients will accept', () => {
     const connection = managedLaneConnection({
       cloudUrl: 'https://ai.metall.com/v1',
@@ -127,5 +127,30 @@ describe('managedLaneConnection', () => {
     expect(
       managedLaneConnection({ cloudUrl: '/v1', origin: 'https://x', sso: false, token: 't' }, 'openrouter').baseURL,
     ).toBe('https://x/v1/openrouter')
+  })
+})
+
+/*
+ * The version gate is fail-closed and `/v1/managed` is not in `appVersionExemptPrefixes`,
+ * so a lane request without `X-App-Version` is a 426 the moment a deployment sets
+ * `MIN_APP_VERSION`. No deployment had, which is the only reason the lane worked.
+ */
+describe('the version gate header', () => {
+  test('rides along to our own backend', async () => {
+    const connection = managedLaneConnection({
+      cloudUrl: '/v1',
+      origin: 'https://demo.example',
+      sso: false,
+      token: 't',
+      appVersion: '0.1.178',
+    })
+    const calls = await withCapturedFetch(() => connection.fetch('https://demo.example/v1/managed/chat/completions'))
+    expect(new Headers(calls[0].init?.headers).get('x-app-version')).toBe('0.1.178')
+  })
+
+  test('is left off a build that declares no version, as the app does elsewhere', async () => {
+    const connection = managedLaneConnection({ cloudUrl: '/v1', origin: 'https://x', sso: false, token: 't' })
+    const calls = await withCapturedFetch(() => connection.fetch('https://x/v1/managed/chat/completions'))
+    expect(new Headers(calls[0].init?.headers).has('x-app-version')).toBe(false)
   })
 })
