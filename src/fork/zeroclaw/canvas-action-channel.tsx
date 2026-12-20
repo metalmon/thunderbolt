@@ -38,6 +38,7 @@ import { canvasJsonRpcErrors, classifyCanvasRequest } from './canvas-errors'
 import { createNonceRateLimiter, findResolvedPending, type PendingCall } from './canvas-pending'
 import { isRenderHtmlPart } from '@/artifacts/render-html-tool'
 import { answerCanvasToolCall, canvasToolset } from './canvas-tool-dispatch'
+import { readEmittingAgentId } from './canvas-emitting-agent'
 import { computeLatestByUri } from './canvas-registry'
 import { traceCanvas } from './canvas-trace'
 
@@ -502,9 +503,19 @@ export const resolveActiveCanvasRef = (
       if (isRenderHtmlPart(part) && part.state === 'output-available' && part.toolCallId === activeArtifactId) {
         // Synthesised, and distinct per page: the uri rides the turn's metadata
         // (`canvas-action-message.ts:45`) and is how a turn is told from its neighbour.
-        // `emittingAgentId` is null because the built-in agent drew it — there is no
-        // other agent for the read-only gate to compare against.
-        return { uri: `ui://render-html/${activeArtifactId}`, emittingAgentId: null, kind: 'render-html' }
+        //
+        // ⚠⚠ The emitting agent is READ, not assumed absent. This said `null` on the
+        // grounds that the built-in agent drew the page and there was no other owner to
+        // compare against — which was wrong: `applyEmittingAgentStamp` stamps EVERY
+        // completed assistant message with the selected agent
+        // (`chats/chat-instance.ts:1186`), so the stamp is there, and discarding it
+        // disabled the read-only gate for pages alone. A page drawn under one agent is a
+        // snapshot once another is selected, exactly as a `ui://` canvas is.
+        return {
+          uri: `ui://render-html/${activeArtifactId}`,
+          emittingAgentId: readEmittingAgentId(message),
+          kind: 'render-html',
+        }
       }
     }
   }
