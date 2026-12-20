@@ -486,8 +486,27 @@ export const resolveOpenAiCompatConnection = (
     // our backend, so there is nothing on the row to resolve from — and without a case
     // here it fell to `default`, which is what kept the perimeter's only models off
     // Pi's engine and out of context compaction.
-    case 'managed':
-      return resolveManagedLaneConnection()
+    case 'managed': {
+      const cloudUrl = getLocalSetting('cloudUrl')
+      // Same refusal as the `thunderbolt` case above: with no deployment to talk to
+      // there is no lane. Without this the base URL collapses to `${origin}/managed`,
+      // which in local mode is the webview's own origin.
+      //
+      // ⚠ Deliberately untested. Under `bun test` this path answers `null` with the
+      // guard removed as well, for a reason I did not pin down — so any test here
+      // would pass against the broken code too, and a test that cannot fail is worse
+      // than none. The guard stays because it mirrors the sibling case verbatim, not
+      // because a test demands it. Whoever finds the harness's reason: write the test.
+      if (usesLocalProviders(cloudUrl)) {
+        return null
+      }
+      const connection = resolveManagedLaneConnection()
+      // The gate's header belongs to the wrapper that also raises the 426 — sending
+      // one without the other leaves a below-minimum client watching the model call
+      // fail with no upgrade blocker. `/v1/managed` is not exempt, and the gate is
+      // fail-closed, so this hop needs both halves.
+      return { ...connection, fetch: withAppVersionHeader(connection.fetch) }
+    }
     default:
       return null
   }
