@@ -15,6 +15,7 @@ const folder = (over: Partial<FolderView> = {}): FolderView => ({
   path: 'D:\\Работа\\Документы',
   enabled: true,
   documents: 128,
+  stillIndexed: null,
   updatedAt: null,
   unreadable: [],
   ...over,
@@ -50,18 +51,36 @@ describe('the file-search settings page', () => {
   })
 
   /*
-   * ⚠ Выключенная папка НЕ считается — выключение убирает её документы из
-   * индекса, поэтому числа для неё не появится никогда. Карточка трактовала
-   * «числа нет» как «считаю…», и человек видел вечный подсчёт там, где считать
-   * нечего.
+   * ⚠ Выключенная папка не ищется, поэтому числа документов у неё нет. Карточка
+   * трактовала «числа нет» как «считаю…», и человек видел вечный подсчёт там,
+   * где считать нечего.
+   *
+   * ⚠⚠ Прежняя редакция этого комментария объясняла отсутствие числа тем, что
+   * «выключение убирает документы из индекса». Это ИЗМЕРЕНО НЕВЕРНЫМ: выдачу
+   * глушит отбор по метке, а документы остаются до ближайшей сверки — ровно
+   * поэтому ниже и появилась вторая строка.
    */
-  it('у выключенной папки не считает, а говорит, что индексация отключена', () => {
-    show([folder({ enabled: false, documents: null })], true)
+  it('у выключенной папки не считает, а говорит, что она не ищется', () => {
+    show([folder({ enabled: false, documents: null, stillIndexed: null })], true)
     fireEvent.click(screen.getByText('Документы'))
 
     // В тестах макросы отдают ИСХОДНУЮ строку, не перевод.
     expect(screen.queryByText('counting…')).toBeNull()
-    expect(screen.getByText('Indexing disabled')).toBeTruthy()
+    expect(screen.getByText('Not searched')).toBeTruthy()
+  })
+
+  /*
+   * ⚠ «Не ищется» в одиночку читается как «её документов тут больше нет», а это
+   * неправда до ближайшей сверки: выдача замолкает сразу, а извлечённый текст
+   * лежит рядом с установкой. Для закрытого контура разница и есть вопрос.
+   */
+  it('у выключенной папки говорит, сколько её документов ещё в индексе', () => {
+    show([folder({ enabled: false, documents: null, stillIndexed: 1619 })], true)
+    fireEvent.click(screen.getByText('Документы'))
+
+    expect(screen.getByText('Not searched')).toBeTruthy()
+    expect(screen.getByText(/documents still in the index/)).toBeTruthy()
+    expect(document.body.textContent).toContain('1619')
   })
 
   it('показывает один ход индексации на весь список, а не по строке на папку', () => {

@@ -83,9 +83,12 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Open (or create) the index for the enabled folders. A disabled folder is
-    /// not a root: it keeps its place in the list and its share of the index on
-    /// disk, and simply stops being searched.
+    /// Open (or create) the index for the enabled folders. A disabled folder is not a
+    /// root: it keeps its place in the list and its share of the index on disk.
+    ///
+    /// ⚠ Not being a root is NOT what stops it being searched — glossa answers out of the
+    /// index, which still holds it. `self.labels` is what the retrieval calls filter by;
+    /// see `label_filter`.
     pub fn open(folders: &[FolderSpec], state_base: &Path) -> anyhow::Result<Engine> {
         let roots: Vec<Root> = folders
             .iter()

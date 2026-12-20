@@ -14,8 +14,17 @@ export type FolderView = {
   name: string
   path: string
   enabled: boolean
-  /** null until the first pass over the folders has finished. */
+  /** null until the first pass over the folders has finished, and for a disabled folder. */
   documents: number | null
+  /**
+   * For a DISABLED folder: how many of its documents the index still holds.
+   *
+   * Switching a folder off silences retrieval at once, but the extracted text stays
+   * beside the installation until a pass drops it. Saying only "not searched" read as
+   * "it is gone from here", which is not true yet. null for an enabled folder, and once
+   * the index no longer holds anything of it.
+   */
+  stillIndexed: number | null
   /** When the last pass finished, in milliseconds; null before the first one. */
   updatedAt: number | null
   unreadable: { path: string; why: string }[]
