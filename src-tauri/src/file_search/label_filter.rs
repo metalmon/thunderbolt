@@ -84,7 +84,7 @@ pub fn enabled_labels_glob(labels: &[String]) -> Option<String> {
 ///
 /// Keys are `<label>/<path>`, so the test is the label plus a separator — never a bare
 /// prefix, or «Акты» would claim «Акты сверки».
-fn key_is_enabled(key: &str, labels: &[String]) -> bool {
+pub fn key_is_enabled(key: &str, labels: &[String]) -> bool {
     labels.iter().any(|label| {
         key.strip_prefix(label.as_str())
             .is_some_and(|rest| rest.starts_with('/') || rest.starts_with('\\'))

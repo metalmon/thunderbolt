@@ -15,17 +15,6 @@ use serde::Serialize;
 use super::config::{label_for, reject_overlap, state_dir, FolderSpec};
 use super::engine::{Engine, ReadOut, SourceFile};
 
-/// Clears one pending mark however `refresh_now` leaves — early return, error
-/// or success. A pass that forgot to clear it leaves the settings page polling
-/// and its progress line up for the life of the process.
-struct PassGuard<'a>(&'a FileSearch);
-
-impl Drop for PassGuard<'_> {
-    fn drop(&mut self) {
-        self.0.pass_finished();
-    }
-}
-
 /// Where the folder list lives between runs, beside the index it describes.
 fn folders_file(state_base: &Path) -> PathBuf {
     state_base.join("folders.json")
@@ -163,16 +152,22 @@ pub struct FileSearch {
     documents: Mutex<HashMap<String, usize>>,
     updated_at: Mutex<Option<u64>>,
     unreadable: Mutex<Vec<UnreadableFile>>,
-    /// How many passes are queued or running. A COUNT, not a flag: the command
-    /// marks one before it spawns the work (otherwise the page reads "idle" in
-    /// the window between the call and the thread starting, and never arms its
-    /// poll), and a finishing pass must not report idle while another waits.
-    pending: Mutex<usize>,
-    /// Held for the whole of one indexing pass. glossa's own writer lock is
-    /// cross-process and NON-BLOCKING — the second writer silently indexes
-    /// nothing — so two passes of ours must never overlap, or one of them
-    /// stamps the cards for work that never happened.
-    pass: Mutex<()>,
+    /// The folder list is a DESIRED state and this is its version: every change
+    /// bumps it. A pass reconciles the index towards the latest one.
+    ///
+    /// ⚠ This replaces a count of queued passes and a mutex held across one. That
+    /// shape — «a switch starts a pass» — is what produced the queue on the mutex, a
+    /// toggle that awaited an unrelated pass, and a counter that leaked: the remove
+    /// command marked a pass before spawning, and an unknown label returned early
+    /// without ever clearing the mark, so the page polled for the life of the process.
+    generation: Mutex<u64>,
+    /// The generation the index is known to match. Advanced ONLY by a pass that
+    /// reported nothing left to do — never by one that merely ran, and never by the
+    /// zeros glossa returns when another process holds the lock.
+    indexed: Mutex<u64>,
+    /// Whether a pass of ours is running right now. In-process only: glossa's own
+    /// lock is what keeps two PROCESSES apart.
+    pass_running: Mutex<bool>,
     state_base: PathBuf,
 }
 
@@ -183,8 +178,9 @@ impl FileSearch {
             documents: Mutex::new(HashMap::new()),
             updated_at: Mutex::new(None),
             unreadable: Mutex::new(Vec::new()),
-            pending: Mutex::new(0),
-            pass: Mutex::new(()),
+            generation: Mutex::new(0),
+            indexed: Mutex::new(0),
+            pass_running: Mutex::new(false),
             state_base,
         }
     }
@@ -245,6 +241,8 @@ impl FileSearch {
         let spec = FolderSpec::new(label, shown, path);
         folders.push(spec.clone());
         save_folders(&self.state_base, &folders);
+        drop(folders);
+        self.bump_generation();
         Ok(FolderView {
             label: spec.label.clone(),
             name: spec.name,
@@ -272,6 +270,7 @@ impl FileSearch {
             }
             save_folders(&self.state_base, &folders);
         }
+        self.bump_generation();
         self.documents.lock().unwrap().remove(label);
         self.forget()
     }
@@ -301,6 +300,7 @@ impl FileSearch {
             folder.enabled = enabled;
             save_folders(&self.state_base, &folders);
         }
+        self.bump_generation();
         if enabled {
             return self.refresh_now();
         }
@@ -315,6 +315,7 @@ impl FileSearch {
     /// no walk reached as removed — and with nothing left to walk there is no
     /// pass to run, so the index is deleted outright rather than left holding
     /// the extracted text of folders the user has taken away.
+    /// Reconcile the index with the folders as they now stand.
     fn forget(&self) -> Result<(), String> {
         if !self.enabled_folders().is_empty() {
             return self.refresh_now();
@@ -349,37 +350,79 @@ impl FileSearch {
 
     pub fn status(&self) -> IndexingStatus {
         IndexingStatus {
-            running: *self.pending.lock().unwrap() > 0,
+            // ⚠ The line goes out when the INDEX has caught up, not when a pass has
+            // run. Under the discovery budget one pass over a large folder leaves work
+            // behind, so «a pass for this generation happened» would blank the line
+            // over an unfinished index — silently, which is worse than the endless
+            // indexing it replaced.
+            running: *self.generation.lock().unwrap() != *self.indexed.lock().unwrap(),
         }
     }
 
-    /// Say that a pass is coming, before the thread that runs it exists. The
-    /// settings page polls while a pass is running, and it asks right after the
-    /// call that started one.
-    pub fn mark_pass_pending(&self) {
-        *self.pending.lock().unwrap() += 1;
+    /// Record that the folders changed. The page reads «indexing» from this alone,
+    /// so it is true the instant the switch moves — no mark to place by hand, and
+    /// none to forget.
+    fn bump_generation(&self) {
+        *self.generation.lock().unwrap() += 1;
     }
 
-    fn pass_finished(&self) {
-        let mut pending = self.pending.lock().unwrap();
-        *pending = pending.saturating_sub(1);
+    /// How many passes wait behind the running one. Zero or one, never more: a storm
+    /// of switches moves the target rather than queueing work.
+    pub fn queued_passes(&self) -> usize {
+        let behind = *self.generation.lock().unwrap() != *self.indexed.lock().unwrap();
+        usize::from(behind && *self.pass_running.lock().unwrap())
     }
 
     /// Index every enabled folder, synchronously. The command layer runs this
     /// off the UI thread; a test calls it directly.
     pub fn refresh_now(&self) -> Result<(), String> {
-        // Whoever called is now the owner of one pending mark, whether a pass
-        // actually runs or not — the page must not be left polling forever.
-        let _done = PassGuard(self);
-        if self.enabled_folders().is_empty() {
-            return Ok(());
+        // One pass at a time in this process, and the SECOND caller does not queue: it
+        // leaves, because the running pass will read the latest generation when it is
+        // done. A storm of switches therefore moves the target rather than piling up
+        // work. glossa's own lock is what keeps two PROCESSES apart.
+        {
+            let mut running = self.pass_running.lock().unwrap();
+            if *running {
+                return Ok(());
+            }
+            *running = true;
         }
-        // One pass at a time. Waiting costs the queued caller some seconds;
-        // not waiting costs a folder its index while the card claims otherwise,
-        // because glossa's writer lock does not wait — it declines.
-        let _pass = self.pass.lock().unwrap();
+        let outcome = self.reconcile_until_caught_up();
+        *self.pass_running.lock().unwrap() = false;
+        outcome
+    }
+
+    /// Run passes until the index matches the folder list, or until one reports it did
+    /// nothing. Returns the first error a pass produced.
+    ///
+    /// ⚠ The generation is recorded ONLY when a pass says there was no work left. A
+    /// pass that merely ran may have stopped on the discovery budget with more to do,
+    /// and glossa answers the same zeros when another process holds the lock — so
+    /// «a pass happened» must never be read as «the index is current». Erring towards
+    /// one pass too many is cheap; erring towards a silent «done» is what broke this.
+    fn reconcile_until_caught_up(&self) -> Result<(), String> {
+        loop {
+            let target = *self.generation.lock().unwrap();
+            if self.enabled_folders().is_empty() {
+                // Nothing to walk: `forget` has already dealt with the index.
+                *self.indexed.lock().unwrap() = target;
+                return Ok(());
+            }
+            let summary = self.run_one_pass()?;
+            if !summary {
+                *self.indexed.lock().unwrap() = target;
+                return Ok(());
+            }
+            // Something moved; if the list moved too, the next turn targets the newer
+            // generation instead of recording a stale one.
+        }
+    }
+
+    /// One pass, reporting whether it changed anything.
+    fn run_one_pass(&self) -> Result<bool, String> {
         let summary =
             self.with_engine(|engine| engine.refresh().map_err(|error| error.to_string()))?;
+        let did_work = summary.did_work;
         *self.documents.lock().unwrap() = self.count_per_folder();
         *self.updated_at.lock().unwrap() = summary
             .finished_at
@@ -391,7 +434,7 @@ impl FileSearch {
             .into_iter()
             .map(|(path, why)| UnreadableFile { path, why })
             .collect();
-        Ok(())
+        Ok(did_work)
     }
 
     /// One retrieval call. `kind` is the tool name the client asked for; the

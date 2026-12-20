@@ -49,9 +49,9 @@ pub fn file_search_add(
 ) -> Result<FolderView, String> {
     let view = search.add(Path::new(&path), name.as_deref())?;
     let state = search.inner().clone();
-    // Marked here, not in the thread: the page asks for the status as soon as
-    // this returns, and an unmarked pass leaves it showing "idle".
-    state.mark_pass_pending();
+    // Nothing to mark by hand: `add` moved the configuration's generation, and the page
+    // reads «indexing» from the index being behind it. A mark placed here is exactly
+    // what leaked when a command returned early.
     tauri::async_runtime::spawn_blocking(move || {
         let _ = state.refresh_now();
     });
@@ -67,7 +67,6 @@ pub async fn file_search_remove(
     // awaited rather than fired off: until it has run, the folder the user just
     // took away still answers every search.
     let state = search.inner().clone();
-    state.mark_pass_pending();
     tauri::async_runtime::spawn_blocking(move || state.remove(&label))
         .await
         .map_err(|error| error.to_string())?
@@ -312,12 +311,13 @@ mod tests {
     }
 
     #[test]
-    fn the_page_is_told_a_pass_is_coming_before_the_thread_that_runs_it_exists() {
+    fn the_page_learns_about_the_work_from_the_folder_list_itself() {
+        let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
         let search = FileSearch::new(state.path().to_path_buf());
-        assert!(!search.status().running);
+        assert!(!search.status().running, "работы нет — и строки быть не должно");
 
-        search.mark_pass_pending();
+        search.add(corpus.path(), None).unwrap();
 
         assert!(
             search.status().running,
@@ -539,5 +539,99 @@ mod tests {
             Some(1),
             "karto4ka molchit o tom, 4to dokumenty ewyo v indekse"
         );
+    }
+
+    /// Череда щелчков оставляет верное конечное состояние.
+    ///
+    /// ⚠ Слияние запросов здесь НЕ проверяется, и честнее это сказать, чем делать вид:
+    /// вызовы синхронные, проход успевает кончиться между ними, очереди не возникает
+    /// вовсе. Слияние — свойство устройства (второй вызов уходит, а идущий проход сам
+    /// прочитает последнее поколение). Проверяемо здесь то, что важнее для человека:
+    /// после двадцати щелчков выдача соответствует итоговому списку, а строка погасла.
+    ///
+    /// ⚠ Тексты у папок РАЗНЫЕ намеренно: с одинаковыми выдача возвращает один кусок на
+    /// оба документа, и тест обвинял продукт в том, чего тот не делал.
+    #[test]
+    fn a_storm_of_switches_settles_on_the_final_list() {
+        let kept = corpus_with("a.txt", "перпендикулярности в допуске");
+        let other = corpus_with("b.txt", "перпендикулярности в чертеже");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.add(kept.path(), None).unwrap();
+        let toggled = search.add(other.path(), None).unwrap();
+        search.refresh_now().unwrap();
+
+        for turn in 0..20 {
+            search.set_enabled(&toggled.label, turn % 2 == 1).unwrap();
+        }
+
+        // Последний щелчок (turn == 19) включил её.
+        let answer = search.query("search", "перпендикулярности").unwrap();
+        assert!(answer.contains("a.txt"), "оставшаяся папка молчит: {answer}");
+        assert!(
+            answer.contains("b.txt"),
+            "итоговое состояние не включило папку: {answer}"
+        );
+        assert!(
+            !search.status().running,
+            "индекс догнал список, а строка индексации висит"
+        );
+    }
+
+    /// Удаление несуществующей папки не оставляет «идёт индексация» навсегда.
+    ///
+    /// ⚠ `file_search_remove` метил проход ДО спавна, а `remove` при неизвестной метке
+    /// выходил с ошибкой, не создав стража: счётчик оставался навеки, и страница
+    /// опрашивала до конца жизни процесса.
+    #[test]
+    fn removing_a_folder_that_is_not_there_does_not_leave_the_page_polling() {
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+
+        assert!(search.remove("нет-такой-метки").is_err());
+
+        assert!(
+            !search.status().running,
+            "строка индексации залипла после неудавшегося удаления"
+        );
+    }
+
+    /// Метка, освободившаяся после удаления, не приводит чужие документы.
+    ///
+    /// ⚠ Отказ из находки проверки безопасности: отбор по метке его НЕ поймал бы —
+    /// метка-то включена, и документы предыдущей папки отвечали бы под карточкой новой.
+    ///
+    /// ⚠⚠ ПРОВЕРЕНО: на удалении это НЕ воспроизводится. Я написал было дорогую
+    /// чистку (полное сведе́ние, как у одноразового входа) и снял её, когда тест
+    /// оказался зелёным и без неё: после удаления `glob` по индексу показывает только
+    /// новый документ. Значит живой вход ушедший корень всё-таки вычищает, и платить
+    /// полным обходом не за что. Тест остаётся сторожем на случай, если это изменится.
+    #[test]
+    fn a_label_freed_by_removal_does_not_answer_with_the_old_folders_documents() {
+        let first = corpus_with("staraya.txt", "перпендикулярности в допуске");
+        let second = corpus_with("novaya.txt", "шероховатость поверхности");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+
+        let added = search.add(first.path(), Some("Договоры")).unwrap();
+        search.refresh_now().unwrap();
+        assert!(search
+            .query("search", "перпендикулярности")
+            .unwrap()
+            .contains("staraya.txt"));
+
+        search.remove(&added.label).unwrap();
+        search.add(second.path(), Some("Договоры")).unwrap();
+        search.refresh_now().unwrap();
+
+        let answer = search.query("search", "перпендикулярности").unwrap();
+        assert!(
+            !answer.contains("staraya.txt"),
+            "документы удалённой папки отвечают под той же меткой: {answer}"
+        );
+        assert!(search
+            .query("search", "шероховатость")
+            .unwrap()
+            .contains("novaya.txt"));
     }
 }
