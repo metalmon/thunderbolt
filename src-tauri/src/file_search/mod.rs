@@ -8,5 +8,6 @@
 pub mod commands;
 pub mod config;
 pub mod engine;
+mod label_filter;
 mod engine_impl;
 mod state;

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use glossa::grep::GrepOpts;
-use glossa::index::store::{ensure_fresh_at, DocIndex};
+use glossa::index::store::{freshen_blocking_at, DocIndex};
 use glossa::root::Root;
 use glossa::tools;
 use glossa::tools::registry::{available_names, FeatureSet, Tier, ToolContext};
@@ -20,10 +20,24 @@ use base64::Engine as _;
 
 use super::config::FolderSpec;
 
+/// How long a pass waits for ANOTHER process holding glossa's index lock before it
+/// gives up and serves what the index already has.
+///
+/// Not a budget for the walk — that one is glossa's own and bounds discovery. This is
+/// the wait for a peer: a second Volt window, or a `kb` run against the same state
+/// directory. glossa's server passes 3 s here because an agent is waiting on it; our
+/// passes run behind the settings page, so waiting a little longer is cheaper than
+/// returning zeros the caller cannot tell from "nothing to do".
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+
 /// What one indexing pass did, as the settings card shows it.
 #[derive(Debug, Clone)]
 pub struct IndexSummary {
     pub documents: usize,
+    /// Whether this pass changed the index. See the note in `refresh`: `false` covers
+    /// both "already fresh" and "another process held the lock", because glossa answers
+    /// the same zeros for both.
+    pub did_work: bool,
     /// Files reached but not readable, as `(path, why)` — the card's third line.
     pub unreadable: Vec<(String, String)>,
     pub finished_at: SystemTime,
@@ -62,6 +76,10 @@ pub struct Engine {
     index: DocIndex,
     roots: Vec<Root>,
     state_base: PathBuf,
+    /// Labels of the folders this engine may answer from — the enabled ones. The index
+    /// holds more: a folder switched off keeps its documents until a pass drops them,
+    /// and a pass may be minutes away. See `label_filter`.
+    labels: Vec<String>,
 }
 
 impl Engine {
@@ -78,24 +96,58 @@ impl Engine {
             })
             .collect();
         std::fs::create_dir_all(state_base)?;
+        // Fork: the type whitelist glossa's own `kb` seeds and the library path does not.
+        // Without it `*` never drops anything, so an installer or an archive that happens
+        // to sit in the corpus is read as text — glossa's own comment calls that the
+        // dominant cost of a first index on a mixed folder. Seeding per root because
+        // `seed_if_absent` steps aside for a root carrying its own `.ignore`, and it never
+        // overwrites one; both rules are glossa's, not restated here.
+        for root in &roots {
+            glossa::default_ignore::seed_if_absent(&root.path, state_base);
+        }
         let index = DocIndex::open_or_create_at(&roots, state_base)?;
+        let labels = roots.iter().map(|root| root.label.clone()).collect();
         Ok(Engine {
             index,
             roots,
             state_base: state_base.to_path_buf(),
+            labels,
         })
     }
 
     /// Bring the index up to date with the disk. Cheap when nothing changed —
     /// glossa compares directory signatures before it reads a file.
+    ///
+    /// Fork: `freshen_blocking_at`, NOT `ensure_fresh_at`. The two are for different
+    /// lives. `ensure_fresh_at` is the CLI's one-shot primitive: on a contended lock it
+    /// returns `Ok(IndexStats::default())` — a success indistinguishable from "nothing
+    /// changed" — and it reindexes every root in full. `freshen_blocking_at` is the live
+    /// path glossa's own server runs: it waits for the lock up to a budget, reindexes only
+    /// the directories whose signature moved, and bounds how much it DISCOVERS per call.
+    ///
+    /// This integration called the one-shot one for four days. Every change a person made
+    /// started a pass that answered "done, nothing to do" while another pass held the
+    /// lock, so the index stayed as it was and the cards were stamped as though it had not.
+    ///
+    /// ⚠ The `timeout` is the wait for ANOTHER process's lock, not a budget for the walk.
+    /// The walk's own budget (`GLOSSA_FRESHEN_DEADLINE_MS`, 3 s) bounds DISCOVERY, and
+    /// indexing what was discovered then runs to completion — a pass that picks up 3000
+    /// files honestly takes minutes. That budget belongs to refreshing after an edit, where
+    /// a person is waiting; a folder's first bulk index does not want it, and until glossa
+    /// takes it as a parameter the two share one value. Hence the card must show progress.
     pub fn refresh(&self) -> anyhow::Result<IndexSummary> {
-        let stats = ensure_fresh_at(&self.roots, &self.state_base)?;
+        let stats = freshen_blocking_at(&self.roots, &self.state_base, LOCK_WAIT)?;
         // The pass commits through its own writer; this handle's reader still sees
         // the segments it opened with. Without the reload a search right after an
         // index answers from the previous state — empty, on a first pass.
         self.index.reload()?;
         Ok(IndexSummary {
             documents: stats.added + stats.unchanged,
+            // ⚠ NOT the same as "the pass succeeded". False means the corpus was already
+            // fresh OR another process held the lock — glossa returns the same zeros for
+            // both, and distinguishing them is still open on its side. So a caller may use
+            // this to decide "there is more to do", never to record "the index is current".
+            did_work: stats.added + stats.removed > 0,
             unreadable: stats.errors.clone(),
             finished_at: SystemTime::now(),
         })
@@ -107,7 +159,7 @@ impl Engine {
             &self.glossa_dir(),
             query,
             limit,
-            None,
+            super::label_filter::enabled_labels_glob(&self.labels).as_deref(),
             None,
             &TraceLog::disabled(),
             None,
@@ -123,6 +175,15 @@ impl Engine {
     /// only when the model can read images: the bytes are expensive and a model
     /// that cannot see them gains nothing.
     pub fn read(&self, reference: &str, page_image: bool) -> anyhow::Result<ReadOut> {
+        // Fork: a reference into a folder that is not enabled is refused, even though the
+        // index still holds its text. Within this product `read` and `source` are reached
+        // only by the agent and by the chip that opens a cited document — both ours — so
+        // the filter closes every real path. It is not the whole guarantee: the extracted
+        // text stays on disk until a pass drops it, and only removing the folder promises
+        // that. Defence in depth, the shallow half of it. See the spec's ruling of 20.12.
+        if !super::label_filter::reference_is_enabled(reference, &self.labels) {
+            anyhow::bail!("{reference} is in a folder that is switched off");
+        }
         let out = tools::read(
             &self.state_base,
             &self.index,
@@ -148,6 +209,7 @@ impl Engine {
     pub fn grep(&self, pattern: &str, max_count: usize) -> anyhow::Result<String> {
         let opts = GrepOpts {
             max_count: Some(max_count),
+            glob: super::label_filter::enabled_labels_glob(&self.labels),
             ..GrepOpts::default()
         }
         .with_default_context();
@@ -162,12 +224,22 @@ impl Engine {
     }
 
     pub fn glob(&self, pattern: &str) -> anyhow::Result<String> {
-        Ok(tools::glob(&self.index, pattern, &TraceLog::disabled()).text)
+        let out = tools::glob(&self.index, pattern, &TraceLog::disabled()).text;
+        Ok(super::label_filter::retain_enabled_lines(&out, &self.labels))
     }
 
     /// The cited document itself. No graph is passed: this build advertises no
     /// graph tools, so a reference can only be a document path.
     pub fn source_file(&self, reference: &str, max_bytes: u64) -> anyhow::Result<SourceFile> {
+        // Fork: a reference into a folder that is not enabled is refused, even though the
+        // index still holds its text. Within this product `read` and `source` are reached
+        // only by the agent and by the chip that opens a cited document — both ours — so
+        // the filter closes every real path. It is not the whole guarantee: the extracted
+        // text stays on disk until a pass drops it, and only removing the folder promises
+        // that. Defence in depth, the shallow half of it. See the spec's ruling of 20.12.
+        if !super::label_filter::reference_is_enabled(reference, &self.labels) {
+            anyhow::bail!("{reference} is in a folder that is switched off");
+        }
         let out = tools::get_source_file(&self.index, None, reference, None, max_bytes, false);
         let file = out.file.ok_or_else(|| anyhow::anyhow!("{}", out.text))?;
         Ok(SourceFile {
@@ -195,14 +267,18 @@ impl Engine {
             max_results: Some(50),
             ..Default::default()
         };
-        Ok(tools::fd(
+        // `Flags::glob` is a MODE («read the pattern as a glob»), not a filter, and
+        // `Flags::scope` is one prefix — neither can carry a set of labels. So the key
+        // lines are filtered afterwards; `fd` ranks nothing, so nothing is lost.
+        let out = tools::fd(
             &self.index,
             &self.roots,
             &self.state_base,
             &flags,
             &TraceLog::disabled(),
         )
-        .text)
+        .text;
+        Ok(super::label_filter::retain_enabled_lines(&out, &self.labels))
     }
 
     /// How many documents of this label the index holds. One pass reports a
