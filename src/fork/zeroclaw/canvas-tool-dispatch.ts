@@ -52,6 +52,13 @@ export const canvasToolset =
  * the model could have called itself in its own turn. So there is no permission gate,
  * and the lookup below is the only boundary — and a truthful one, since it can only
  * find what this build and these settings actually offer.
+ *
+ * ⚠⚠ That argument holds EXACTLY while the toolset is `getAvailableTools`, which the
+ * built-in agent runs without asking anyone. It does NOT extend to Mini App tools:
+ * those have a real gate — `requestMiniAppApproval` blocks until the user answers
+ * (`src/mini-apps/mini-app-approval.ts:64`) — so reaching them from here would bypass a
+ * gate that exists, not one that does not. If this ever dispatches a Mini App tool, it
+ * must go through that approval first.
  */
 export const dispatchCanvasTool = async (
   call: CanvasToolCall,
