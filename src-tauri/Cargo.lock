@@ -2257,8 +2257,8 @@ dependencies = [
 
 [[package]]
 name = "glossa"
-version = "0.5.11"
-source = "git+https://github.com/metalmon/glossa.git?rev=5cff9e49c9823fdd58f630186b57b5865eb4715e#5cff9e49c9823fdd58f630186b57b5865eb4715e"
+version = "0.5.12"
+source = "git+https://github.com/metalmon/glossa.git?rev=319dbcc2#319dbcc2833cef3d8b58c010a83e06ae97a3ab9c"
 dependencies = [
  "anyhow",
  "arc-swap",
