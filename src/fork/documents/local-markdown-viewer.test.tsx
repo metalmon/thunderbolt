@@ -16,7 +16,7 @@ const markdownBlob = (text: string) => new Blob([text], { type: 'text/markdown' 
 
 describe('ForeignMarkdownPreview', () => {
   it('renders the document', async () => {
-    render(<ForeignMarkdownPreview blob={markdownBlob('# Заголовок\n\n- один\n- два\n')} id="f1" />)
+    render(<ForeignMarkdownPreview blob={markdownBlob('# Заголовок\n\n- один\n- два\n')} id="f1" fileName="записка.md" />)
     await waitFor(() => expect(screen.getByText('Заголовок')).toBeTruthy())
     expect(screen.getByText('один')).toBeTruthy()
   })
@@ -28,7 +28,7 @@ describe('ForeignMarkdownPreview', () => {
   // not a bare ReactMarkdown".
   it('does not request a remote image, it shows the alt text instead', async () => {
     const { container } = render(
-      <ForeignMarkdownPreview blob={markdownBlob('![подпись](https://example.invalid/p.gif)')} id="f2" />,
+      <ForeignMarkdownPreview blob={markdownBlob('![подпись](https://example.invalid/p.gif)')} id="f2" fileName="записка.md" />,
     )
     await waitFor(() => expect(screen.getByText('подпись')).toBeTruthy())
     expect(container.querySelectorAll('img').length).toBe(0)
@@ -36,7 +36,7 @@ describe('ForeignMarkdownPreview', () => {
 
   it('escapes raw html rather than rendering it', async () => {
     const { container } = render(
-      <ForeignMarkdownPreview blob={markdownBlob('<div data-raw="1">injected</div>')} id="f3" />,
+      <ForeignMarkdownPreview blob={markdownBlob('<div data-raw="1">injected</div>')} id="f3" fileName="записка.md" />,
     )
     await waitFor(() => expect(container.textContent).toContain('injected'))
     expect(container.querySelector('[data-raw]')).toBeNull()
