@@ -116,6 +116,18 @@ export type SandboxedHtmlFrameProps = {
    * calls (and any `post`s it issues) with the right iframe instance.
    */
   nonceRef?: (nonce: string) => void
+  /**
+   * Fork hook: whether to wrap the document with the artifact harness (and with it the
+   * canvas bridge). Default `true` — every artifact path keeps the harness it had.
+   *
+   * It is separate from `allowScripts` on purpose. A FOREIGN document (a local `.html`
+   * the user opened — see `src/fork/documents`) must render as a page, scripts and all,
+   * yet must never be handed the harness or the bridge. While the wrapper choice rode
+   * `allowScripts`, "no bridge" could only be bought with "no scripts", which is
+   * strictly stricter than upstream for no gain: the frame already runs agent scripts,
+   * so disabling them for a file closes nothing (see the spec, "Затвор по движку").
+   */
+  harness?: boolean
 }
 
 /**
@@ -141,6 +153,7 @@ export const SandboxedHtmlFrame = ({
   onContextChange,
   onBridgeMessage,
   nonceRef,
+  harness = true,
 }: SandboxedHtmlFrameProps) => {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   // One nonce per mounted frame; correlates the harness's messages with this iframe. useState (not
@@ -180,11 +193,15 @@ export const SandboxedHtmlFrame = ({
     return () => observer.disconnect()
   }, [])
 
-  // Scripts on: wrap with the harness. Scripts off (streaming preview): still inject the
-  // offline CSP so the preview can't beacon out via a subresource before verification.
+  // Harness on: wrap with it. Off (streaming preview, or a foreign document): still inject
+  // the offline CSP so the page can't beacon out via a subresource. `allowScripts` governs
+  // scripts alone — the sandbox directive below and the frame's `sandbox` attribute.
   const wrappedHtml = useMemo(
-    () => (allowScripts ? wrapArtifactHtml(html, nonce, themeStyle) : wrapArtifactPreviewHtml(html, themeStyle)),
-    [html, nonce, allowScripts, themeStyle],
+    () =>
+      harness && allowScripts
+        ? wrapArtifactHtml(html, nonce, themeStyle)
+        : wrapArtifactPreviewHtml(html, themeStyle),
+    [html, nonce, allowScripts, harness, themeStyle],
   )
 
   // Keep the latest callbacks in refs so the message subscription is set up once
