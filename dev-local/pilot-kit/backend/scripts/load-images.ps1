@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 $imagesDir = Join-Path (Split-Path -Parent $PSScriptRoot) "images"
 Set-Location $imagesDir
 
-$images = @("volt-frontend.tar.gz", "volt-backend.tar.gz", "keycloak.tar.gz", "powersync.tar.gz", "postgres.tar.gz")
+$images = @("volt-frontend.tar.gz", "volt-backend.tar.gz", "keycloak.tar.gz", "powersync.tar.gz", "postgres.tar.gz", "volt-docs.tar.gz")
 $missing = $false
 foreach ($f in $images) {
     if (-not (Test-Path $f)) {
@@ -26,4 +26,4 @@ foreach ($f in $images) {
 }
 
 Write-Host "==> Loaded images:"
-docker images --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | Select-String -Pattern '^(ghcr.io/metalmon/thunderbolt/volt-|quay.io/keycloak/keycloak|journeyapps/powersync-service|postgres):'
+docker images --format "{{.Repository}}:{{.Tag}}  {{.Size}}" | Select-String -Pattern '^(ghcr.io/metalmon/thunderbolt/volt-|ghcr.io/metalmon/volt-onlyoffice-panel/volt-docs|quay.io/keycloak/keycloak|journeyapps/powersync-service|postgres):'

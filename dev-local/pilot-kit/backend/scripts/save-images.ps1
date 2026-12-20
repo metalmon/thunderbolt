@@ -5,6 +5,9 @@
 #
 #   scripts\save-images.ps1 -Version 0.1.176
 #
+# Довод один — версия Вольта. Версия мини-аппа «Документы» СВОЯ и берётся
+# из умолчания в docker-compose.miniapps.yml.
+#
 # Run it from this kit, not from the repository: the archives land next to the
 # compose file that will use them.
 param(
@@ -16,6 +19,14 @@ $kit = Split-Path -Parent $PSScriptRoot
 $imagesDir = Join-Path $kit "images"
 New-Item -ItemType Directory -Force -Path $imagesDir | Out-Null
 
+# ⚠ Версия панели «Документы» к версии Вольта НЕ привязана: разные продукты
+# с разным сроком жизни. Вычитывается из умолчания в compose, чтобы цифра
+# жила в комплекте одним местом.
+$miniapps = Join-Path $kit "docker-compose.miniapps.yml"
+$docsMatch = Select-String -Path $miniapps -Pattern 'volt-docs:\$\{VOLT_DOCS_TAG:-([^}]+)\}'
+if (-not $docsMatch) { throw "не вычитал умолчание VOLT_DOCS_TAG из $miniapps" }
+$docsVersion = $docsMatch.Matches[0].Groups[1].Value
+
 # Image → archive name. Keep in step with load-images.ps1|sh, which checks for
 # exactly these files, and with the defaults in docker-compose.yml.
 $images = [ordered]@{
@@ -24,6 +35,7 @@ $images = [ordered]@{
     "quay.io/keycloak/keycloak:26.0"                      = "keycloak.tar.gz"
     "docker.io/journeyapps/powersync-service:1.31.1"      = "powersync.tar.gz"
     "docker.io/library/postgres:18-alpine"                = "postgres.tar.gz"
+    "ghcr.io/metalmon/volt-onlyoffice-panel/volt-docs:$docsVersion" = "volt-docs.tar.gz"
 }
 
 foreach ($image in $images.Keys) {

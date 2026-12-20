@@ -5,6 +5,10 @@
 #
 #   scripts/save-images.sh 0.1.176
 #
+# Довод один — версия Вольта. Версия мини-аппа «Документы» СВОЯ, и она не
+# спрашивается: её называет умолчание в docker-compose.miniapps.yml, чтобы
+# цифра жила в комплекте одним местом.
+#
 # Run it from this kit, not from the repository: the archives land next to the
 # compose file that will use them.
 set -euo pipefail
@@ -12,8 +16,17 @@ set -euo pipefail
 version="${1:-}"
 [[ -n "$version" ]] || { echo "usage: $0 <volt-version>, e.g. $0 0.1.176" >&2; exit 1; }
 
-images_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/images"
+kit_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+images_dir="$kit_dir/images"
 mkdir -p "$images_dir"
+
+# ⚠ Версия панели «Документы» к версии Вольта НЕ привязана: это разные
+# продукты с разным сроком жизни. Поэтому она вычитывается из умолчания
+# в compose — второй довод у сценария развёл бы одну цифру по двум местам,
+# и однажды комплект привёз бы образ, которого compose не называет.
+miniapps="$kit_dir/docker-compose.miniapps.yml"
+docs_version="$(sed -n 's|.*volt-docs:\${VOLT_DOCS_TAG:-\([^}]*\)}.*|\1|p' "$miniapps")"
+[[ -n "$docs_version" ]] || { echo "не вычитал умолчание VOLT_DOCS_TAG из $miniapps" >&2; exit 1; }
 
 # Image → archive name. Keep in step with load-images.sh|ps1, which checks for
 # exactly these files, and with the defaults in docker-compose.yml.
@@ -23,6 +36,7 @@ pairs=(
   "quay.io/keycloak/keycloak:26.0|keycloak.tar.gz"
   "docker.io/journeyapps/powersync-service:1.31.1|powersync.tar.gz"
   "docker.io/library/postgres:18-alpine|postgres.tar.gz"
+  "ghcr.io/metalmon/volt-onlyoffice-panel/volt-docs:${docs_version}|volt-docs.tar.gz"
 )
 
 for pair in "${pairs[@]}"; do

@@ -44,7 +44,10 @@ if [[ -d data ]]; then
   exit 1
 fi
 
-find_args=(. -type f ! -name SHA256SUMS ! -name install.state ! -path './journal/*')
+# ⚠ Исключается КОРНЕВОЙ перечень, а не любой файл с таким именем: `! -name`
+# выбросил бы и вложенный SHA256SUMS соседнего комплекта, и тот уехал бы
+# заказчику непроверенным — молча, потому что перечень при этом сходится.
+find_args=(. -type f ! -path './SHA256SUMS' ! -path './install.state' ! -path './journal/*')
 for e in ${excludes+"${excludes[@]}"}; do
   find_args+=(! -path "./${e%/}" ! -path "./${e%/}/*")
 done
