@@ -178,15 +178,7 @@ impl Engine {
     /// only when the model can read images: the bytes are expensive and a model
     /// that cannot see them gains nothing.
     pub fn read(&self, reference: &str, page_image: bool) -> anyhow::Result<ReadOut> {
-        // Fork: a reference into a folder that is not enabled is refused, even though the
-        // index still holds its text. Within this product `read` and `source` are reached
-        // only by the agent and by the chip that opens a cited document — both ours — so
-        // the filter closes every real path. It is not the whole guarantee: the extracted
-        // text stays on disk until a pass drops it, and only removing the folder promises
-        // that. Defence in depth, the shallow half of it. See the spec's ruling of 20.12.
-        if !super::label_filter::reference_is_enabled(reference, &self.labels) {
-            anyhow::bail!("{reference} is in a folder that is switched off");
-        }
+        let reference = &self.enabled_key_for(reference)?;
         let out = tools::read(
             &self.state_base,
             &self.index,
@@ -234,15 +226,7 @@ impl Engine {
     /// The cited document itself. No graph is passed: this build advertises no
     /// graph tools, so a reference can only be a document path.
     pub fn source_file(&self, reference: &str, max_bytes: u64) -> anyhow::Result<SourceFile> {
-        // Fork: a reference into a folder that is not enabled is refused, even though the
-        // index still holds its text. Within this product `read` and `source` are reached
-        // only by the agent and by the chip that opens a cited document — both ours — so
-        // the filter closes every real path. It is not the whole guarantee: the extracted
-        // text stays on disk until a pass drops it, and only removing the folder promises
-        // that. Defence in depth, the shallow half of it. See the spec's ruling of 20.12.
-        if !super::label_filter::reference_is_enabled(reference, &self.labels) {
-            anyhow::bail!("{reference} is in a folder that is switched off");
-        }
+        let reference = &self.enabled_key_for(reference)?;
         let out = tools::get_source_file(&self.index, None, reference, None, max_bytes, false);
         let file = out.file.ok_or_else(|| anyhow::anyhow!("{}", out.text))?;
         Ok(SourceFile {
@@ -289,6 +273,36 @@ impl Engine {
     /// asked of the index — and the label is the first segment of every key.
     pub fn count_under(&self, label: &str) -> anyhow::Result<usize> {
         Ok(glossa::glob::glob_docs(&self.index, &format!("{label}/**"))?.len())
+    }
+
+    /// Resolve a reference and return it only if it lands in an enabled folder.
+    ///
+    /// ⚠⚠ The check is on the RESOLVED key, not on the string the model sent. Checking
+    /// the argument alone leaves a normalisation differential: whatever our reading of a
+    /// path differs from glossa's — a traversal segment, a separator, a case, a
+    /// composition — decides in our favour while glossa resolves elsewhere. Two readers
+    /// of one format is the same class of bug that already cost this file two rounds of
+    /// review. `canonical_document_path` is glossa's own reader, so there is one.
+    ///
+    /// ⚠⚠ A miss answers with OUR error rather than falling through to glossa's. Its
+    /// `read` prints a «did you mean …» hint on a miss, and that hint names documents
+    /// from the whole index — including the folders that are switched off. Filtering the
+    /// hint out of the answer is not an option either: a document's own body may hold a
+    /// line with a slash in it, and a line filter would eat it.
+    fn enabled_key_for(&self, reference: &str) -> anyhow::Result<String> {
+        let anchor = reference.rfind('#');
+        let (path, suffix) = match anchor {
+            Some(at) => (&reference[..at], &reference[at..]),
+            None => (reference, ""),
+        };
+        let canonical = self
+            .index
+            .canonical_document_path(path)
+            .ok_or_else(|| anyhow::anyhow!("{reference} is not a document in the index"))?;
+        if !super::label_filter::key_is_enabled(&canonical, &self.labels) {
+            anyhow::bail!("{reference} is in a folder that is switched off");
+        }
+        Ok(format!("{canonical}{suffix}"))
     }
 
     fn glossa_dir(&self) -> PathBuf {
