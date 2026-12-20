@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use glossa::grep::GrepOpts;
-use glossa::index::store::{freshen_blocking_at, DocIndex};
+use glossa::index::freshen::{Freshener, Outcome};
+use glossa::index::store::DocIndex;
 use glossa::root::Root;
 use glossa::tools;
 use glossa::tools::registry::{available_names, FeatureSet, Tier, ToolContext};
@@ -132,17 +133,37 @@ impl Engine {
     /// started a pass that answered "done, nothing to do" while another pass held the
     /// lock, so the index stayed as it was and the cards were stamped as though it had not.
     ///
-    /// ⚠ The `timeout` is the wait for ANOTHER process's lock, not a budget for the walk.
-    /// The walk's own budget (`GLOSSA_FRESHEN_DEADLINE_MS`, 3 s) bounds DISCOVERY, and
-    /// indexing what was discovered then runs to completion — a pass that picks up 3000
-    /// files honestly takes minutes. That budget belongs to refreshing after an edit, where
-    /// a person is waiting; a folder's first bulk index does not want it, and until glossa
-    /// takes it as a parameter the two share one value. Hence the card must show progress.
+    /// ⚠ `until_converged`: no discovery budget. The budget exists so that a person
+    /// waiting on a retrieval is not made to wait through a walk — it belongs to
+    /// refreshing after an edit, not to a folder's first bulk index, where nobody waits
+    /// and the card shows how much is in. Sharing one value between the two is what made
+    /// a large folder index in three-second bites and look endless.
+    ///
+    /// ⚠ The `Freshener` is built per pass on purpose. Its `min_rescan_ms` window skips a
+    /// call that comes too soon — right for the retrieval path, wrong here: a pass owed
+    /// because the folder list just moved must not be skipped because another ran a
+    /// second ago. A fresh one has never freshened, so it is always due.
+    ///
+    /// ⚠ `None` for the reader, and not for the server's reason. glossa swaps a caller's
+    /// `DocIndex` after a commit because a long-lived reader cannot see it — tantivy's
+    /// auto-reload rides a filesystem watcher that is dead on network folders. We hold no
+    /// long-lived reader: `with_engine` opens the index for each call, so the next
+    /// retrieval gets a fresh one by construction. The `reload` below covers the only
+    /// window that is ours — this same call, where `count_per_folder` asks right after.
     pub fn refresh(&self) -> anyhow::Result<IndexSummary> {
-        let stats = freshen_blocking_at(&self.roots, &self.state_base, LOCK_WAIT)?;
-        // The pass commits through its own writer; this handle's reader still sees
-        // the segments it opened with. Without the reload a search right after an
-        // index answers from the previous state — empty, on a first pass.
+        let outcome = Freshener::new(self.roots.clone(), &self.state_base)
+            .with_lock_timeout(LOCK_WAIT)
+            .until_converged()
+            .freshen(None);
+        let stats = match outcome {
+            Outcome::Ran(stats) => stats,
+            // ⚠ Skipped is NOT «nothing to do» — it is «the window had not elapsed». A
+            // caller that reads it as convergence records a generation the index has not
+            // reached, and then nobody comes back for it. It cannot happen with a
+            // per-pass Freshener, and is refused here so that it cannot start to.
+            Outcome::Skipped => anyhow::bail!("the freshen window swallowed a pass that was owed"),
+            Outcome::Failed(why) => anyhow::bail!("{why}"),
+        };
         self.index.reload()?;
         Ok(IndexSummary {
             documents: stats.added + stats.unchanged,
