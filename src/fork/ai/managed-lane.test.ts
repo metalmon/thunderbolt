@@ -132,25 +132,33 @@ describe('managedLaneConnection', () => {
 
 /*
  * The version gate is fail-closed and `/v1/managed` is not in `appVersionExemptPrefixes`,
- * so a lane request without `X-App-Version` is a 426 the moment a deployment sets
- * `MIN_APP_VERSION`. No deployment had, which is the only reason the lane worked.
+ * so the lane does need `X-App-Version`. It is NOT set here on purpose: sending it
+ * obliges the sender to raise the 426 too, and both halves live in one wrapper
+ * (`withAppVersionHeader`, applied by the `managed` case in `src/ai/fetch.ts`). A
+ * first attempt set the header here and left the 426 unhandled — a below-minimum
+ * client would have watched the model call fail with no upgrade blocker.
  */
-describe('the version gate header', () => {
-  test('rides along to our own backend', async () => {
-    const connection = managedLaneConnection({
-      cloudUrl: '/v1',
-      origin: 'https://demo.example',
-      sso: false,
-      token: 't',
-      appVersion: '0.1.178',
-    })
-    const calls = await withCapturedFetch(() => connection.fetch('https://demo.example/v1/managed/chat/completions'))
-    expect(new Headers(calls[0].init?.headers).get('x-app-version')).toBe('0.1.178')
-  })
-
-  test('is left off a build that declares no version, as the app does elsewhere', async () => {
+describe('what the lane itself does NOT do', () => {
+  test('leaves the version-gate header to the wrapper that also raises the 426', async () => {
     const connection = managedLaneConnection({ cloudUrl: '/v1', origin: 'https://x', sso: false, token: 't' })
     const calls = await withCapturedFetch(() => connection.fetch('https://x/v1/managed/chat/completions'))
     expect(new Headers(calls[0].init?.headers).has('x-app-version')).toBe(false)
   })
+})
+
+/*
+ * Signed out, or not yet holding a token: neither branch fires, so the inbound header
+ * is left as it stands and the key placeholder does travel. Only to our own backend,
+ * and upstream's `thunderbolt` case behaves the same — but the lane's own comment used
+ * to claim the placeholder never leaves, and it does.
+ */
+test('with neither SSO nor a token the placeholder is left where the client put it', async () => {
+  const connection = managedLaneConnection({ cloudUrl: '/v1', origin: 'https://x', sso: false, token: null })
+  const calls = await withCapturedFetch(() =>
+    connection.fetch('https://x/v1/managed/chat/completions', {
+      headers: { authorization: 'Bearer volt-managed' },
+    }),
+  )
+  expect(new Headers(calls[0].init?.headers).get('authorization')).toBe('Bearer volt-managed')
+  expect(calls[0].init?.credentials).toBeUndefined()
 })

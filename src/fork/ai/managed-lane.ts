@@ -28,7 +28,7 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 
 import type { FetchFn } from '@/lib/proxy-fetch'
-import { appVersionHeader } from '@/lib/app-version'
+import { fetch as baseFetch } from '@/lib/fetch'
 import { getAuthToken } from '@/lib/auth-token'
 import { getLocalSetting } from '@/stores/local-settings-store'
 import { isSsoMode } from '@/lib/auth-mode'
@@ -56,12 +56,19 @@ export const managedLaneBaseUrl = (rawCloudUrl: string, path: ManagedLanePath, o
  * SSO web sends cookies; token auth sends the bearer. Both are for the hop to
  * the backend — the key for the upstream gateway is attached on its side.
  *
- * `appVersion` is the version gate's header. The lane addresses our own backend, and
- * `/v1/managed` is not in `appVersionExemptPrefixes`; the gate is fail-closed, so a
- * request without the header is a 426 the moment a deployment sets `MIN_APP_VERSION`.
- * Nothing had ever set it, which is the only reason the lane worked.
+ * ⚠ With neither SSO nor a token (a signed-out client, or one that has not yet
+ * acquired one) the inbound header is left as it stands, so the key placeholder
+ * does travel. That is the same thing upstream's own `thunderbolt` case does, and
+ * it reaches our backend and nowhere else — but it is NOT "the placeholder never
+ * leaves", which is what this comment used to claim.
+ *
+ * ⚠ `baseFetch`, not the global: Pi runs an openai-compat provider by swapping
+ * `globalThis.fetch` to the provider's own fetch (`withInjectedFetch` in
+ * `shared/agent-core/openai-compat-model.ts`). A bare `fetch(...)` here would be
+ * this function calling itself. Today the swap window holds no `await`, so it only
+ * works by accident; `baseFetch` is also what routes natively on the desktop.
  */
-const laneFetch = (sso: boolean, token: string | null, appVersion: string | null): FetchFn =>
+const laneFetch = (sso: boolean, token: string | null): FetchFn =>
   Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const headers = new Headers(init?.headers)
@@ -72,10 +79,7 @@ const laneFetch = (sso: boolean, token: string | null, appVersion: string | null
       } else if (token) {
         headers.set('Authorization', `Bearer ${token}`)
       }
-      if (appVersion) {
-        headers.set('X-App-Version', appVersion)
-      }
-      return fetch(input, upstreamInit)
+      return baseFetch(input, upstreamInit)
     },
     // The platform's own `preconnect` takes a URL and returns nothing, so it does not fit
     // `FetchFn`. The app answers the same way for its own fetch (`src/lib/fetch.ts`):
@@ -114,20 +118,21 @@ export const managedLaneKeyPlaceholder = 'volt-managed'
  *
  * Takes its inputs rather than reading the stores, so the behaviour that matters here
  * — which header leaves the machine — is testable without a browser.
+ *
+ * ⚠ The version-gate header is NOT set here. `/v1/managed` is not exempt from the
+ * gate and the gate is fail-closed, so the header is required — but sending it
+ * obliges the caller to raise the 426 as well, or a below-minimum client just sees
+ * the model call fail with no upgrade blocker. Both belong to one wrapper, and that
+ * wrapper (`withAppVersionHeader`) lives with the other backend-bound providers in
+ * `src/ai/fetch.ts`; the lane's own module cannot import it without a cycle.
  */
 export const managedLaneConnection = (
-  ambient: {
-    cloudUrl: string
-    origin: string
-    sso: boolean
-    token: string | null
-    appVersion?: string | null
-  },
+  ambient: { cloudUrl: string; origin: string; sso: boolean; token: string | null },
   path: ManagedLanePath = 'managed',
 ) => ({
   baseURL: managedLaneBaseUrl(ambient.cloudUrl, path, ambient.origin),
   apiKey: managedLaneKeyPlaceholder,
-  fetch: laneFetch(ambient.sso, ambient.token, ambient.appVersion ?? null),
+  fetch: laneFetch(ambient.sso, ambient.token),
 })
 
 /** The same connection, read off this client's own session. */
@@ -138,7 +143,6 @@ export const resolveManagedLaneConnection = (path: ManagedLanePath = 'managed') 
       origin: window.location.origin,
       sso: isSsoMode(),
       token: getAuthToken(),
-      appVersion: appVersionHeader()['X-App-Version'] ?? null,
     },
     path,
   )
