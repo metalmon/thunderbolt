@@ -23,9 +23,12 @@
 //!   agent's own — composing ours into it would change what the agent asked. Neither
 //!   answer is ranked, so dropping lines costs nothing.
 //!
-//! `read` and `source` take no filter of glossa's own, so they are refused here instead
-//! (`reference_is_enabled`). That reverses a first decision not to guard them, taken on
-//! the grounds that a printed reference outlives any filter — true for a library with
+//! `read` and `source` take no filter of glossa's own, so the engine resolves their
+//! reference through `canonical_document_path` and checks the RESOLVED key with
+//! `key_is_enabled`. A first version checked the raw string beside it; it was REPLACED
+//! rather than kept, because two readings of one reference is the differential this
+//! module has already paid for. That reverses a first decision not to guard them at all,
+//! taken on the grounds that a printed reference outlives any filter — true for a library with
 //! many consumers, false for this product, where both calls are reached only by the
 //! agent and by our own chip. The guard is the shallow half of the defence: the
 //! extracted text stays on disk until a pass drops it, and only removing the folder
@@ -80,45 +83,22 @@ pub fn enabled_labels_glob(labels: &[String]) -> Option<String> {
     }
 }
 
-/// Whether one document key belongs to one of the enabled folders.
+/// The label a key or a line begins with: everything before the first separator.
 ///
-/// Keys are `<label>/<path>`, so the test is the label plus a separator — never a bare
-/// prefix, or «Акты» would claim «Акты сверки».
-pub fn key_is_enabled(key: &str, labels: &[String]) -> bool {
-    labels.iter().any(|label| {
-        key.strip_prefix(label.as_str())
-            .is_some_and(|rest| rest.starts_with('/') || rest.starts_with('\\'))
-    })
+/// ⚠⚠ ONE parser for both callers. They used to disagree — the key check accepted `/`
+/// and `\`, while the line filter split on `/` alone, so a key written with a backslash
+/// found no `/`, counted as "not a document line", and was KEPT. Two parsers over one
+/// format is how a filter fails open; review caught this one, and the round before it
+/// caught the same shape with whitespace.
+fn label_of(key: &str) -> Option<&str> {
+    key.find(['/', '\\']).map(|at| &key[..at])
 }
 
-/// Whether a `<label>/<path>#N` reference points into an enabled folder.
+/// Whether one document key belongs to one of the enabled folders.
 ///
-/// The anchor is cut at the LAST `#`, which is how glossa parses it: a path may hold
-/// one, an anchor is always final.
-///
-/// ⚠ A reference with no label at all (`note.md#1`, from a single unlabelled root) is
-/// refused here. Our folders always carry a label, so such a reference did not come
-/// from this index — refusing it is the safe reading, not a limitation.
-pub fn reference_is_enabled(reference: &str, labels: &[String]) -> bool {
-    let key = match reference.rfind('#') {
-        Some(at) => &reference[..at],
-        None => reference,
-    };
-    // ⚠⚠ The reference is a TOOL ARGUMENT — the model composes it, so it is not ours to
-    // trust. `Оставшаяся/../Уходящая/документ.md` begins with an enabled label and then
-    // resolves, inside glossa, into a folder that is switched off. A traversal segment or
-    // a backslash is refused outright rather than normalised: glossa does its own
-    // normalisation, and two normalisers that disagree is the whole class of bug.
-    if key.contains('\\') {
-        return false;
-    }
-    if key
-        .split('/')
-        .any(|segment| segment == ".." || segment == ".")
-    {
-        return false;
-    }
-    key_is_enabled(key, labels)
+/// Compared whole, never as a bare prefix, or «Акты» would claim «Акты сверки».
+pub fn key_is_enabled(key: &str, labels: &[String]) -> bool {
+    label_of(key).is_some_and(|head| labels.iter().any(|label| label == head))
 }
 
 /// Drop the lines naming a document of a folder that is not enabled.
@@ -134,7 +114,7 @@ pub fn reference_is_enabled(reference: &str, labels: &[String]) -> bool {
 pub fn retain_enabled_lines(text: &str, labels: &[String]) -> String {
     let kept: Vec<&str> = text
         .lines()
-        .filter(|line| match line.split_once('/') {
+        .filter(|line| match label_of(line) {
             // The label candidate is everything up to the FIRST separator — spaces and
             // all. ⚠⚠ Never the first whitespace-separated token: a folder label
             // routinely holds a space («Акты сверки»), and tokenising turned the key
@@ -142,7 +122,7 @@ pub fn retain_enabled_lines(text: &str, labels: &[String]) -> String {
             // read as "not a document line", and was therefore KEPT. A disabled folder
             // whose name held a space was not filtered at all. Found by review, after
             // the same space had already broken a reference parser earlier that day.
-            Some((head, _)) => labels.iter().any(|label| label == head),
+            Some(head) => labels.iter().any(|label| label == head),
             // No separator: a header or the trailing summary, which describes the answer
             // rather than belonging to a folder.
             None => true,
@@ -226,6 +206,30 @@ mod tests {
         );
     }
 
+    /*
+     * ⚠⚠ Второй заход проверки безопасности: две функции этого модуля расходились в
+     * том, что считают разделителем. Проверка ключа принимала `/` и `\\`, а отсев
+     * строк резал только по `/` — ключ через обратный слэш не находил `/`, считался
+     * не документом и ОСТАВАЛСЯ. Один формат, два разбора — так фильтр и открывается.
+     *
+     * ⚠ Эта правка однажды уже пропала: `git checkout --` по каталогу стёр её
+     * незафиксированной, и тест исчез вместе с ней — обнаружилось только на приёмке,
+     * по предупреждению о мёртвом коде. Фиксировать такие правки сразу.
+     */
+    #[test]
+    fn a_key_written_with_a_backslash_is_filtered_the_same_way() {
+        let enabled = vec![String::from("Договоры")];
+        let answer = "Уходящая\\смета.md  (1 chunks)\nДоговоры/акт.md  (1 chunks)";
+        let kept = retain_enabled_lines(answer, &enabled);
+        assert!(kept.contains("Договоры/акт.md"));
+        assert!(
+            !kept.contains("Уходящая"),
+            "ключ через обратный слэш прошёл отсев: {kept}"
+        );
+        assert!(!key_is_enabled(r"Уходящая\смета.md", &enabled));
+        assert!(key_is_enabled(r"Договоры\акт.md", &enabled));
+    }
+
     #[test]
     fn a_neighbours_key_is_not_mistaken_for_the_enabled_one() {
         let enabled = vec![String::from("Акты")];
@@ -282,21 +286,4 @@ itogo: 2 files";
         );
     }
 
-    /*
-     * ⚠⚠ Ссылку присылает МОДЕЛЬ. Обход через `..` проходил проверку метки
-     * (строка начинается с включённой), а glossa резолвила её в выключенную папку.
-     */
-    #[test]
-    fn a_reference_climbing_out_of_an_enabled_folder_is_refused() {
-        let enabled = vec![String::from("Оставшаяся")];
-        assert!(reference_is_enabled("Оставшаяся/документ.md#1", &enabled));
-        assert!(
-            !reference_is_enabled("Оставшаяся/../Уходящая/документ.md#1", &enabled),
-            "обход через .. прошёл затвор"
-        );
-        assert!(
-            !reference_is_enabled(r"Оставшаяся/..\Уходящая/документ.md#1", &enabled),
-            "обход через обратный слэш прошёл затвор"
-        );
-    }
 }
