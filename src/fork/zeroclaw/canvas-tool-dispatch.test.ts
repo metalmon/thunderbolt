@@ -8,7 +8,7 @@ import { describe, expect, it } from 'bun:test'
 import { z } from 'zod'
 
 import type { ToolConfig } from '@/types'
-import { dispatchCanvasTool } from './canvas-tool-dispatch'
+import { answerCanvasToolCall, dispatchCanvasTool } from './canvas-tool-dispatch'
 import { canvasJsonRpcErrors } from './canvas-errors'
 
 const tool = (name: string, execute: ToolConfig['execute']): ToolConfig => ({
@@ -83,5 +83,32 @@ describe('dispatchCanvasTool', () => {
     await dispatchCanvasTool({ name: 'search', args: { q: 'смета', лишнее: 1 } }, deps(tools))
 
     expect(seen).toEqual({ q: 'смета' })
+  })
+})
+
+describe('answerCanvasToolCall', () => {
+  const build = {
+    result: (id: string | number, output: unknown) => ({ kind: 'result', id, output }),
+    error: (id: string | number, code: number, message: string) => ({ kind: 'error', id, code, message }),
+  }
+
+  it('posts the output back into the frame it came from', async () => {
+    const posted: unknown[] = []
+    const tools = [tool('search', async ({ q }: { q: string }) => `нашёл ${q}`)]
+
+    await answerCanvasToolCall({ name: 'search', args: { q: 'смета' }, jsonRpcId: 7 }, deps(tools), (m) => posted.push(m), build)
+
+    expect(posted).toEqual([{ kind: 'result', id: 7, output: 'нашёл смета' }])
+  })
+
+  // A request carrying an id must never go unanswered — the controller says so about
+  // its own paths, and a dispatched call is no exception.
+  it('posts an error rather than nothing when the tool refuses', async () => {
+    const posted: unknown[] = []
+
+    await answerCanvasToolCall({ name: 'absent', args: {}, jsonRpcId: 'x' }, deps([]), (m) => posted.push(m), build)
+
+    expect(posted).toHaveLength(1)
+    expect(posted[0]).toMatchObject({ kind: 'error', id: 'x', code: canvasJsonRpcErrors.NO_SUCH_TOOL.code })
   })
 })

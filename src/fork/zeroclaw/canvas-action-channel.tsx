@@ -23,6 +23,7 @@
  */
 
 import { useChatStore } from '@/chats/chat-store'
+import { useHttpClient } from '@/contexts/http-client-context'
 import { useContentView } from '@/content-view/context'
 import { forkBootLogOnce } from '@/fork/boot-log/boot-log'
 import { useAllAgents } from '@/dal'
@@ -36,6 +37,7 @@ import { canvasBridgeMethods, type JsonRpcNotification, type JsonRpcRequest } fr
 import { canvasJsonRpcErrors, classifyCanvasRequest } from './canvas-errors'
 import { createNonceRateLimiter, findResolvedPending, type PendingCall } from './canvas-pending'
 import { isRenderHtmlPart } from '@/artifacts/render-html-tool'
+import { answerCanvasToolCall, canvasToolset } from './canvas-tool-dispatch'
 import { computeLatestByUri } from './canvas-registry'
 import { traceCanvas } from './canvas-trace'
 
@@ -142,6 +144,9 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
   // the pre-Task-5 behavior.
   const enqueue = useChatStore((s) => s.sessions.get(s.currentSessionId ?? '')?.enqueue)
   const threadId = useChatStore((s) => s.currentSessionId) ?? ''
+  // Fork: the toolset a dispatched page call reaches is built from this, the same client
+  // the send uses.
+  const httpClient = useHttpClient()
   const selectedAgentId = useChatStore((s) => s.sessions.get(s.currentSessionId ?? '')?.selectedAgent.id) ?? null
   const { state } = useContentView()
   const activeArtifactId = state.type === 'artifact' ? state.data.artifactId : null
@@ -318,6 +323,19 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
       if (decision.kind === 'reject') {
         traceCanvas(`tools/call ${params.name || '—'} rejected: ${decision.error.message}`)
         frame.post(buildJsonRpcError(msg.id, decision.error.code, decision.error.message))
+        return
+      }
+      // Fork: a page the agent drew has no server on the far side to perform the gated
+      // dispatch a `ui://` resource gets, so its call is run here and answered here. The
+      // `ui://` path below is untouched.
+      if (activeCanvasRef!.kind === 'render-html') {
+        traceCanvas(`tools/call ${params.name || '—'} dispatched in process (render_html page)`)
+        void answerCanvasToolCall(
+          { name: params.name, args: params.arguments, jsonRpcId: msg.id },
+          { loadTools: canvasToolset(httpClient, threadId) },
+          frame.post,
+          { result: buildJsonRpcResult, error: buildJsonRpcError },
+        )
         return
       }
       traceCanvas(`tools/call ${params.name || '—'} proxied as a chat turn`)

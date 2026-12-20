@@ -94,3 +94,33 @@ export const dispatchCanvasTool = async (
     }
   }
 }
+
+/**
+ * Run the call and answer the frame — the whole of what the controller does for a
+ * `render_html` page, kept out of the controller so it is testable without a React
+ * provider harness.
+ *
+ * ⚠ Answers through the frame's own `post`, and does NOT register a pending entry.
+ * The pending map and `resolversRef` are freed together (`canvas-action-channel.tsx`
+ * `:120`, `:205`, `:231`), all three paths driven by `pending`, so registering one
+ * without the other would leak an entry for the life of the session. Nothing else
+ * needs them here: the answer is produced in this process, not recovered from the
+ * transcript. The no-hang sweep and the reload rejection both walk `pending`, so a
+ * call that never enters it is neither swept nor answered twice.
+ */
+export const answerCanvasToolCall = async (
+  call: CanvasToolCall & { jsonRpcId: string | number },
+  deps: CanvasToolDeps,
+  post: (message: unknown) => void,
+  build: {
+    result: (id: string | number, output: unknown) => unknown
+    error: (id: string | number, code: number, message: string) => unknown
+  },
+): Promise<void> => {
+  const outcome = await dispatchCanvasTool(call, deps)
+  post(
+    outcome.ok
+      ? build.result(call.jsonRpcId, outcome.output)
+      : build.error(call.jsonRpcId, outcome.code, outcome.message),
+  )
+}
