@@ -290,9 +290,17 @@ impl Engine {
     /// hint out of the answer is not an option either: a document's own body may hold a
     /// line with a slash in it, and a line filter would eat it.
     fn enabled_key_for(&self, reference: &str) -> anyhow::Result<String> {
-        let anchor = reference.rfind('#');
-        let (path, suffix) = match anchor {
-            Some(at) => (&reference[..at], &reference[at..]),
+        // ⚠ Only `#<digits>` counts as an anchor, and anything else is refused rather
+        // than guessed at. Splitting on the last `#` and handing the remainder back for
+        // glossa to re-parse is a second parser over one format — the shape that has
+        // already cost this file three rounds of review.
+        let (path, suffix) = match reference.rfind('#') {
+            Some(at) if reference[at + 1..].chars().all(|digit| digit.is_ascii_digit())
+                && at + 1 < reference.len() =>
+            {
+                (&reference[..at], &reference[at..])
+            }
+            Some(_) => anyhow::bail!("{reference} is not a document reference"),
             None => (reference, ""),
         };
         let canonical = self
