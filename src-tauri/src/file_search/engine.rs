@@ -287,6 +287,153 @@ mod tests {
         }
     }
 
+    /* ── Задача 1 плана: живой вход и белый список ──────────────────────────
+     *
+     * Две причины сегодняшнего отказа, обе наши. Белый список
+     * (`.glossa/ignore`) glossa сеет только из своей `kb`, а встроенный путь не
+     * сеял его НИ РАЗУ: неизвестные типы читаются как текст, и на смешанной
+     * папке это главная цена первого прохода. И `refresh` звал одноразовый
+     * `ensure_fresh_at`, который на занятом замке молча отвечает «успех, сделано
+     * ноль» — проход, не сделавший ничего, был неотличим от удачного.
+     */
+
+    /// Белый список ложится рядом с индексом при первом же проходе.
+    ///
+    /// Тот самый файл, который `kb` сеет сама: без него `*` не отсекает
+    /// двоичное, и установщик или архив читаются как текст.
+    #[test]
+    fn the_type_whitelist_is_seeded_beside_the_index() {
+        let corpus = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join("note.md"), "# Записка\n\nтекст\n").unwrap();
+        let state = tempfile::tempdir().unwrap();
+
+        let engine = Engine::open(&[FolderSpec::new("docs", "docs", corpus.path())], state.path()).unwrap();
+        engine.refresh().unwrap();
+
+        let seeded = state.path().join(".glossa").join("ignore");
+        assert!(seeded.is_file(), "белый список не посеян: {}", seeded.display());
+        let text = std::fs::read_to_string(&seeded).unwrap();
+        assert!(text.contains("!*.pdf"), "посеян не тот файл:\n{text}");
+    }
+
+    /// Проход отчитывается, делал ли он что-нибудь.
+    ///
+    /// ⚠ Это то, чего не было и из-за чего отказ был невидим: `ensure_fresh_at`
+    /// на занятом замке возвращает `Ok(IndexStats::default())`, и наш `refresh`
+    /// штамповал карточки как после удачного прохода. Признак нужен задаче 4:
+    /// поколение конфигурации помечается проиндексированным ТОЛЬКО по «работал».
+    ///
+    /// ⚠ Обратное неверно и проверяется отдельно: `did_work == false` значит
+    /// «делать было нечего» ЛИБО «не смог войти» — glossa их пока не различает
+    /// (`Ran` с нулями). Потому задача 4 и считает такой исход неизвестным.
+    #[test]
+    fn a_second_pass_over_an_unchanged_corpus_reports_no_work() {
+        let corpus = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join("note.md"), "# Записка\n\nтекст\n").unwrap();
+        let state = tempfile::tempdir().unwrap();
+        let engine = Engine::open(&[FolderSpec::new("docs", "docs", corpus.path())], state.path()).unwrap();
+
+        assert!(engine.refresh().unwrap().did_work, "первый проход обязан внести документ");
+        assert!(
+            !engine.refresh().unwrap().did_work,
+            "второй проход по неизменному корпусу не должен находить работы"
+        );
+    }
+
+    /// Выключенная папка не читается и по уже напечатанной ссылке.
+    ///
+    /// Решение заказчика 20.12, и оно пересматривает прежнее. Сперва мы решили
+    /// `read`/`source` не фильтровать: ссылка, мол, живёт дольше фильтра, модель
+    /// её скопировала, а документ всё равно лежит в индексе — значит это
+    /// ощущение закрытости без самой закрытости. Довод верен для библиотеки с
+    /// многими потребителями, но не для нашего продукта: `read` и `source`
+    /// зовёт только агент, чип «открыть» ходит тем же путём, и СНАРУЖИ
+    /// приложения эта ссылка не работает нигде. То есть фильтр закрывает все
+    /// настоящие пути, а отказывались мы от него ради гипотетического, которого
+    /// у нас нет. Защита эшелонируется: отбор останавливает агента сразу, чистка
+    /// убирает с диска потом.
+    #[test]
+    fn a_disabled_folder_is_not_readable_by_its_old_reference() {
+        let kept = tempfile::tempdir().unwrap();
+        std::fs::write(kept.path().join("kept.md"), "# Оставшаяся\n\nМаркер: боярышник.\n").unwrap();
+        let going = tempfile::tempdir().unwrap();
+        std::fs::write(going.path().join("ushedshaya.md"), "# Уходящая\n\nСлово: барбарис.\n").unwrap();
+        let state = tempfile::tempdir().unwrap();
+
+        let both = [
+            FolderSpec::new("Оставшаяся", "Оставшаяся", kept.path()),
+            FolderSpec::new("Уходящая", "Уходящая", going.path()),
+        ];
+        Engine::open(&both, state.path()).unwrap().refresh().unwrap();
+
+        // Ссылка, напечатанная пока папка была включена.
+        let reference = "Уходящая/ushedshaya.md#1";
+        let only_kept = [FolderSpec::new("Оставшаяся", "Оставшаяся", kept.path())];
+        let after = Engine::open(&only_kept, state.path()).unwrap();
+
+        assert!(
+            after.read(reference, false).is_err(),
+            "выключенная папка прочиталась по старой ссылке"
+        );
+        assert!(
+            after.source_file(reference, 10 * 1024 * 1024).is_err(),
+            "выключенная папка отдала файл по старой ссылке"
+        );
+        // Включённая читается по-прежнему — отбор не должен запирать всё подряд.
+        assert!(after.read("Оставшаяся/kept.md#1", false).is_ok());
+    }
+
+    /// Сколько стоит КАРТА КАТАЛОГОВ отдельно от обхода.
+    ///
+    /// ⚠ Первый мой замер дал ~69 с на проход и разошёлся с чужим (≈4 с) в
+    /// семнадцать раз — значит сомневаться надо в моём. Он шёл отладочной
+    /// сборкой, по живому `C:\dev`, с Defender и параллельной сборкой клиента на
+    /// той же машине. Этот тест разделяет два слагаемых, чтобы спорить было о
+    /// числах, а не о впечатлениях: карта считается своим таймером, проход —
+    /// своим. Запускать РЕЛИЗНОЙ сборкой:
+    ///   cargo test --release --lib what_the_directory_map_costs -- --ignored --nocapture
+    #[test]
+    #[ignore = "ходит по большому дереву; запускать осознанно и в релизе"]
+    fn what_the_directory_map_costs() {
+        let root = std::path::Path::new(r"C:\dev");
+        if !root.exists() {
+            println!("{} отсутствует — пропуск", root.display());
+            return;
+        }
+        println!("профиль сборки: {}", if cfg!(debug_assertions) { "DEBUG" } else { "release" });
+        let state = tempfile::tempdir().unwrap();
+        seed_whitelist(state.path());
+        let roots = vec![glossa::root::Root {
+            label: String::from("dev"),
+            path: root.to_path_buf(),
+        }];
+
+        // Карта считается ДО всякой стены — это и есть то, что я назвал ценой прохода.
+        for attempt in 1..=3 {
+            let started = std::time::Instant::now();
+            let map = glossa::index::store::dir_mtime_map_at(&roots, state.path()).unwrap();
+            println!(
+                "карта каталогов, попытка {attempt}: {:?}, записей {}",
+                started.elapsed(),
+                map.len()
+            );
+        }
+
+        let started = std::time::Instant::now();
+        let stats = glossa::index::store::freshen_blocking_at(
+            &roots,
+            state.path(),
+            std::time::Duration::from_secs(60),
+        )
+        .unwrap();
+        println!(
+            "первый проход целиком: {:?} (added={} unchanged={})",
+            started.elapsed(),
+            stats.added,
+            stats.unchanged
+        );
+    }
+
     /// Во что обходится проход по дереву разработки, КОГДА белый список посеян.
     ///
     /// Это и есть число, за которым просил агент glossa: 2236 МБ графа копились
