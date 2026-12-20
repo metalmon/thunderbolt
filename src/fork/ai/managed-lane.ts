@@ -27,6 +27,8 @@
 
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 
+import type { FetchFn } from '@/lib/proxy-fetch'
+import { appVersionHeader } from '@/lib/app-version'
 import { getAuthToken } from '@/lib/auth-token'
 import { getLocalSetting } from '@/stores/local-settings-store'
 import { isSsoMode } from '@/lib/auth-mode'
@@ -53,8 +55,13 @@ export const managedLaneBaseUrl = (rawCloudUrl: string, path: ManagedLanePath, o
  *
  * SSO web sends cookies; token auth sends the bearer. Both are for the hop to
  * the backend — the key for the upstream gateway is attached on its side.
+ *
+ * `appVersion` is the version gate's header. The lane addresses our own backend, and
+ * `/v1/managed` is not in `appVersionExemptPrefixes`; the gate is fail-closed, so a
+ * request without the header is a 426 the moment a deployment sets `MIN_APP_VERSION`.
+ * Nothing had ever set it, which is the only reason the lane worked.
  */
-const laneFetch = (sso: boolean, token: string | null): typeof fetch =>
+const laneFetch = (sso: boolean, token: string | null, appVersion: string | null): FetchFn =>
   Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const headers = new Headers(init?.headers)
@@ -65,9 +72,15 @@ const laneFetch = (sso: boolean, token: string | null): typeof fetch =>
       } else if (token) {
         headers.set('Authorization', `Bearer ${token}`)
       }
+      if (appVersion) {
+        headers.set('X-App-Version', appVersion)
+      }
       return fetch(input, upstreamInit)
     },
-    { preconnect: fetch.preconnect },
+    // The platform's own `preconnect` takes a URL and returns nothing, so it does not fit
+    // `FetchFn`. The app answers the same way for its own fetch (`src/lib/fetch.ts`):
+    // nothing was warmed.
+    { preconnect: () => Promise.resolve(false) },
   )
 
 /**
@@ -103,12 +116,18 @@ export const managedLaneKeyPlaceholder = 'volt-managed'
  * — which header leaves the machine — is testable without a browser.
  */
 export const managedLaneConnection = (
-  ambient: { cloudUrl: string; origin: string; sso: boolean; token: string | null },
+  ambient: {
+    cloudUrl: string
+    origin: string
+    sso: boolean
+    token: string | null
+    appVersion?: string | null
+  },
   path: ManagedLanePath = 'managed',
 ) => ({
   baseURL: managedLaneBaseUrl(ambient.cloudUrl, path, ambient.origin),
   apiKey: managedLaneKeyPlaceholder,
-  fetch: laneFetch(ambient.sso, ambient.token),
+  fetch: laneFetch(ambient.sso, ambient.token, ambient.appVersion ?? null),
 })
 
 /** The same connection, read off this client's own session. */
@@ -119,6 +138,7 @@ export const resolveManagedLaneConnection = (path: ManagedLanePath = 'managed') 
       origin: window.location.origin,
       sso: isSsoMode(),
       token: getAuthToken(),
+      appVersion: appVersionHeader()['X-App-Version'] ?? null,
     },
     path,
   )
