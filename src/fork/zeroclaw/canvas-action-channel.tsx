@@ -35,6 +35,7 @@ import { buildJsonRpcError, buildJsonRpcResult } from './canvas-bridge-host'
 import { canvasBridgeMethods, type JsonRpcNotification, type JsonRpcRequest } from './canvas-bridge-protocol'
 import { canvasJsonRpcErrors, classifyCanvasRequest } from './canvas-errors'
 import { createNonceRateLimiter, findResolvedPending, type PendingCall } from './canvas-pending'
+import { isRenderHtmlPart } from '@/artifacts/render-html-tool'
 import { computeLatestByUri } from './canvas-registry'
 import { traceCanvas } from './canvas-trace'
 
@@ -437,23 +438,56 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
   return <CanvasActionChannelContext.Provider value={value}>{children}</CanvasActionChannelContext.Provider>
 }
 
+/** Which kind of artifact the open view holds. The dispatch below turns on it. */
+export type CanvasRefKind = 'ui-resource' | 'render-html'
+
+export type ActiveCanvasRef = {
+  uri: string
+  emittingAgentId: string | null
+  kind: CanvasRefKind
+}
+
 /**
- * Recover the `ui://` uri (and its emitting agent) of the currently-open
- * artifact from the transcript, or null if none is open. The emitting agent
- * id backs the Task 9 read-only snapshot gate below.
+ * Recover the uri (and its emitting agent) of the currently-open artifact from
+ * the transcript, or null if none is open. The emitting agent id backs the Task 9
+ * read-only snapshot gate below.
+ *
+ * Fork: TWO kinds resolve here. A `ui://` resource is the canvas proper, keyed by
+ * `uiResourceArtifactId(threadId, uri)`. A page the agent drew with `render_html`
+ * is an artifact too, but its `artifactId` is the tool-call id
+ * (`content-view/context.tsx:45`) — a value that can never equal a
+ * `uiResourceArtifactId`, which is why such a page used to get `NO_CANVAS` and
+ * nothing else.
+ *
+ * ⚠ Exported for its tests, the same way `computeLatestByUri` is: it is a pure
+ * function of the transcript, and testing it through the provider would prove
+ * less at a far higher cost.
  */
-const resolveActiveCanvasRef = (
+export const resolveActiveCanvasRef = (
   messages: ThunderboltUIMessage[],
   threadId: string,
   activeArtifactId: string | null,
-): { uri: string; emittingAgentId: string | null } | null => {
+): ActiveCanvasRef | null => {
   if (activeArtifactId === null) {
     return null
   }
   const latestByUri = computeLatestByUri(messages, threadId)
   for (const [uri, ref] of latestByUri) {
     if (ref.artifactId === activeArtifactId) {
-      return { uri, emittingAgentId: ref.emittingAgentId }
+      return { uri, emittingAgentId: ref.emittingAgentId, kind: 'ui-resource' }
+    }
+  }
+  for (const message of messages) {
+    for (const part of message.parts) {
+      // Only a finished call: the frame is never mounted from a half-written document,
+      // so a streaming page has nothing to answer for.
+      if (isRenderHtmlPart(part) && part.state === 'output-available' && part.toolCallId === activeArtifactId) {
+        // Synthesised, and distinct per page: the uri rides the turn's metadata
+        // (`canvas-action-message.ts:45`) and is how a turn is told from its neighbour.
+        // `emittingAgentId` is null because the built-in agent drew it — there is no
+        // other agent for the read-only gate to compare against.
+        return { uri: `ui://render-html/${activeArtifactId}`, emittingAgentId: null, kind: 'render-html' }
+      }
     }
   }
   return null
