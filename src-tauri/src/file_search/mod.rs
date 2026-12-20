@@ -9,5 +9,6 @@ pub mod commands;
 pub mod config;
 pub mod engine;
 mod label_filter;
+pub mod logging;
 mod engine_impl;
 mod state;

@@ -23,7 +23,12 @@ pub type FileSearchState = Arc<FileSearch>;
 /// Build the state for this installation. Called from the app's `setup`, where
 /// the data directory is first known.
 pub fn state_for(app_data: PathBuf) -> FileSearchState {
-    Arc::new(FileSearch::in_app_data(&app_data))
+    let state = FileSearch::in_app_data(&app_data);
+    // Before anything can index: glossa reports a pass through `tracing`, and with no
+    // subscriber installed every line of it is discarded — which is what made a slow
+    // index indistinguishable from a stuck one.
+    super::logging::install(state.state_base());
+    Arc::new(state)
 }
 
 #[tauri::command]

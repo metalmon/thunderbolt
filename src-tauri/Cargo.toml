@@ -1,8 +1,8 @@
 [package]
 name = "thunderbolt"
-version = "0.1.176"
-description = "Privacy-respecting AI assistant."
-authors = ["Chris Roth <chris@cjroth.com>"]
+version = "0.1.178"
+description = "Volt: клиент ИИ-ассистента"
+authors = ["Окта Плюс <info@oktaplus.ru>"]
 license = "MPL-2.0"
 edition = "2021"
 default-run = "thunderbolt"
@@ -34,6 +34,7 @@ tauri = { version = "2.12.5", features = [
     "macos-private-api",   # Required for the transparent window + sidebar vibrancy
 ] }
 tauri-plugin-opener = "2.5.4"
+tauri-plugin-dialog = "2"
 tauri-plugin-os = "2.3.2"
 serde = { version = "1.0.219", features = ["derive"] }
 serde_json = "1.0.150"
@@ -49,7 +50,18 @@ hex = "0.4"
 tauri-plugin-devtools = "2.0.1"
 # unsafe-headers lets native-fetch.ts send an empty Origin, which the plugin then strips; without it the
 # plugin always sends the webview Origin, and MCP servers that guard against DNS rebinding answer 403.
-tauri-plugin-http = { version = "2.5.9", default-features = false, features = ["rustls-tls", "rustls-tls-native-roots", "http2", "charset", "macos-system-configuration", "unsafe-headers"] }
+# `rustls-tls-native-roots` is what makes an on-prem CA installed in the machine trust
+# store work on the native-fetch path. Fork delta: `cookies`, so that path carries the
+# session cookie like the webview does.
+tauri-plugin-http = { version = "2.5.9", default-features = false, features = [
+    "rustls-tls",
+    "rustls-tls-native-roots",
+    "http2",
+    "charset",
+    "macos-system-configuration",
+    "unsafe-headers",
+    "cookies",
+] }
 tauri-plugin-process = "2.3.1"
 tauri-plugin-fs = "2.4.4"
 tauri-plugin-deep-link = "2.4"
@@ -75,6 +87,12 @@ rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] 
 # it rmcp, tokio, axum, tower), which glossa made optional for exactly this
 # consumer. Never enable `tls`: it pulls `tokio-rustls`, and tokio comes back.
 glossa = { git = "https://github.com/metalmon/glossa.git", rev = "235afca4", default-features = false }
+# Fork: glossa reports a pass through `tracing`, and linked in with no subscriber
+# installed it reports into nothing. Same crates glossa itself uses; the writer is a
+# file, because a Windows GUI build has no stderr to read.
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tracing-appender = "0.2"
 tauri-plugin-single-instance = "2"
 # Decodes the bytes platform_utils::save_to_downloads receives. Already in the lock via tauri.
 base64 = "0.22.1"
@@ -86,6 +104,14 @@ xattr = "1.6.1"
 # Reads the file manager's clipboard entry (platform_utils::copied_files). Already in the lock via tauri.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18.2"
+
+# Fork: writing the user's persistent PATH for the one-click CLI install.
+# ⚠ NOT `setx`: it truncates the value at 1024 characters, so appending to an
+# already-long PATH silently DESTROYS the tail. The registry is the only
+# non-destructive way to do this. Already in the lock as a transitive dep.
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.55"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2-ui-kit = { version = "0.3.2", features = ["UIApplication", "UIWindow", "UIView", "UIInterface", "UIScene", "UIWindowScene"] }

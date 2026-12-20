@@ -191,6 +191,11 @@ impl FileSearch {
         Self::new(state_dir(app_data))
     }
 
+    /// Where this installation keeps its index, its folder list and its log.
+    pub fn state_base(&self) -> &Path {
+        &self.state_base
+    }
+
     pub fn folders(&self) -> Vec<FolderView> {
         let documents = self.documents.lock().unwrap().clone();
         let updated_at = *self.updated_at.lock().unwrap();
