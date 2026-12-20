@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react'
 import { parseDocumentSideviewId } from '@/types/citation'
 import { getFileType } from '@/widgets/document-result/file-type'
 import { importWhenReachable } from '@/lib/import-when-reachable'
+import { localTextPreviewFor } from '@/fork/documents/local-text-preview'
 import { retryableLazy } from './retryable-lazy'
 import { ViewerErrorBoundary } from './viewer-error-boundary'
 import { LocalViewerLoadFailure, ViewerLoadFailure } from './viewer-load-failure'
@@ -71,13 +72,18 @@ export const Sideview = () => {
     const { fileId, fileName, pageNumber } = parseDocumentSideviewId(sideviewId)
     const LocalXlsxSidebarViewer = localXlsxSidebarViewer()
     const LocalPdfSidebarViewer = localPdfSidebarViewer()
+    // Fork seam: `.md` and `.html` have no viewer upstream, and the fallback below hands
+    // every unsupported file to the PDF viewer — so today they open as a broken PDF.
+    const LocalTextPreview = localTextPreviewFor(fileName)
     return (
       <ViewerErrorBoundary
         key={`${fileId}:${attempt}`}
         fallback={<LocalViewerLoadFailure fileId={fileId} fileName={fileName} onRetry={retry} />}
       >
         <Suspense fallback={loadingFallback}>
-          {getFileType(fileName) === 'xlsx' ? (
+          {LocalTextPreview ? (
+            <LocalTextPreview localFileId={fileId} fileName={fileName} />
+          ) : getFileType(fileName) === 'xlsx' ? (
             <LocalXlsxSidebarViewer localFileId={fileId} fileName={fileName} />
           ) : (
             <LocalPdfSidebarViewer localFileId={fileId} fileName={fileName} initialPage={pageNumber} />
