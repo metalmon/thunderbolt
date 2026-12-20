@@ -9,7 +9,8 @@ import { describe, expect, it } from 'bun:test'
 import { resolveActiveCanvasRef } from './canvas-action-channel'
 import { uiResourceArtifactId } from './ui-resource'
 
-const msg = (parts: unknown[]) => ({ id: 'm', role: 'assistant', parts }) as never
+const msg = (parts: unknown[], metadata?: Record<string, unknown>) =>
+  ({ id: 'm', role: 'assistant', parts, metadata }) as never
 
 const uiPart = (toolCallId: string, uri: string) => ({
   type: 'tool-canvas',
@@ -65,6 +66,16 @@ describe('resolveActiveCanvasRef', () => {
     const messages = [msg([uiPart('a', 'ui://pnl/x'), renderHtmlPart('call-7')])]
 
     expect(resolveActiveCanvasRef(messages, 't1', 'call-9')).toBeNull()
+  })
+
+  // ⚠⚠ The read-only gate turns on this. Every completed assistant message carries
+  // the agent that produced it (`chats/chat-instance.ts:1186`), so a page drawn under
+  // one agent must report that agent — reporting null would leave it actionable after
+  // a switch, which is exactly what the gate exists to prevent for a `ui://` canvas.
+  it('reports the agent that drew the page, so the read-only gate can see it', () => {
+    const messages = [msg([renderHtmlPart('call-7')], { emittingAgentId: 'agent-a' })]
+
+    expect(resolveActiveCanvasRef(messages, 't1', 'call-7')?.emittingAgentId).toBe('agent-a')
   })
 
   it('resolves nothing when no artifact is open', () => {
