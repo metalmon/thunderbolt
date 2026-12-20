@@ -35,20 +35,29 @@ const FileSearchSettingsPage = () => {
     <div className="relative flex h-full">
       <div className="min-w-0 flex-1 overflow-hidden">
         <SettingsListPane className="gap-6 md:pb-12">
-          <PageHeader title={t`File search`}>
-            {page.available && <PageCreateAction label={t`Add folder`} onClick={page.openCreate} />}
-          </PageHeader>
-          {/* One line for the whole pass: indexing walks every folder in a single
+          {/* ⚠ The pass's line lives IN the header, not above the list. Standing on its
+              own it appeared and vanished with the pass and pushed every row down and
+              back — the list jumped under the hand that was reaching for a switch.
+              Beside the title it occupies a place that is always there.
+
+              One line for the whole pass: indexing walks every folder in a single
               process, so a line per folder would be a lie about what is running. */}
-          {page.status.running && (
-            <div
-              role="status"
-              className="flex items-center gap-2 text-[length:var(--font-size-sm)] text-muted-foreground"
-            >
-              <Loader2 className="size-[var(--icon-size-sm)] animate-spin" aria-hidden="true" />
-              <Trans>Indexing your folders…</Trans>
+          <PageHeader title={t`File search`}>
+            <div className="flex min-w-0 items-center gap-3">
+              {page.status.running && (
+                <div
+                  role="status"
+                  className="flex min-w-0 items-center gap-2 text-[length:var(--font-size-sm)] text-muted-foreground"
+                >
+                  <Loader2 className="size-[var(--icon-size-sm)] shrink-0 animate-spin" aria-hidden="true" />
+                  <span className="truncate">
+                    <Trans>Indexing your folders…</Trans>
+                  </span>
+                </div>
+              )}
+              {page.available && <PageCreateAction label={t`Add folder`} onClick={page.openCreate} />}
             </div>
-          )}
+          </PageHeader>
           {page.refusal && <p className="text-[length:var(--font-size-sm)] text-destructive">{page.refusal}</p>}
           <SettingsListBody className={settingsListBodyRowsClass}>
             {!page.available && (
