@@ -214,6 +214,32 @@ mod tests {
     }
 
     #[test]
+    fn switching_off_the_last_folder_leaves_no_corpus_and_nothing_owed() {
+        let corpus = corpus_with("note.txt", "перпендикулярности");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::new(state.path().to_path_buf());
+        let view = search.add(corpus.path(), None).unwrap();
+        search.refresh_now().unwrap();
+        assert!(state.path().join(".glossa").exists(), "the pass built a corpus");
+
+        search.set_enabled(&view.label, false).unwrap();
+
+        // Clean state: nothing left to search means nothing left on disk.
+        assert!(
+            !state.path().join(".glossa").exists(),
+            "the corpus outlived the last enabled folder"
+        );
+        // ⚠⚠ And nothing is owed. This is the half that broke: the reconciliation used to
+        // sit behind a `?` on the delete, so a delete that lost the race with a running
+        // pass returned early and left the index behind the list for ever — the indexing
+        // line lit with nothing to index, and no later call coming back for it.
+        assert!(
+            !search.status().running,
+            "the index is still reported as catching up with an empty folder list"
+        );
+    }
+
+    #[test]
     fn a_disabled_folder_leaves_the_search_and_comes_back_when_it_is_enabled_again() {
         let corpus = corpus_with("note.txt", "перпендикулярности");
         let state = tempfile::tempdir().unwrap();
