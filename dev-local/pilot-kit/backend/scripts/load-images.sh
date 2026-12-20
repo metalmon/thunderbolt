@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../images"
 
-images=(volt-frontend.tar.gz volt-backend.tar.gz keycloak.tar.gz powersync.tar.gz postgres.tar.gz)
+images=(volt-frontend.tar.gz volt-backend.tar.gz keycloak.tar.gz powersync.tar.gz postgres.tar.gz volt-docs.tar.gz)
 missing=0
 for f in "${images[@]}"; do
   [[ -f "$f" ]] || { echo "MISSING: images/$f" >&2; missing=1; }
@@ -17,4 +17,4 @@ for f in "${images[@]}"; do
 done
 
 echo "==> Loaded images:"
-docker images --format '{{.Repository}}:{{.Tag}}  {{.Size}}' | grep -E '^(ghcr.io/metalmon/thunderbolt/volt-|quay.io/keycloak/keycloak|journeyapps/powersync-service|postgres):'
+docker images --format '{{.Repository}}:{{.Tag}}  {{.Size}}' | grep -E '^(ghcr.io/metalmon/thunderbolt/volt-|ghcr.io/metalmon/volt-onlyoffice-panel/volt-docs|quay.io/keycloak/keycloak|journeyapps/powersync-service|postgres):'
