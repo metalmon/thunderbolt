@@ -20,9 +20,9 @@
 
 | | MCP (`kb mcp`) | CLI (`kb search`) |
 |---|---|---|
-| вызов | `freshen_now` в семи инструментах: `search`, `read`, `get_source_file`, `glossary`, `related`, `neighbors`, `reach` | `ensure_fresh_at` (`main.rs:1799`), безусловно |
+| вызов | `freshen_now` в **двенадцати** инструментах — включая `grep` `:2082`, `glob` `:2120`, `fd` `:2138`; без освежения только `sql` | `ensure_fresh_at`, одиннадцать мест, НЕ безусловно (`main.rs:1799` внутри `if !scan`) |
 | что обходит | карту mtime каталогов, **O(каталогов)** | `walk_files` по каждому корню — stat каждого файла, **O(файлов)** |
-| быстрый путь | дирсиг совпал → мгновенный возврат | нет |
+| быстрый путь | дирсиг совпал → мгновенный возврат (`store.rs:3718`) | ранний выход есть (`store.rs:2073`), но **после** полного обхода |
 | бюджет разведки | есть | нет |
 | окно `min_rescan_ms` | есть, вызов внутри окна — чистый no-op | нет |
 | переиндексация | точечная, только изменившиеся каталоги | полный проход |
@@ -46,7 +46,7 @@ stat-ов и полная переиндексация на любое изме�
 | Обязанность | Наше | Их | Чем отличается |
 |---|---|---|---|
 | «Проход что-то изменил» | `did_work = added + removed > 0`, `engine_impl.rs:174` | `Outcome::corpus_changed()`, `index/freshen.rs:47` | Формула та же. Их метод даёт `false` и для `Skipped`/`Failed`; мы разбираем `Outcome` раньше и метод теряем |
-| Переоткрытие читателя | `index.reload()`, `engine_impl.rs:167` | трейт `ReaderSwap`, `index/freshen.rs:62`; `GraphHandle::refresh_idx`, `graph/handle.rs:72` | ⚠ Их дока называет `reload()` «the old, fragile nudge-the-long-lived-reader path»; их сервер делает `refresh_idx` (`mcp.rs:577`). Наш довод «долгоживущего читателя нет» верен по существу |
+| Переоткрытие читателя | `index.reload()`, `engine_impl.rs:167` | трейт `ReaderSwap`, `index/freshen.rs:62`; `GraphHandle::refresh_idx`, `graph/handle.rs:72` | ⚠ Их дока называет `reload()` «the old, fragile nudge-the-long-lived-reader path». ⚠⚠ Но в `freshen` их сервер передаёт **`None`** намеренно (`mcp.rs:531-533`), а подмену делает сам через `mark_dirty`. И `ReaderSwap` реализован ТОЛЬКО для `GraphHandle` (`freshen.rs:67`) — для `DocIndex` реализации нет, так что шов неизбежно наш |
 | Держать индекс между вызовами | `Engine::open` на КАЖДОЕ извлечение, `state.rs:613` | `GraphHandle` за `ArcSwapOption`, «no per-call re-open», `graph/handle.rs:1-20`, `mcp.rs:328` | Платим открытие на каждый `search`/`read`/`grep`/`glob`/`fd` |
 | Сужение `fd` по включённым папкам | отсев строк ПОСЛЕ ответа, `label_filter.rs:114` | `fdq::Flags::excludes`, `fdq/flags.rs:101` — по целому ключу и ДО обрезки по `max_results` | ⚠⚠ При `max_results: 50` выключенная папка съедает места в пятидесятке, и после отсева их остаётся меньше пятидесяти |
 | Предел выдачи | литерал `50`, `state.rs:540` | `DEFAULT_SEARCH_LIMIT`, `retrieve/config.rs:17`; `search_limit_or_default`, `:191` | Значение то же, но переопределение (`GLOSSA_SEARCH_LIMIT`, `[retrieval].search_limit`) недостижимо |
@@ -60,14 +60,14 @@ stat-ов и полная переиндексация на любое изме�
 | Возможность | Где | Что теряем |
 |---|---|---|
 | ⚠⚠ Признак отказа инструмента | `ToolOut.error`, `tools/mod.rs:184` | Отброшен во всех пяти вызовах. Их дока: «Returned as content it reads exactly like an answer… a thin-but-confident result is the worst of the three outcomes». **Сломанное хранилище модель читает как обычный ответ** |
-| ⚠⚠ Признак отказа отдачи файла | `SourceFileOut.error`, `tools/source.rs:38` | Схлопываем любое `file: None` в одну ошибку. Направляющие ответы («файл велик, назови страницу») неотличимы от «диска нет» |
+| ⚠⚠ Признак отказа отдачи файла | `SourceFileOut.error`, `tools/source.rs:30` | Схлопываем любое `file: None` в одну ошибку. Направляющие ответы («файл велик, назови страницу») неотличимы от «диска нет» |
 | ⚠⚠ Диагностика прохода | `transient_failures`, `permanent_skips`, `empty_mount_holds`, `index/store.rs:1391-1402` | `empty_mount_holds` — это отвалившаяся сетевая шара. Их сервер снимает все три в датчики (`mcp.rs:538`) |
 | Нечитаемый корень | `root::unreadable_roots`, `root.rs:42` | Намеренно через `read_dir`, а не `is_dir`, чтобы «a share mounted by another account» не выглядела пустой. Карточка скажет «0 документов» |
 | Пригодность каталога состояния | `root::ensure_state_writable`, `root.rs:398` | Пробная запись вместо «confusing failure deep inside the index writer» |
 | Корпус ≠ каталог состояния | `root::ensure_corpus_is_not_the_state_dir`, `root.rs:336` | У нас есть ТЕСТ, но нет проверки в работе: можно добавить `%APPDATA%\Volt` как папку поиска |
 | Каталог состояния на сетевом диске | `fs_detect::state_dir_network_warning`, `fs_detect.rs:75` | Роуминговый AppData на SMB молча получает ненадёжные замки и WAL |
 | Трасса извлечения | `TraceLog::to_dir`, `trace.rs:59` | Везде передаём `disabled()`. Разбирать «почему модель не нашла» нечем |
-| Живая смена уровня логов | `logreload::{apply_from_file, spawn_poll}`, `logreload.rs:29,43` | Уровень из `<state>/.glossa/loglevel` по mtime — «the only reload trigger on Windows». ⚠ Работает только с ИХ подписчиком |
+| Живая смена уровня логов | `logreload::{apply_from_file, spawn_poll}`, `logreload.rs:29,43` | ⚠⚠ **Недостижимо при нашей сборке**: весь `logreload` под `#[cfg(feature = "server")]` (`lib.rs:45`), а мы собираем `default-features = false`. Вдобавок работает только с ИХ подписчиком |
 | События безопасности | `audit::security_event`, `audit.rs:26` | В закрытом контуре нет записи «какой инструмент по какому документу» |
 | Противоциклическая обвязка | `tools::retrieval_progress`, `tools::recovery` | Модель, крутящая один запрос, не получает ни подсказки, ни признака плато |
 | Схемы и описания инструментов | `registry::resolve_tools`, `tools/registry.rs:305`; `DESC_*`, `:14-34` | Берём только `available_names`, и только в тесте |
