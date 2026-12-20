@@ -47,14 +47,6 @@ msgid_plural "# chart sheets"
 msgstr[0] ""
 msgstr[1] ""
 
-#. placeholder {0}: folder.stillIndexed
-#. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+document+still+in+the+index%7D+other+%7B%23+documents+still+in+the+index%7D%7D&pluralize_on=0
-#: src/fork/file-search/settings/folder-card.tsx
-msgid "# document still in the index"
-msgid_plural "# documents still in the index"
-msgstr[0] ""
-msgstr[1] ""
-
 #. placeholder {0}: earlier.length
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+earlier+version%7D+other+%7B%23+earlier+versions%7D%7D&pluralize_on=0
 #: src/components/chat/created-file-version-group.tsx
@@ -111,14 +103,6 @@ msgstr[1] ""
 #~ msgstr[0] ""
 #~ msgstr[1] ""
 
-#. placeholder {0}: folder.unreadable.length
-#. js-lingui:icu=%7B0%2C+plural%2C+one+%7BCould+not+be+read+%E2%80%94+%23+file%7D+other+%7BCould+not+be+read+%E2%80%94+%23+files%7D%7D&pluralize_on=0
-#: src/fork/file-search/settings/folder-card.tsx
-msgid "Could not be read — # file"
-msgid_plural "Could not be read — # files"
-msgstr[0] ""
-msgstr[1] ""
-
 #. placeholder {0}: pendingChat.messageCount
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+message.%7D+other+%7BThis+file+contains+the+chat+%E2%80%9C%7BpendingChatTitle%7D%E2%80%9D+with+%23+messages.%7D%7D&pluralize_on=0
 #: src/settings/preferences.tsx
@@ -144,14 +128,6 @@ msgstr ""
 msgid "{appName} (hosted, private)"
 msgstr ""
 
-#: src/components/settings/agents/thunderbolt-cli.tsx
-msgid "{appName} CLI"
-msgstr ""
-
-#: src/fork/local-mode/server-unavailable-screen.tsx
-msgid "{appName} could not connect to its server, so it can't sign you in. Check that the server is running and that you are on the right network."
-msgstr ""
-
 #: src/components/settings/agents/agent-detail.tsx
 msgid "{appName} is the agent built into the app — always here, no setup needed. It draws on everything you have enabled in your library (skills, connections, and MCP servers) to help with whatever you are working on."
 msgstr ""
@@ -174,10 +150,6 @@ msgstr ""
 
 #: src/widgets/connect-integration/widget.tsx
 msgid "{appName} wants to connect to {providerName} Email and Calendar"
-msgstr ""
-
-#: src/fork/local-mode/server-unavailable-screen.tsx
-msgid "{appName} will run on this device only: your own models and keys, no account, nothing synced. You can connect a server later in Settings."
 msgstr ""
 
 #: src/components/onboarding/onboarding-language-step.tsx
@@ -215,14 +187,6 @@ msgid "One skill references this. If you disable it, that skill may no longer re
 msgid_plural "# skills reference this. If you disable it, they may no longer resolve."
 msgstr[0] ""
 msgstr[1] ""
-
-#: src/fork/cli/add-to-path-button.tsx
-msgid "{directory} will be added to {target}. The change is permanent and affects every terminal you open from now on."
-msgstr ""
-
-#: src/fork/cli/add-to-path-button.tsx
-msgid "{directory} will be added to your PATH. The change is permanent and affects every terminal you open from now on."
-msgstr ""
 
 #. js-lingui:icu=%7BenabledSkills%2C+plural%2C+one+%7B%23+skill%7D+other+%7B%23+skills%7D%7D&pluralize_on=enabledSkills
 #: src/components/settings/agents/agent-detail.tsx
@@ -294,16 +258,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/components/chat/artifact-message-part.tsx
-#: src/fork/zeroclaw/ui-resource-chip.tsx
 msgid "{title} — shown in side panel"
-msgstr ""
-
-#: src/fork/zeroclaw/ui-resource-chip.tsx
-msgid "{title} — superseded, updated below"
-msgstr ""
-
-#: src/fork/zeroclaw/ui-resource-chip.tsx
-msgid "{title} — updated"
 msgstr ""
 
 #. js-lingui:icu=%7Btotal%2C+plural%2C+one+%7BImported+%23+row.+The+app+may+take+a+moment+to+reflect+new+chats.%7D+other+%7BImported+%23+rows.+The+app+may+take+a+moment+to+reflect+new+chats.%7D%7D&pluralize_on=total
@@ -402,11 +357,6 @@ msgstr ""
 msgid "Accepts connections from your devices"
 msgstr ""
 
-#: src/components/settings/agents/add-custom-agent-form.tsx
-#: src/components/settings/agents/agent-token-field.tsx
-msgid "Access token"
-msgstr ""
-
 #: src/settings/connections/mcp-server-form.tsx
 msgid "Access token required"
 msgstr ""
@@ -447,7 +397,6 @@ msgstr ""
 msgid "Activity"
 msgstr ""
 
-#: src/fork/file-search/settings/folder-form.tsx
 #: src/settings/encryption/passkey-section.tsx
 msgid "Add"
 msgstr ""
@@ -457,16 +406,12 @@ msgid "Add & Authorize"
 msgstr ""
 
 #: src/components/settings/agents/thunderbolt-cli.tsx
-#~ msgid "Add <0>~/.local/bin</0> to your PATH, then restart your shell:"
-#~ msgstr ""
+msgid "Add <0>~/.local/bin</0> to your PATH, then restart your shell:"
+msgstr ""
 
 #: src/settings/search/index.tsx
 #~ msgid "Add a connection"
 #~ msgstr ""
-
-#: src/fork/file-search/settings/index.tsx
-msgid "Add a folder and the agent can search the documents in it — no cloud, no uploads."
-msgstr ""
 
 #: src/components/onboarding/onboarding-model-step.tsx
 msgid "Add a model"
@@ -518,11 +463,6 @@ msgstr ""
 msgid "Add failed"
 msgstr ""
 
-#: src/fork/file-search/settings/folder-form.tsx
-#: src/fork/file-search/settings/index.tsx
-msgid "Add folder"
-msgstr ""
-
 #: src/skills/suggestion-chip.tsx
 msgid "Add instructions to chat"
 msgstr ""
@@ -559,10 +499,6 @@ msgstr ""
 msgid "Add summary instructions (optional)"
 msgstr ""
 
-#: src/fork/cli/add-to-path-button.tsx
-msgid "Add the CLI to your PATH?"
-msgstr ""
-
 #: src/settings/memory/memory-document-panel.tsx
 msgid "Add things you want your agent to remember."
 msgstr ""
@@ -570,10 +506,6 @@ msgstr ""
 #: src/components/chat/chat-add-menu.tsx
 #: src/skills/suggestion-chip.tsx
 msgid "Add to chat"
-msgstr ""
-
-#: src/fork/cli/add-to-path-button.tsx
-msgid "Add to PATH"
 msgstr ""
 
 #: src/components/onboarding/onboarding-search-step.tsx
@@ -592,10 +524,6 @@ msgstr ""
 msgid "Add Your First Task"
 msgstr ""
 
-#: src/voice/ui/use-voice-session.ts
-msgid "Add your Gemini API key in Settings → Voice to use voice on this device."
-msgstr ""
-
 #: src/settings/models/provider-model-option.tsx
 msgid "Added"
 msgstr ""
@@ -604,10 +532,6 @@ msgstr ""
 #: src/settings/passkeys.tsx
 #~ msgid "Added {0}"
 #~ msgstr ""
-
-#: src/fork/cli/add-to-path-button.tsx
-msgid "Added to your PATH. Open a new terminal to use it."
-msgstr ""
 
 #: src/components/settings/agents/add-custom-agent-form.tsx
 #: src/settings/connections/mcp-server-form.tsx
@@ -672,10 +596,6 @@ msgstr ""
 msgid "Allow agents to view previous chat sessions."
 msgstr ""
 
-#: src/components/chat/permission-dialog.tsx
-msgid "Allow once"
-msgstr ""
-
 #: src/settings/connections/provider-connection-detail.tsx
 msgid "Allow plan access"
 msgstr ""
@@ -687,14 +607,6 @@ msgstr ""
 #: src/settings/connections/provider-connected-state.tsx
 #~ msgid "Already connected to {name}"
 #~ msgstr ""
-
-#: src/fork/cli/add-to-path-button.tsx
-msgid "Already on your PATH."
-msgstr ""
-
-#: src/components/chat/permission-dialog.tsx
-msgid "Always allow"
-msgstr ""
 
 #: src/components/chat/permission-dialog.tsx
 msgid "Always allow all actions of this kind"
@@ -726,10 +638,6 @@ msgstr ""
 
 #: src/components/external-link-toggle-group.tsx
 msgid "Always ask"
-msgstr ""
-
-#: src/components/chat/permission-dialog.tsx
-msgid "Always reject"
 msgstr ""
 
 #: src/lib/sso-error-messages.ts
@@ -821,11 +729,6 @@ msgstr ""
 #: src/mini-apps/mini-app-approval-prompt.tsx
 #: src/settings/devices.tsx
 msgid "Approve"
-msgstr ""
-
-#. placeholder {0}: approveMatch[1]
-#: src/components/chat/permission-dialog.tsx
-msgid "Approve {0}?"
 msgstr ""
 
 #: src/settings/devices.tsx
@@ -1036,10 +939,6 @@ msgstr ""
 msgid "Calendar"
 msgstr ""
 
-#: src/fork/local-mode/server-unavailable-screen.tsx
-msgid "Can't reach the server"
-msgstr ""
-
 #: src/components/app-error-screen.tsx
 #: src/components/approve-device/approve-device-dialog.tsx
 #: src/components/approve-device/fingerprint-confirmation.tsx
@@ -1131,14 +1030,6 @@ msgstr ""
 msgid "Chat actions"
 msgstr ""
 
-#: src/fork/typography/chat-font-toggle.tsx
-msgid "Chat font"
-msgstr ""
-
-#: src/fork/typography/chat-font-toggle.tsx
-msgid "Chat font size"
-msgstr ""
-
 #: src/layout/sidebar/rename-chat-dialog.tsx
 msgid "Chat name"
 msgstr ""
@@ -1164,17 +1055,9 @@ msgstr ""
 msgid "Chats in a project inherit its instructions."
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Check calendar"
-msgstr ""
-
 #: src/hooks/use-desktop-update.ts
 #: src/settings/app-version-section.tsx
 msgid "Check for updates"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Check inbox"
 msgstr ""
 
 #: src/components/sync-setup/approval-waiting-step.tsx
@@ -1244,16 +1127,6 @@ msgstr ""
 msgid "Choose a connection"
 msgstr ""
 
-#: src/fork/file-search/settings/folder-form.tsx
-#: src/fork/file-search/settings/index.tsx
-msgid "Choose a folder"
-msgstr ""
-
-#: src/fork/file-search/settings/folder-form.tsx
-msgid "Choose a folder on this computer"
-msgstr ""
-
-#: src/components/chat/effort-selector/effort-selector.tsx
 #: src/components/otari-connection/otari-connection.tsx
 msgid "Choose a model"
 msgstr ""
@@ -1347,10 +1220,6 @@ msgstr ""
 msgid "Choose your setup"
 msgstr ""
 
-#: src/fork/file-search/settings/folder-form.tsx
-#~ msgid "Choose…"
-#~ msgstr ""
-
 #: src/settings/preferences.tsx
 msgid "City or region"
 msgstr ""
@@ -1410,7 +1279,6 @@ msgstr ""
 #: src/components/ui/sheet.tsx
 #: src/components/ui/sidebar-close-button.tsx
 #: src/components/window-controls.tsx
-#: src/fork/zeroclaw/ui-resource-chip.tsx
 msgid "Close"
 msgstr ""
 
@@ -1460,10 +1328,6 @@ msgstr ""
 
 #: src/components/approve-device/approval-code-options.tsx
 msgid "Codes to choose from"
-msgstr ""
-
-#: src/fork/reasoning/reasoning-collapse-toggle.tsx
-msgid "Collapse reasoning"
 msgstr ""
 
 #: src/layout/sidebar/sidebar-header.tsx
@@ -1760,10 +1624,6 @@ msgstr ""
 msgid "Connected — synthesis succeeded."
 msgstr ""
 
-#: src/components/settings/agents/agent-provenance.ts
-msgid "Connected agent · {endpoint}"
-msgstr ""
-
 #. placeholder {0}: provider.name
 #: src/settings/memory-connections/memory-connection-status.tsx
 msgid "Connected to {0}"
@@ -1845,11 +1705,6 @@ msgstr ""
 
 #: src/lib/otari-browser-auth.ts
 msgid "Connection cancelled. You can connect to Otari whenever you're ready."
-msgstr ""
-
-#: src/components/settings/agents/add-custom-agent-form.tsx
-#: src/fork/agent-pairing/pair-by-code-field.tsx
-msgid "Connection code"
 msgstr ""
 
 #: src/components/chat/attestation/attestation-details.tsx
@@ -1988,14 +1843,6 @@ msgstr ""
 
 #: src/components/sign-in-modal.tsx
 msgid "Continue with your organization's sign-in to connect to this server."
-msgstr ""
-
-#: src/fork/local-mode/server-unavailable-screen.tsx
-msgid "Continue without a server"
-msgstr ""
-
-#: src/fork/file-search/settings/folder-form.tsx
-msgid "Contracts"
 msgstr ""
 
 #: src/components/sync-setup/approval-waiting-step.tsx
@@ -2171,10 +2018,6 @@ msgstr ""
 #~ msgid "Could not open the OpenRouter connection. Please try again."
 #~ msgstr ""
 
-#: src/fork/updater/update-error-message.ts
-msgid "Could not reach the update server."
-msgstr ""
-
 #: src/components/set-node-id-dialog.tsx
 msgid "Could not read QR code"
 msgstr ""
@@ -2337,10 +2180,6 @@ msgstr ""
 msgid "Couldn't pin {name}."
 msgstr ""
 
-#: src/fork/agent-pairing/pairing-messages.ts
-msgid "Couldn't reach the agent. Check the address."
-msgstr ""
-
 #: src/components/onboarding/use-onboarding-server-state.ts
 msgid "Couldn't reach Thunderbolt Cloud. Try again, or set up without a server for now."
 msgstr ""
@@ -2363,10 +2202,6 @@ msgstr ""
 
 #: src/settings/app-version-section.tsx
 msgid "Couldn't restart to apply the update."
-msgstr ""
-
-#: src/components/settings/agents/agent-token-field.tsx
-msgid "Couldn't save {field}. Please try again."
 msgstr ""
 
 #: src/components/settings/agents/editable-field.tsx
@@ -2427,10 +2262,6 @@ msgstr ""
 
 #: src/hooks/use-sync-setup.ts
 msgid "Couldn't verify this device's approval. Select Check now to try again, or choose another option below."
-msgstr ""
-
-#: src/fork/file-search/settings/folder-card.tsx
-msgid "counting…"
 msgstr ""
 
 #: src/projects/project-create-form.tsx
@@ -2696,10 +2527,6 @@ msgstr ""
 msgid "Deleting…"
 msgstr ""
 
-#: src/fork/zeroclaw/delivered-file-card.tsx
-msgid "Delivered"
-msgstr ""
-
 #: src/widgets/weather-forecast/lib.ts
 msgid "Dense drizzle"
 msgstr ""
@@ -2912,10 +2739,6 @@ msgstr ""
 msgid "Do not ask again"
 msgstr ""
 
-#: src/fork/file-search/settings/folder-card.tsx
-msgid "Documents"
-msgstr ""
-
 #: src/widgets/ask/display.tsx
 #: src/widgets/ask/review.tsx
 msgid "Doesn't match the answer"
@@ -2937,16 +2760,8 @@ msgstr ""
 
 #: src/components/download-app-banner-mobile.tsx
 #: src/components/update-notification.tsx
-#: src/fork/documents/file-chip.tsx
-#: src/fork/zeroclaw/delivered-file-card.tsx
-#: src/fork/zeroclaw/ui-resource-chip.tsx
 #: src/widgets/document-result/document-preview-frame.tsx
 msgid "Download"
-msgstr ""
-
-#. placeholder {0}: ref.filename
-#: src/fork/zeroclaw/delivered-file-card.tsx
-msgid "Download {0}"
 msgstr ""
 
 #: src/components/chat/created-file-card.tsx
@@ -2955,10 +2770,6 @@ msgstr ""
 
 #: src/components/chat/created-file-card.tsx
 msgid "Download {shownName}"
-msgstr ""
-
-#: src/fork/documents/file-chip.tsx
-msgid "Download and open"
 msgstr ""
 
 #: src/search/commands/use-commands.ts
@@ -3002,20 +2813,12 @@ msgstr ""
 msgid "Downloading…"
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Draft email"
-msgstr ""
-
 #: src/layout/sidebar/project-drop-row.tsx
 msgid "Drop"
 msgstr ""
 
 #: src/components/chat/chat-prompt-input.tsx
 msgid "Drop file to attach"
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "e.g. Speak concisely and warmly, like a helpful coworker."
 msgstr ""
 
 #: src/settings/models/add-model-form.tsx
@@ -3216,10 +3019,6 @@ msgstr ""
 
 #: src/settings/models/connection-test-section.tsx
 msgid "Enter an API key to test the connection before saving."
-msgstr ""
-
-#: src/fork/agent-pairing/pair-by-code-field.tsx
-msgid "Enter connection code"
 msgstr ""
 
 #: src/components/sync-setup/recovery-key-entry-step.tsx
@@ -3431,41 +3230,8 @@ msgstr ""
 msgid "Failed to update the model."
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Fetch document"
-msgstr ""
-
-#: src/lib/tool-metadata.ts
-msgid "Fetching the document…"
-msgstr ""
-
-#: src/fork/file-search/settings/index.tsx
-#: src/layout/sidebar/settings-sidebar.tsx
-msgid "File search"
-msgstr ""
-
-#: src/fork/file-search/settings/index.tsx
-msgid "File search is only available in the desktop app"
-msgstr ""
-
 #: src/settings/connections/new-connection-picker.tsx
 msgid "Filter by type"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Find by name"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Find documents"
-msgstr ""
-
-#: src/lib/tool-metadata.ts
-msgid "Finding documents named \"{name}\"…"
-msgstr ""
-
-#: src/lib/tool-metadata.ts
-msgid "Finding documents…"
 msgstr ""
 
 #: src/components/onboarding/onboarding-model-step.tsx
@@ -3496,24 +3262,8 @@ msgstr ""
 msgid "Foggy"
 msgstr ""
 
-#: src/fork/file-search/settings/folder-card.tsx
-#~ msgid "Folder"
-#~ msgstr ""
-
-#: src/fork/file-search/settings/folder-card.tsx
-#~ msgid "Folder actions"
-#~ msgstr ""
-
-#: src/fork/typography/chat-font-toggle.tsx
-msgid "Font for reading chat messages."
-msgstr ""
-
 #: src/projects/emoji-catalog.ts
 msgid "Food & drink"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Forecast"
 msgstr ""
 
 #. placeholder {0}: app.name
@@ -3521,24 +3271,8 @@ msgstr ""
 msgid "From {0}"
 msgstr ""
 
-#: src/components/chat/user-message.tsx
-msgid "From the canvas"
-msgstr ""
-
 #: src/components/xlsx-preview/chart-labels.ts
 msgid "Funnel chart"
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "Gemini API key"
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "Gemini Live (realtime)"
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "Gemini Live voice character."
 msgstr ""
 
 #: src/settings/encryption/change-recovery-key-section.tsx
@@ -3629,10 +3363,6 @@ msgstr ""
 #~ msgid "Got it, working on that next."
 #~ msgstr ""
 
-#: src/settings/voice.tsx
-msgid "Half-cascade (STT → LLM → TTS)"
-msgstr ""
-
 #: src/settings/preferences.tsx
 msgid "Haptic Feedback"
 msgstr ""
@@ -3684,10 +3414,6 @@ msgstr ""
 
 #: src/settings/devices.tsx
 msgid "Hide QR code for {deviceName}"
-msgstr ""
-
-#: src/fork/reasoning/reasoning-collapse-toggle.tsx
-msgid "Hide the model's live thinking while it generates."
 msgstr ""
 
 #: src/components/chat/effort-selector/use-effort-selector-state.ts
@@ -3828,14 +3554,6 @@ msgstr ""
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr ""
 
-#: src/fork/file-search/settings/folder-card.tsx
-#~ msgid "Indexing disabled"
-#~ msgstr ""
-
-#: src/fork/file-search/settings/index.tsx
-msgid "Indexing your folders…"
-msgstr ""
-
 #: src/content-view/object-sidebar-content.tsx
 msgid "Input"
 msgstr ""
@@ -3966,22 +3684,10 @@ msgstr ""
 msgid "Keep your data synced across devices."
 msgstr ""
 
-#: src/settings/voice.tsx
-msgid "Key is valid — Gemini Live is reachable."
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "Key saved"
-msgstr ""
-
 #: src/components/onboarding/onboarding-language-step.tsx
 #: src/settings/preferences.tsx
 #: src/waitlist/waitlist-language-picker.tsx
 msgid "Language"
-msgstr ""
-
-#: src/fork/typography/chat-font-toggle.tsx
-msgid "Large"
 msgstr ""
 
 #: src/settings/devices.tsx
@@ -4046,10 +3752,6 @@ msgstr ""
 
 #: src/components/xlsx-preview/chart-labels.ts
 msgid "Line chart"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "List messages"
 msgstr ""
 
 #: src/voice/ui/voice-mode-composer.tsx
@@ -4147,14 +3849,6 @@ msgstr ""
 msgid "Logging out…"
 msgstr ""
 
-#: src/lib/tool-metadata.ts
-msgid "Looking for documents…"
-msgstr ""
-
-#: src/fork/typography/chat-font-toggle.tsx
-msgid "Lora"
-msgstr ""
-
 #: src/components/chat/effort-selector/use-effort-selector-state.ts
 msgid "Low"
 msgstr ""
@@ -4234,10 +3928,6 @@ msgstr ""
 msgid "Maximum"
 msgstr ""
 
-#: src/components/mcp-status.tsx
-msgid "MCP Connecting…"
-msgstr ""
-
 #: src/settings/connections/new-connection-picker.tsx
 msgid "MCP server"
 msgstr ""
@@ -4247,11 +3937,6 @@ msgid "MCP servers"
 msgstr ""
 
 #: src/components/chat/effort-selector/use-effort-selector-state.ts
-msgid "Medium"
-msgstr ""
-
-#: src/fork/typography/chat-font-toggle.tsx
-msgctxt "font size"
 msgid "Medium"
 msgstr ""
 
@@ -4355,7 +4040,6 @@ msgstr ""
 #: src/settings/models/add-model-form.tsx
 #: src/settings/models/edit-model-form.tsx
 #: src/settings/models/model-detail.tsx
-#: src/settings/voice.tsx
 msgid "Model"
 msgstr ""
 
@@ -4430,14 +4114,6 @@ msgstr ""
 msgid "More"
 msgstr ""
 
-#: src/fork/documents/file-chip.tsx
-msgid "More actions for {filename}"
-msgstr ""
-
-#: src/fork/zeroclaw/ui-resource-chip.tsx
-msgid "More actions for {title}"
-msgstr ""
-
 #: src/layout/sidebar/chat-list-item.tsx
 #: src/projects/move-chat-to-project-dialog.tsx
 #: src/projects/project-badge.tsx
@@ -4464,7 +4140,6 @@ msgstr ""
 #: src/components/onboarding/onboarding-name-step.tsx
 #: src/components/settings/agents/add-custom-agent-form.tsx
 #: src/components/settings/agents/agent-detail.tsx
-#: src/fork/file-search/settings/folder-form.tsx
 #: src/projects/project-create-form.tsx
 #: src/projects/project-form.tsx
 #: src/settings/connections/mcp-server-form.tsx
@@ -4477,14 +4152,6 @@ msgstr ""
 #: src/settings/models/use-add-model-form.ts
 #: src/settings/models/use-edit-model-form-state.ts
 msgid "Name is required."
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "Native audio (end-to-end)"
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "Native audio generates speech directly for lower latency and more expressive tone; half-cascade transcribes and synthesizes as separate steps."
 msgstr ""
 
 #: src/components/ui/mobile-sidebar.tsx
@@ -4501,10 +4168,6 @@ msgstr ""
 
 #: src/settings/models/model-catalog.ts
 msgid "Network request failed (the browser blocked the request or the server is unreachable)."
-msgstr ""
-
-#: src/fork/file-search/settings/folder-card.tsx
-msgid "never"
 msgstr ""
 
 #: src/routes/settings/agents/index.tsx
@@ -4584,10 +4247,6 @@ msgstr ""
 msgid "No agents found"
 msgstr ""
 
-#: src/settings/connections/mcp-server-detail.tsx
-msgid "No answer from the server"
-msgstr ""
-
 #: src/projects/project-detail-panel.tsx
 #~ msgid "No artifacts yet."
 #~ msgstr ""
@@ -4605,10 +4264,6 @@ msgstr ""
 msgid "No chats yet. Anything you ask beside this app shows up here."
 msgstr ""
 
-#: src/lib/cli-install.ts
-msgid "No CLI is published for this platform yet. You can build it from source."
-msgstr ""
-
 #: src/settings/connections/new-connection-picker.tsx
 msgid "No connections found."
 msgstr ""
@@ -4619,10 +4274,6 @@ msgstr ""
 
 #: src/settings/devices.tsx
 msgid "No devices yet. Sign in with sync to see devices here."
-msgstr ""
-
-#: src/fork/file-search/settings/index.tsx
-msgid "No folders yet"
 msgstr ""
 
 #: src/components/ui/searchable-menu/searchable-menu.tsx
@@ -4790,10 +4441,6 @@ msgstr ""
 msgid "Not now"
 msgstr ""
 
-#: src/fork/file-search/settings/folder-card.tsx
-msgid "Not searched"
-msgstr ""
-
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"
 msgstr ""
@@ -4801,10 +4448,6 @@ msgstr ""
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Not tested"
 msgstr ""
-
-#: src/fork/file-search/settings/folder-card.tsx
-#~ msgid "not yet"
-#~ msgstr ""
 
 #. placeholder {0}: app.url
 #: src/mini-apps/mini-app-frame.tsx
@@ -4872,10 +4515,6 @@ msgstr ""
 #~ msgid "Off sends own-key model and MCP requests directly from this device. On routes them through Thunderbolt's backend. Local (loopback) models always connect directly."
 #~ msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Office file"
-msgstr ""
-
 #: src/components/sidebar-footer.tsx
 msgid "Offline. Changes will sync when back online."
 msgstr ""
@@ -4898,10 +4537,6 @@ msgstr ""
 msgid "One moment while we look up the code."
 msgstr ""
 
-#: src/fork/agent-pairing/pair-by-code-field.tsx
-msgid "One-time code, exchanged for an access token when you test the connection — no need to paste the token yourself."
-msgstr ""
-
 #: src/components/onboarding/onboarding-auth-step.tsx
 msgid "OneDrive Access"
 msgstr ""
@@ -4910,22 +4545,11 @@ msgstr ""
 #~ msgid "Only available in private chats."
 #~ msgstr ""
 
-#: src/fork/documents/file-chip.tsx
-#: src/fork/zeroclaw/ui-resource-chip.tsx
-msgid "Open"
-msgstr ""
-
 #. placeholder {0}: agent.name
 #. placeholder {0}: connection.name
-#. placeholder {0}: folder.name
 #: src/components/settings/agents/agent-row.tsx
-#: src/fork/file-search/settings/index.tsx
 #: src/settings/search/index.tsx
 msgid "Open {0}"
-msgstr ""
-
-#: src/components/settings/agents/thunderbolt-cli.tsx
-msgid "Open {appName} CLI"
 msgstr ""
 
 #: src/components/sync-setup/approval-waiting-step.tsx
@@ -4960,16 +4584,8 @@ msgstr ""
 #~ msgid "Open chat"
 #~ msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Open email"
-msgstr ""
-
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open External Link"
-msgstr ""
-
-#: src/fork/file-search/settings/folder-card.tsx
-msgid "Open folder"
 msgstr ""
 
 #: src/components/external-link-toggle-group.tsx
@@ -5005,10 +4621,6 @@ msgstr ""
 msgid "Open Link"
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Open message"
-msgstr ""
-
 #: src/components/otari-connection/otari-connection.tsx
 msgid "Open Otari"
 msgstr ""
@@ -5026,11 +4638,7 @@ msgid "Open Thunderbolt"
 msgstr ""
 
 #: src/components/settings/agents/thunderbolt-cli.tsx
-#~ msgid "Open Thunderbolt CLI"
-#~ msgstr ""
-
-#: src/fork/file-search/settings/index.tsx
-msgid "Open Volt on your computer to let the agent search your own folders."
+msgid "Open Thunderbolt CLI"
 msgstr ""
 
 #: src/settings/connections/new-connection-picker.tsx
@@ -5061,10 +4669,6 @@ msgstr ""
 #~ msgid "OpenRouter returned an invalid authorization response. Please try again."
 #~ msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Opens a public web page and extracts its readable text, with the source."
-msgstr ""
-
 #: src/components/settings/agents/add-custom-agent-form.tsx
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Optional"
@@ -5078,10 +4682,6 @@ msgstr ""
 #~ msgid "Optional — what this project is for"
 #~ msgstr ""
 
-#: src/settings/voice.tsx
-msgid "Optional instructions appended to the assistant's system prompt to shape its tone and style during voice conversations."
-msgstr ""
-
 #: src/components/onboarding/onboarding-search-step.tsx
 msgid "Optionally let your agent search the web"
 msgstr ""
@@ -5089,10 +4689,6 @@ msgstr ""
 #: src/components/sign-in/sign-in-email-step.tsx
 #: src/waitlist/waitlist-content.tsx
 msgid "or"
-msgstr ""
-
-#: src/components/settings/agents/thunderbolt-cli.tsx
-msgid "Or add it yourself:"
 msgstr ""
 
 #: src/components/sign-in/sign-in-otp-step.tsx
@@ -5169,28 +4765,8 @@ msgstr ""
 msgid "Pair {deviceName}"
 msgstr ""
 
-#: src/fork/agent-pairing/pairing-messages.ts
-msgid "Pairing failed. Please try again."
-msgstr ""
-
 #: src/settings/devices.tsx
 msgid "Pairing identity"
-msgstr ""
-
-#: src/fork/agent-pairing/pairing-messages.ts
-msgid "Pairing timed out. Try again."
-msgstr ""
-
-#: src/fork/agent-pairing/pairing-messages.ts
-msgid "Pairing was refused by the agent."
-msgstr ""
-
-#: src/components/theme-toggle-group.tsx
-msgid "Paper"
-msgstr ""
-
-#: src/components/theme-toggle-group.tsx
-msgid "Paper theme"
 msgstr ""
 
 #: src/components/xlsx-preview/chart-labels.ts
@@ -5245,24 +4821,6 @@ msgstr ""
 msgid "Paste an <0>mcpServers</0> config. Only remote (http/sse) servers are supported; non-Bearer auth headers are ignored."
 msgstr ""
 
-#: src/components/settings/agents/add-custom-agent-form.tsx
-#: src/components/settings/agents/agent-token-field.tsx
-msgid "Paste the agent access token"
-msgstr ""
-
-#: src/fork/file-search/settings/folder-form.tsx
-msgid "Path"
-msgstr ""
-
-#: src/components/settings/iroh-pairing-panel.tsx
-msgid "Peer-to-peer connections are off"
-msgstr ""
-
-#: src/components/settings/agents/validate-agent-url.ts
-#: src/lib/mcp-url-validation.ts
-msgid "Peer-to-peer connections are off: this deployment declares no relay."
-msgstr ""
-
 #: src/components/settings/agents/agent-detail.tsx
 msgid "Peer-to-peer via iroh — the connection is verified when a chat starts."
 msgstr ""
@@ -5277,10 +4835,6 @@ msgstr ""
 
 #: src/components/chat/permission-dialog.tsx
 msgid "Permission Required"
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "Personality prompt"
 msgstr ""
 
 #: src/settings/preferences.tsx
@@ -5468,36 +5022,8 @@ msgstr ""
 msgid "Reachable {relative}"
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Read app"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Read document"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Read memory"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Read OneDrive file"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Read page"
-msgstr ""
-
 #: src/components/onboarding/onboarding-auth-step.tsx
 msgid "Read your emails and compose drafts."
-msgstr ""
-
-#: src/fork/zeroclaw/canvas-read-only-banner.tsx
-msgid "Read-only snapshot — switch back to the original agent to interact"
-msgstr ""
-
-#: src/fork/zeroclaw/canvas-read-only-banner.tsx
-msgid "Read-only snapshot from {emittingAgentName} — switch back to interact"
 msgstr ""
 
 #: src/components/onboarding/onboarding-auth-step.tsx
@@ -5505,15 +5031,7 @@ msgid "Read, compose, and organize your emails."
 msgstr ""
 
 #: src/lib/tool-metadata.ts
-msgid "Reading {document}…"
-msgstr ""
-
-#: src/lib/tool-metadata.ts
 msgid "Reading {fileName}…"
-msgstr ""
-
-#: src/lib/tool-metadata.ts
-msgid "Reading the document…"
 msgstr ""
 
 #: src/components/provider-authorization-result.tsx
@@ -5526,10 +5044,6 @@ msgstr ""
 
 #: src/settings/memory-connections/memory-connection-status.tsx
 msgid "Ready to use as your memory provider."
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "Real-time voice conversation via Google Gemini Live. Add your own API key below — or leave it empty to use the workspace key if the operator configured one."
 msgstr ""
 
 #: src/content-view/context.tsx
@@ -5617,10 +5131,6 @@ msgstr ""
 msgid "Registering this device and detecting your account status."
 msgstr ""
 
-#: src/components/chat/permission-dialog.tsx
-msgid "Reject"
-msgstr ""
-
 #: src/components/chat/attestation/attestation-details.tsx
 msgid "Release digest"
 msgstr ""
@@ -5670,16 +5180,8 @@ msgstr ""
 msgid "Remove from project"
 msgstr ""
 
-#: src/fork/file-search/settings/folder-card.tsx
-msgid "Remove from search"
-msgstr ""
-
 #: src/projects/emoji-picker.tsx
 msgid "Remove icon"
-msgstr ""
-
-#: src/settings/voice.tsx
-msgid "Remove key"
 msgstr ""
 
 #: src/components/chat/quote-chip.tsx
@@ -5688,10 +5190,6 @@ msgstr ""
 
 #: src/components/remove-bridge-dialog.tsx
 msgid "Remove this bridge?"
-msgstr ""
-
-#: src/components/settings/agents/agent-token-field.tsx
-msgid "Remove token"
 msgstr ""
 
 #: src/settings/encryption/passkey-section.tsx
@@ -5704,21 +5202,12 @@ msgstr ""
 msgid "Removing…"
 msgstr ""
 
-#: src/fork/file-search/settings/folder-card.tsx
 #: src/layout/sidebar/chat-list-item.tsx
 msgid "Rename"
 msgstr ""
 
 #: src/layout/sidebar/rename-chat-dialog.tsx
 msgid "Rename chat"
-msgstr ""
-
-#: src/fork/file-search/settings/folder-form.tsx
-msgid "Rename folder"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Render page"
 msgstr ""
 
 #: src/skills/suggestion-chip.tsx
@@ -5751,12 +5240,10 @@ msgid "Requested by {appName}"
 msgstr ""
 
 #: src/components/chat/file-card.tsx
-#: src/fork/documents/file-chip.tsx
 msgid "Resend as images"
 msgstr ""
 
 #: src/components/chat/file-card.tsx
-#: src/fork/documents/file-chip.tsx
 msgid "Resend as text"
 msgstr ""
 
@@ -5891,14 +5378,11 @@ msgid "Run this on the machine hosting the bridge, then add it — the connectio
 msgstr ""
 
 #: src/components/set-node-id-dialog.tsx
-#: src/components/settings/agents/agent-token-field.tsx
 #: src/components/settings/agents/editable-field.tsx
-#: src/fork/file-search/settings/folder-form.tsx
 #: src/layout/sidebar/rename-chat-dialog.tsx
 #: src/mini-apps/mini-app-download-prompt.tsx
 #: src/settings/memory/memory-document-panel.tsx
 #: src/settings/models/edit-model-form.tsx
-#: src/settings/voice.tsx
 #: src/skills/skill-form.tsx
 msgid "Save"
 msgstr ""
@@ -5922,10 +5406,6 @@ msgstr ""
 
 #: src/settings/connections/index.tsx
 msgid "Save failed"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Save memory"
 msgstr ""
 
 #: src/settings/connections/provider-connection-detail.tsx
@@ -5984,17 +5464,13 @@ msgid "Scroll to bottom"
 msgstr ""
 
 #: src/components/ui/page-search.tsx
+#: src/layout/sidebar/settings-sidebar.tsx
 #: src/layout/sidebar/sidebar-header-actions.tsx
 #: src/search/commands/navigation.ts
 #: src/search/palette/search-palette.tsx
 #: src/settings/connections/new-connection-picker.tsx
 #: src/settings/search/index.tsx
 msgid "Search"
-msgstr ""
-
-#. placeholder {0}: folder.name
-#: src/fork/file-search/settings/index.tsx
-msgid "Search {0}"
 msgstr ""
 
 #: src/search/palette/search-palette.tsx
@@ -6044,20 +5520,12 @@ msgstr ""
 msgid "Search currencies…"
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Search email"
-msgstr ""
-
 #: src/projects/emoji-picker.tsx
 msgid "Search emoji"
 msgstr ""
 
 #: src/components/ui/command.tsx
 msgid "Search for a command to run…"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Search in files"
 msgstr ""
 
 #: src/components/location-search-combobox.tsx
@@ -6078,10 +5546,6 @@ msgstr ""
 #: src/settings/models/add-provider-models.tsx
 #: src/settings/models/edit-model-form.tsx
 msgid "Search models…"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Search OneDrive"
 msgstr ""
 
 #: src/projects/move-chat-to-project-dialog.tsx
@@ -6111,14 +5575,6 @@ msgstr ""
 msgid "Search tasks…"
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Search text"
-msgstr ""
-
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Search the web"
-msgstr ""
-
 #: src/settings/search/index.tsx
 #~ msgid "Search through your Otari workspace"
 #~ msgstr ""
@@ -6136,28 +5592,8 @@ msgstr ""
 msgid "Search…"
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Searches the web and returns results with their sources."
-msgstr ""
-
-#: src/lib/tool-metadata.ts
-msgid "Searching files for \"{query}\"…"
-msgstr ""
-
-#: src/lib/tool-metadata.ts
-msgid "Searching files…"
-msgstr ""
-
 #: src/lib/tool-metadata.ts
 msgid "Searching for \"{query}\"…"
-msgstr ""
-
-#: src/lib/tool-metadata.ts
-msgid "Searching the text for \"{pattern}\"…"
-msgstr ""
-
-#: src/lib/tool-metadata.ts
-msgid "Searching the text…"
 msgstr ""
 
 #: src/lib/tool-metadata.ts
@@ -6265,18 +5701,11 @@ msgstr ""
 msgid "Sent"
 msgstr ""
 
-#: src/components/settings/agents/add-custom-agent-form.tsx
-#: src/components/settings/agents/agent-token-field.tsx
-msgid "Sent as a bearer credential, not in the URL. Stored only on this device."
-msgstr ""
-
 #: src/components/chat/file-card.tsx
-#: src/fork/documents/file-chip.tsx
 msgid "Sent as images"
 msgstr ""
 
 #: src/components/chat/file-card.tsx
-#: src/fork/documents/file-chip.tsx
 msgid "Sent as text"
 msgstr ""
 
@@ -6591,10 +6020,6 @@ msgstr ""
 msgid "Simple"
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Skill"
-msgstr ""
-
 #: src/components/settings/agents/agent-detail.tsx
 #: src/layout/sidebar/settings-sidebar.tsx
 #: src/search/commands/navigation.ts
@@ -6643,10 +6068,6 @@ msgstr ""
 
 #: src/skills/skill-form.tsx
 msgid "Slug"
-msgstr ""
-
-#: src/fork/typography/chat-font-toggle.tsx
-msgid "Small"
 msgstr ""
 
 #: src/projects/emoji-catalog.ts
@@ -6737,11 +6158,6 @@ msgstr ""
 msgid "Stop generating"
 msgstr ""
 
-#. placeholder {0}: folder.name
-#: src/fork/file-search/settings/index.tsx
-msgid "Stop searching {0}"
-msgstr ""
-
 #: src/components/ui/prompt-input.tsx
 msgid "Stopping"
 msgstr ""
@@ -6813,15 +6229,6 @@ msgstr ""
 
 #: src/components/theme-toggle-group.tsx
 msgid "System"
-msgstr ""
-
-#: src/fork/typography/chat-font-toggle.tsx
-msgctxt "font"
-msgid "System"
-msgstr ""
-
-#: src/components/settings/agents/agent-provenance.ts
-msgid "System agent · always available"
 msgstr ""
 
 #: src/components/settings/agents/agent-list.tsx
@@ -6916,14 +6323,6 @@ msgstr ""
 #. placeholder {0}: formatters.number(cellChars)
 #: src/components/xlsx-preview/left-out-banner.tsx
 msgid "Text past the first {0} characters of a cell"
-msgstr ""
-
-#: src/fork/typography/chat-font-toggle.tsx
-msgid "Text size for chat messages."
-msgstr ""
-
-#: src/fork/agent-pairing/pairing-messages.ts
-msgid "That code didn't work. A code is one-time and expires quickly — ask for a new one."
 msgstr ""
 
 #: src/hooks/use-sync-setup.ts
@@ -7036,20 +6435,8 @@ msgstr ""
 msgid "The device will be signed out and lose access to your synced data. Its local copy is cleared the next time it connects; a device that never comes back online keeps what is already on it. Your recovery phrase keeps working."
 msgstr ""
 
-#: src/lib/cli-install.ts
-msgid "The download failed. Check the connection to the release server and try again."
-msgstr ""
-
-#: src/lib/cli-install.ts
-msgid "The downloaded file did not match its checksum, so nothing was installed. Try again."
-msgstr ""
-
 #: src/lib/download.ts
 msgid "The file could not be marked as downloaded from the internet, so it was not saved. The Downloads folder may be on a drive that cannot keep that mark."
-msgstr ""
-
-#: src/lib/cli-install.ts
-msgid "The file downloaded but could not be installed. Check that the install directory is writable."
 msgstr ""
 
 #: src/components/approve-device/fingerprint-confirmation.tsx
@@ -7150,10 +6537,6 @@ msgstr ""
 msgid "The selected provider is not connected on this device. Add it with + to use memory here."
 msgstr ""
 
-#: src/fork/mcp/connection-error-text.ts
-msgid "The server did not answer in time. If approval has since been given, retry the connection."
-msgstr ""
-
 #: src/settings/connections/mcp-server-form.tsx
 msgid "The server rejected the credential. Check your bearer token or API key."
 msgstr ""
@@ -7176,10 +6559,6 @@ msgstr ""
 
 #: src/components/share-debug-transcript/use-share-debug-transcript-state.ts
 msgid "The transcript was rejected by the server."
-msgstr ""
-
-#: src/fork/updater/update-error-message.ts
-msgid "The update failed its signature check and was not installed."
 msgstr ""
 
 #: src/settings/preferences.tsx
@@ -7210,16 +6589,8 @@ msgstr ""
 msgid "This action cannot be undone. This will permanently delete this chat and all its messages."
 msgstr ""
 
-#: src/fork/acp/agent-access.ts
-msgid "This agent is not available for your account."
-msgstr ""
-
 #: src/components/chat/error-message.tsx
 msgid "This agent was disabled or deleted. Choose another agent to continue."
-msgstr ""
-
-#: src/fork/updater/update-error-message.ts
-msgid "This build does not receive updates."
 msgstr ""
 
 #: src/components/storage-unavailable-screen.tsx
@@ -7277,15 +6648,6 @@ msgstr ""
 #: src/components/ui/header.tsx
 #~ msgid "This conversation will be sent to {agentName} unencrypted and will no longer be private."
 #~ msgstr ""
-
-#: src/components/settings/iroh-pairing-panel.tsx
-#: src/fork/mcp/connection-error-text.ts
-msgid "This deployment declares no relay, so a bridge cannot be reached. Ask your administrator to set one."
-msgstr ""
-
-#: src/fork/iroh/dialable.ts
-msgid "This deployment uses its own relay, so a bare identifier cannot be looked up. Paste the connection ticket the bridge prints instead."
-msgstr ""
 
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 #: src/settings/devices.tsx
@@ -7360,16 +6722,8 @@ msgstr ""
 msgid "This helps us personalize your experience with local settings and features."
 msgstr ""
 
-#: src/lib/mcp-url-validation.ts
-msgid "This is not an address, and not a bridge ticket. Paste the server's http(s) address, or the ticket the bridge issues for agents."
-msgstr ""
-
 #: src/components/sync-setup/sync-setup-modal.tsx
 msgid "This is the first device on your account. We'll create an encryption key to protect your data and give you a recovery key to keep safe."
-msgstr ""
-
-#: src/fork/agents/proxy-reachability.ts
-msgid "This is your own machine's address. The desktop app can reach it, but in the browser the connection is made by the server, which would look for the agent on itself."
 msgstr ""
 
 #: src/lib/otp-error-messages.ts
@@ -7460,10 +6814,12 @@ msgstr ""
 msgid "This preview leaves out"
 msgstr ""
 
+#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
 #~ msgid "This private chat won't run on {agentName}."
 #~ msgstr ""
 
+#: src/components/chat/chat-prompt-input.tsx
 #: src/voice/ui/use-voice-session.ts
 #~ msgid "This private chat won't run on {agentName}. Switch to {builtInAgentName} to run it."
 #~ msgstr ""
@@ -7475,10 +6831,6 @@ msgstr ""
 
 #: src/components/sync-setup/recovery-key-entry-step.tsx
 msgid "This recovery phrase was created before a security update, so Thunderbolt can't confirm that the encryption keys it unlocks are yours. Continue only if you have no approved device left."
-msgstr ""
-
-#: src/lib/cli-install.ts
-msgid "This release has no CLI to download yet. You can build it from source."
 msgstr ""
 
 #: src/components/settings/agents/agent-detail.tsx
@@ -7744,16 +7096,8 @@ msgstr ""
 msgid "Toggle Sidebar"
 msgstr ""
 
-#: src/components/settings/agents/add-custom-agent-form.tsx
-msgid "Token"
-msgstr ""
-
 #: src/settings/connections/mcp-server-form.tsx
 msgid "Token rejected"
-msgstr ""
-
-#: src/components/settings/agents/agent-token-field.tsx
-msgid "Token set"
 msgstr ""
 
 #: src/lib/otp-error-messages.ts
@@ -7819,7 +7163,6 @@ msgstr ""
 #: src/components/sso-redirect.tsx
 #: src/components/sync-setup/sync-setup-modal.tsx
 #: src/content-view/viewer-load-failure.tsx
-#: src/fork/local-mode/server-unavailable-screen.tsx
 #: src/webview-recovery/index.ts
 #: src/widgets/ask/display.tsx
 msgid "Try again"
@@ -8001,10 +7344,6 @@ msgstr ""
 msgid "Update your recovery phrase."
 msgstr ""
 
-#: src/fork/file-search/settings/folder-card.tsx
-msgid "Updated"
-msgstr ""
-
 #: src/components/recovery-continuity/recovery-continuity-status-card.tsx
 msgid "Updated on another device"
 msgstr ""
@@ -8156,10 +7495,6 @@ msgstr ""
 #~ msgid "Use your passkey to turn on sync on new devices, without approving them from another device. Anyone who can use this passkey will be able to unlock your data."
 #~ msgstr ""
 
-#: src/settings/voice.tsx
-msgid "Used only on this device. Leave empty to use the workspace key if the operator configured one."
-msgstr ""
-
 #: src/settings/preferences.tsx
 msgid "User Experience"
 msgstr ""
@@ -8281,14 +7616,6 @@ msgstr ""
 msgid "Voice mode: {status}"
 msgstr ""
 
-#: src/voice/ui/use-voice-session.ts
-msgid "Voice needs your own speech server. Add its address in Settings → Voice."
-msgstr ""
-
-#: src/voice/ui/use-voice-session.ts
-msgid "Voice service error. Try again, or switch the provider in Settings → Voice."
-msgstr ""
-
 #: src/components/context-usage/context-usage-indicator.tsx
 msgid "Wait for the current response to finish before compacting."
 msgstr ""
@@ -8300,10 +7627,6 @@ msgstr ""
 #: src/components/pending-device-modal.tsx
 #: src/settings/devices.tsx
 msgid "Waiting for approval"
-msgstr ""
-
-#: src/settings/connections/mcp-server-detail.tsx
-msgid "Waiting for approval on the bridge"
 msgstr ""
 
 #: src/mini-apps/mini-app-page.tsx
@@ -8364,16 +7687,8 @@ msgstr ""
 msgid "We've sent an email to <0>{email}</0> with your next steps."
 msgstr ""
 
-#: src/fork/integrations/tool-display-descriptions.ts
-msgid "Weather"
-msgstr ""
-
 #: src/widgets/weather-forecast/display.tsx
 msgid "Weather data provided by Open-Meteo.com"
-msgstr ""
-
-#: src/layout/sidebar/settings-sidebar.tsx
-msgid "Web search"
 msgstr ""
 
 #: src/components/otari-connection/otari-connection.tsx
@@ -8482,10 +7797,6 @@ msgstr ""
 msgid "word1 word2 word3 ..."
 msgstr ""
 
-#: src/fork/local-mode/local-mode-banner.tsx
-#~ msgid "Working on this device only — no account, no sync."
-#~ msgstr ""
-
 #: src/settings/preferences.tsx
 msgid "Would you like to change the language to {suggestedLanguageLabel}?"
 msgstr ""
@@ -8554,10 +7865,6 @@ msgstr ""
 #~ msgid "You must be signed in to import data."
 #~ msgstr ""
 
-#: src/fork/local-mode/server-section.tsx
-#~ msgid "You will be signed out and sync will stop: the credentials you hold were issued by the current server and must not be sent to a different one."
-#~ msgstr ""
-
 #: src/settings/encryption/passkey-section.tsx
 msgid "You won't be able to sign in or unlock sync with this passkey anymore. Devices that are already set up keep working."
 msgstr ""
@@ -8623,10 +7930,6 @@ msgstr ""
 
 #: src/settings/account/use-delete-account.ts
 msgid "Your account was deleted, but this device’s data couldn’t be cleared. Reload the app."
-msgstr ""
-
-#: src/components/settings/agents/agent-provenance.ts
-msgid "Your agent · built into the app"
 msgstr ""
 
 #: src/components/settings/agents/thunderbolt-cli.tsx
