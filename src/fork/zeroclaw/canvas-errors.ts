@@ -35,6 +35,14 @@ export const canvasJsonRpcErrors = {
   RATE_LIMITED: { code: -32005, message: 'rate limited' },
   /** A `tools/call` request is missing its required `name` param. */
   INVALID_PARAMS: { code: -32602, message: 'invalid params: name is required' },
+  /**
+   * The named tool is not in this build's toolset. Fork: a page the agent drew calls
+   * tools by name, and the names depend on the build and on the user's settings, so a
+   * page cannot know them in advance — an answer it can read beats a silent nothing.
+   */
+  NO_SUCH_TOOL: { code: -32006, message: 'no such tool' },
+  /** The arguments did not match the tool's schema. */
+  BAD_ARGUMENTS: { code: -32007, message: 'arguments do not match the tool schema' },
 } as const
 
 /** The outcome of {@link classifyCanvasRequest}: either proceed, or reject with a named error. */
