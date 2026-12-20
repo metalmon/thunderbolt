@@ -106,6 +106,33 @@ describe('SandboxedHtmlFrame', () => {
     expect(lastRegistered?.html).not.toContain('postMessage') // but no harness — scripts are off
   })
 
+  // `harness` exists so a FOREIGN document (a local .html the user opened — see
+  // src/fork/documents) can run its own scripts without being handed the harness or
+  // the canvas bridge. Before it, the wrapper choice rode `allowScripts`, so "no
+  // bridge" could only be bought with "no scripts" — strictly stricter than upstream
+  // for no security gain, since the frame already runs agent scripts.
+  it('keeps the harness by default, so artifacts are untouched', async () => {
+    render(<SandboxedHtmlFrame html="<h1>Chart</h1>" title="t" />)
+    await settle()
+    expect(lastRegistered?.html).toContain('postMessage')
+  })
+
+  it('serves scripts without the harness or the bridge when harness is off', async () => {
+    const { container } = render(
+      <SandboxedHtmlFrame html="<p>foreign</p>" title="t" harness={false} onBridgeMessage={() => {}} />,
+    )
+    await settle()
+    expect(lastRegistered?.html).toContain('<p>foreign</p>')
+    // Scripts stay on: `allowScripts` still governs the sandbox directive.
+    expect(lastRegistered?.csp).toContain('sandbox allow-scripts')
+    // The document itself carries no harness and no bridge script, so there is nothing
+    // in the frame that could post a canvas message — `onBridgeMessage` is inert by
+    // absence, not by an id that failed to match.
+    expect(lastRegistered?.html).not.toContain('postMessage')
+    expect(lastRegistered?.html).toContain('Content-Security-Policy')
+    expect(container.querySelector('iframe')?.getAttribute('srcdoc')).toBeNull()
+  })
+
   describe('theme re-wrap on toggle (spec §6)', () => {
     afterEach(() => {
       document.documentElement.classList.remove('light', 'dark', 'paper')
