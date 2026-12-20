@@ -1021,10 +1021,23 @@ export const useMiniAppBridge = ({ app, onChatOpen }: UseMiniAppBridgeOptions) =
    * after render, and it re-runs whenever `requestContext` is rebuilt — which is
    * on every status change, so the installed reader is never one that closed
    * over a stale `status` and answers for a connection that has gone.
+   *
+   * Fork: `handshakeEpoch` is in the deps for a second reason — a re-handshake.
+   * A guest that navigates inside its own frame (our documents mini app does it
+   * on every document it opens) sends a fresh `ui/initialize`; the host answers
+   * with `resetDocument()`, which calls `resetGuest()` and leaves the store's
+   * reader `null`. The handshake then lands on `status: 'ready'` — the status it
+   * already had — so `requestContext` keeps its identity, this effect does not
+   * re-run, and nothing ever puts the reader back. From that moment every
+   * `get_app_context` answers "the app did not report what the user is looking
+   * at", instantly and for the rest of the session, while the app's own tools go
+   * on working because their effect (below `toolsEpoch`) does carry the epoch.
+   * Measured on the pilot 21.12: the tool refused from the first document open
+   * onwards, in 10-32 ms, with the guest healthy and answering tool calls.
    */
   useEffect(() => {
     setContextReader(requestContext)
-  }, [requestContext, setContextReader])
+  }, [requestContext, handshakeEpoch, setContextReader])
 
   /** The user's answer to the save on screen. */
   const answerDownload = useCallback(
