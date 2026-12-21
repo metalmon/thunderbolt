@@ -697,6 +697,17 @@ impl FileSearch {
         }
     }
 
+    /// Отстала ли версия схемы индекса от той, что умеет нынешняя glossa.
+    ///
+    /// ⚠⚠ Словами самой glossa (`store.rs:56-60`), отставший индекс «silently keeps
+    /// serving old bytes under the new schema's decoding rules» — и это ровно та
+    /// невнятная огромная выдача, которую мы уже видели после подъёма пина.
+    /// Мигрирует его ТОЛЬКО `index_dir_at_locked`; штатный проход свежести — нет, и
+    /// прямо об этом пишет (`store.rs:3592-3597`).
+    pub fn schema_is_stale(&self) -> bool {
+        glossa::index::store::index_is_stale(&glossa::index::manifest::Manifest::load(&self.state_base))
+    }
+
     /// Взвести сверку ВСЕЙ базы. Сама сверка пойдёт следующим проходом.
     ///
     /// ⚠ `pass_running` читается ЗДЕСЬ, а не в `refresh_now`: тот при идущем проходе
@@ -721,7 +732,7 @@ impl FileSearch {
     /// Без этого отказа агент долбил бы по одному файлу по кругу, а индекс
     /// оставался бы отставшим.
     pub fn reindex_document(&self, path: String) -> Result<(), String> {
-        if glossa::index::store::index_is_stale(&glossa::index::manifest::Manifest::load(&self.state_base)) {
+        if self.schema_is_stale() {
             return Err(String::from(
                 "индексу нужна пересборка — вызовите сверку без указания файла",
             ));
