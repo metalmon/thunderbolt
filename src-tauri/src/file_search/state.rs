@@ -748,6 +748,35 @@ impl FileSearch {
         glossa::index::store::index_is_stale(&glossa::index::manifest::Manifest::load(&self.state_base))
     }
 
+    /// Стереть ВСЁ состояние поиска — папки, индекс, белый список, журнал.
+    ///
+    /// ⚠⚠ Зовётся при выходе с удалением данных. Уборка приложения чистит
+    /// хранилище ВЕБВЬЮ (OPFS и IndexedDB), а этот каталог лежит на диске и
+    /// пишется отсюда — туда не ходил ни один шаг. Без этой команды на машине
+    /// оставался извлечённый текст ВСЕХ документов того, кто вышел, и список
+    /// его папок. В контуре, где за одной машиной работают разные люди, это и есть
+    /// тот случай, ради которого кнопка существует.
+    ///
+    /// ⚠ Рабочий гасится ДО удаления, через `forget`: сносить каталог под живым
+    /// проходом — это отменённые слияния tantivy и мёртвый проход на пропавшем `.term`,
+    /// уже наблюдавшиеся 21.12.
+    pub fn forget_everything(&self) -> Result<(), String> {
+        {
+            let mut folders = self.folders.lock().unwrap();
+            folders.clear();
+            save_folders(&self.state_base, &folders);
+        }
+        self.bump_generation();
+        self.documents.lock().unwrap().clear();
+        // Гасит рабочего и сносит корпус; отказом здесь не будет — уборка не отказ.
+        let _ = self.forget();
+        // И сам каталог состояния, чтобы установка вернулась к тому виду, в каком приехала.
+        if !self.state_base.exists() {
+            return Ok(());
+        }
+        std::fs::remove_dir_all(&self.state_base).map_err(|error| error.to_string())
+    }
+
     /// Взвести сверку ВСЕЙ базы. Сама сверка пойдёт следующим проходом.
     ///
     /// ⚠ `pass_running` читается ЗДЕСЬ, а не в `refresh_now`: тот при идущем проходе
@@ -1630,6 +1659,34 @@ mod worker_routing_tests {
             !state.path().join(".glossa").exists(),
             "извлечённый текст убранных папок обязан уйти сразу после прохода"
         );
+    }
+
+    #[test]
+    fn forgetting_everything_leaves_no_trace_on_disk_and_no_worker() {
+        // ⚠⚠ Это приватность, а не удобство. «Удалить все данные» при выходе
+        // чистит хранилище вебвью, а извлечённый текст чужих документов лежит на
+        // диске, в каталоге, куда ни один шаг уборки не ходил.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("the first pass runs");
+        std::fs::create_dir_all(state.path().join(".glossa")).expect("corpus directory");
+
+        search.forget_everything().expect("состояние стёрто");
+
+        assert!(
+            !state.path().exists(),
+            "каталог состояния обязан исчезнуть целиком — и индекс, и список папок"
+        );
+        assert_eq!(
+            *fake.stops.lock().unwrap(),
+            1,
+            "рабочего гасят ДО удаления, иначе он останется держать снесённый каталог"
+        );
+        assert!(search.folders().is_empty(), "список папок пуст");
     }
 
     #[test]

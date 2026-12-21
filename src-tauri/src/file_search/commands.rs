@@ -139,6 +139,20 @@ pub fn file_search_index(
     }
 }
 
+/// Стереть ВСЁ состояние поиска. Зовётся уборкой при выходе с удалением данных.
+///
+/// ⚠⚠ Ждёт завершения, а не отвечает сразу: вызывающая сторона сразу после
+/// уборки перезагружает страницу, и фоновое удаление просто не успело бы.
+#[tauri::command]
+pub async fn file_search_forget_everything(
+    search: State<'_, FileSearchState>,
+) -> Result<(), String> {
+    let state = search.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || state.forget_everything())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 pub async fn file_search_remove(
     search: State<'_, FileSearchState>,
