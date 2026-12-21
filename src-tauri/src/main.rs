@@ -8,6 +8,9 @@
 fn main() -> std::process::ExitCode {
     // Fork seam: the same binary, started with a flag, is the indexing worker. One
     // branch and one call; everything it does lives in `file_search::worker_main`.
+    // ⚠ `file_search` is `#[cfg(desktop)]` in `lib.rs`; the branch must carry the
+    // same gate or the mobile builds stop compiling at this reference.
+    #[cfg(desktop)]
     if thunderbolt_lib::file_search::worker_host::is_worker_invocation(std::env::args()) {
         return thunderbolt_lib::file_search::worker_main::worker_mode(std::env::args());
     }

@@ -197,6 +197,13 @@ pub struct FileSearch {
     pass_running: Mutex<bool>,
     /// None until the host attaches one. A pass is refused rather than run here.
     pass_source: Mutex<Option<Box<dyn PassSource>>>,
+    /// The root set the worker last acknowledged. ⚠⚠ Resending an unchanged set is
+    /// not free: the worker drops its long-lived `Freshener` to rebuild around the
+    /// new roots, and the window (`last_ms`) lives in that instance — so a resend
+    /// before every query means no query ever has a window, and every search re-walks
+    /// the whole tree. Found by review; the direct test of the freshener was green
+    /// because it never sent roots between passes, which the product always did.
+    pushed_roots: Mutex<Option<Vec<FolderSpec>>>,
     state_base: PathBuf,
 }
 
@@ -211,6 +218,7 @@ impl FileSearch {
             indexed: Mutex::new(0),
             pass_running: Mutex::new(false),
             pass_source: Mutex::new(None),
+            pushed_roots: Mutex::new(None),
             state_base,
         }
     }
@@ -493,30 +501,57 @@ impl FileSearch {
         if let Err(why) = source.set_roots(self.enabled_folders()) {
             tracing::warn!(target: "volt_file_search", why = %why, "worker did not take the root set");
         }
+        *self.pushed_roots.lock().unwrap() = Some(self.enabled_folders());
         *self.pass_source.lock().unwrap() = Some(source);
     }
 
-    /// Ask the worker for one pass and read its summary.
+    /// Ask the worker for one pass.
+    ///
+    /// `Ok(None)` means **no pass happened** — the worker was busy, or glossa's window
+    /// swallowed it. ⚠⚠ That is NOT a finished pass with nothing to do, and the
+    /// difference is the whole of the caller's job: stamping it as finished declares an
+    /// empty index current, lifts the "still collecting" answer, and hands the model
+    /// "nothing found" for a corpus nobody has walked yet.
     ///
     /// ⚠ With no worker this REFUSES. Falling back to a pass in this process would
-    /// quietly reinstate the thing the whole delivery removed, and it would do it on
-    /// exactly the machines where the worker failed to start — the ones least able
-    /// to afford it.
-    fn ask_for_pass(&self, budgeted: bool) -> Result<super::worker_wire::PassSummary, String> {
-        let guard = self.pass_source.lock().unwrap();
+    /// quietly reinstate the thing the delivery removed, on exactly the machines where
+    /// the worker failed to start.
+    fn ask_for_pass(&self, budgeted: bool) -> Result<Option<super::worker_wire::PassSummary>, String> {
+        // ⚠⚠ Serving never QUEUES behind a pass. The collecting job runs to
+        // convergence — an hour on a large folder — and the worker's loop is strictly
+        // sequential, so a request sent now would sit unread in the pipe for all of it.
+        // Waiting on this mutex would therefore block a tool call for an hour and
+        // bypass the three-second serving budget by waiting OUTSIDE it: the defect this
+        // delivery exists to remove, rebuilt one level up. A pass in flight means serve
+        // what the index already has.
+        let guard = if budgeted {
+            match self.pass_source.try_lock() {
+                Ok(guard) => guard,
+                Err(_) => return Ok(None),
+            }
+        } else {
+            self.pass_source.lock().unwrap()
+        };
         let source = guard.as_ref().ok_or("the indexing worker is not running")?;
-        source.set_roots(self.enabled_folders())?;
+        self.push_roots_if_changed(source.as_ref())?;
         match source.freshen(budgeted)? {
-            super::worker_wire::Response::Done(summary) => Ok(summary),
-            // The window had not elapsed. Normal on the serving path, and not work.
-            super::worker_wire::Response::Busy => Ok(super::worker_wire::PassSummary {
-                documents: 0,
-                did_work: false,
-                unreadable: Vec::new(),
-            }),
+            super::worker_wire::Response::Done(summary) => Ok(Some(summary)),
+            super::worker_wire::Response::Busy => Ok(None),
             super::worker_wire::Response::Acknowledged => Err(String::from("worker acknowledged instead of passing")),
             super::worker_wire::Response::Failed(why) => Err(why),
         }
+    }
+
+    /// Send the root set only when it differs from the one the worker holds.
+    fn push_roots_if_changed(&self, source: &dyn PassSource) -> Result<(), String> {
+        let wanted = self.enabled_folders();
+        let mut pushed = self.pushed_roots.lock().unwrap();
+        if pushed.as_ref() == Some(&wanted) {
+            return Ok(());
+        }
+        source.set_roots(wanted.clone())?;
+        *pushed = Some(wanted);
+        Ok(())
     }
 
     pub fn refresh_now(&self) -> Result<(), String> {
@@ -585,7 +620,13 @@ impl FileSearch {
         // in its own process at a lowered priority; this process stays a reader. The
         // job asked for is the UNBUDGETED one — a folder change has nobody waiting on
         // it, and a three-second budget would hand most of a large folder back.
-        let summary = self.ask_for_pass(false)?;
+        let Some(summary) = self.ask_for_pass(false)? else {
+            // ⚠⚠ No pass happened. Returning "nothing to do" here would make
+            // `reconcile_until_caught_up` record a generation the index never reached,
+            // and nobody would come back for it — an empty index reported as current.
+            // An error leaves the generation behind and says so.
+            return Err(String::from("the indexing worker did not take the pass"));
+        };
         let did_work = summary.did_work;
         *self.documents.lock().unwrap() = self.count_per_folder();
         *self.updated_at.lock().unwrap() = std::time::SystemTime::now()
@@ -618,8 +659,13 @@ impl FileSearch {
         // Freshness before serving, with THEIR budget: somebody is waiting on this
         // answer, so the pass may hand the rest to the next one. A refusal is not
         // fatal — a slightly stale answer beats no answer — but it is recorded.
-        if let Err(why) = self.ask_for_pass(true) {
-            tracing::warn!(target: "volt_file_search", why = %why, "serving from the index without a fresh pass");
+        match self.ask_for_pass(true) {
+            // No pass: the worker is mid-collection, or the window has not elapsed.
+            // Both are normal and both mean "answer from what is there".
+            Ok(None) | Ok(Some(_)) => {}
+            Err(why) => {
+                tracing::warn!(target: "volt_file_search", why = %why, "serving from the index without a fresh pass")
+            }
         }
         self.with_engine(|engine| {
             let answer = match kind {
@@ -764,11 +810,13 @@ mod worker_routing_tests {
     struct FakeWorker {
         budgeted: Arc<Mutex<usize>>,
         collecting: Arc<Mutex<usize>>,
+        root_pushes: Arc<Mutex<usize>>,
         documents: usize,
     }
 
     impl PassSource for FakeWorker {
         fn set_roots(&self, _roots: Vec<FolderSpec>) -> Result<(), String> {
+            *self.root_pushes.lock().unwrap() += 1;
             Ok(())
         }
 
@@ -830,6 +878,64 @@ mod worker_routing_tests {
         *search.updated_at.lock().unwrap() = Some(1);
         let _ = search.query("search", "текст");
         assert_eq!(*fake.budgeted.lock().unwrap(), 1, "a query freshens with their budget");
+    }
+
+    #[test]
+    fn an_unchanged_root_set_is_not_pushed_again() {
+        // ⚠⚠ Found by review, and it defeated the central mechanism. Every pass used
+        // to resend the roots, and `GlossaRunner::set_roots` drops the long-lived
+        // freshener — so every query rebuilt it, every rebuild lost the window
+        // (`last_ms`), and every query re-walked the whole tree. The thing the window
+        // exists to prevent, performed once per search.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("first pass");
+        let after_first = *fake.root_pushes.lock().unwrap();
+        *search.updated_at.lock().unwrap() = Some(1);
+        let _ = search.query("search", "текст");
+        let _ = search.query("search", "текст");
+        assert_eq!(
+            *fake.root_pushes.lock().unwrap(),
+            after_first,
+            "queries must not resend an unchanged root set"
+        );
+    }
+
+    #[test]
+    fn a_query_during_a_pass_serves_the_index_instead_of_queueing_behind_it() {
+        // ⚠⚠ The collecting job can run for an hour. A query that waited for the
+        // pass-source lock would block the tool call for exactly that long — and the
+        // three-second serving budget, the whole reason the budgeted job exists, would
+        // be bypassed by waiting outside it. Holding the lock here is what a pass in
+        // flight looks like from the serving path.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        search.add(dir.path(), None).expect("folder added");
+        *search.updated_at.lock().unwrap() = Some(1);
+        // ⚠⚠ Run the query on another thread with a deadline. A regression here does
+        // not FAIL, it HANGS — which is how this test was written the first time, and
+        // it wedged the whole suite until the process was killed by hand. A test that
+        // can only be read by looking at the process list is worse than none.
+        let search = std::sync::Arc::new(search);
+        let held = search.pass_source.lock().unwrap();
+        let (tell, hear) = std::sync::mpsc::channel();
+        let asking = std::sync::Arc::clone(&search);
+        std::thread::spawn(move || {
+            let _ = tell.send(asking.query("search", "текст").is_ok());
+        });
+        let answered = hear.recv_timeout(std::time::Duration::from_secs(10));
+        drop(held);
+        assert_eq!(
+            answered.ok(),
+            Some(true),
+            "a query must not queue behind a pass — it timed out or refused"
+        );
     }
 
     #[test]

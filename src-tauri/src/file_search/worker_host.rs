@@ -22,6 +22,10 @@ use super::worker_wire::{decode, encode, Envelope, Request, Response};
 /// a path that merely begins with it is a file name, not a mode switch.
 pub const WORKER_FLAG: &str = "--file-search-worker";
 
+/// How long a worker is given to leave on its own before it is killed. Long enough
+/// for a pass to notice the request, short enough not to hold the application open.
+const SHUTDOWN_GRACE: std::time::Duration = std::time::Duration::from_millis(400);
+
 /// Whether these arguments ask for worker mode.
 pub fn is_worker_invocation(args: impl Iterator<Item = String>) -> bool {
     args.skip(1).any(|arg| arg == WORKER_FLAG)
@@ -127,8 +131,22 @@ impl Drop for WorkerHandle {
             .write_all(encode(&Envelope { id: 0, body: Request::Shutdown }).as_bytes());
         let _ = self.to_worker.flush();
         if let Some(child) = self.child.as_mut() {
-            // The kill is the fallback, not the plan: std's `Child` does not stop the
-            // process on drop, so without this a refused shutdown leaves it running.
+            // ⚠⚠ Give the shutdown a moment to be taken. Killing immediately after
+            // writing it made the sentence above a lie: a pass in flight died under
+            // glossa's index lock instead of releasing it, and the next launch then
+            // found the lock held by nobody. Polled rather than blocking for ever,
+            // because a worker that refuses to leave must not hold the app open.
+            let deadline = std::time::Instant::now() + SHUTDOWN_GRACE;
+            loop {
+                match child.try_wait() {
+                    Ok(Some(_)) => return,
+                    Ok(None) if std::time::Instant::now() < deadline => {
+                        std::thread::sleep(std::time::Duration::from_millis(20))
+                    }
+                    _ => break,
+                }
+            }
+            // The kill is the fallback, not the plan.
             let _ = child.kill();
             let _ = child.wait();
         }
@@ -179,7 +197,14 @@ impl super::state::PassSource for WorkerPassSource {
                 path: folder.path.to_string_lossy().into_owned(),
             })
             .collect();
-        self.ask(Request::SetRoots(wire)).map(|_| ())
+        // ⚠⚠ A `Failed` reply is a successful round trip and an UNSUCCESSFUL request.
+        // Mapping the whole thing to `Ok(())` left the worker holding the old roots
+        // while the host believed it had the new ones — the next pass would index the
+        // wrong folders, silently. Found by review.
+        match self.ask(Request::SetRoots(wire))? {
+            Response::Failed(why) => Err(why),
+            _ => Ok(()),
+        }
     }
 
     fn freshen(&self, budgeted: bool) -> Result<Response, String> {

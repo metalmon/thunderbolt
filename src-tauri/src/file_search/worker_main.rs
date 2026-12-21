@@ -60,9 +60,6 @@ pub fn worker_mode(args: impl Iterator<Item = String>) -> std::process::ExitCode
     // starts would leave the heaviest part of the work running at normal priority,
     // which is exactly the thing this delivery exists to stop — and the measurement
     // would still look like it had been done.
-    if let Err(why) = super::worker_priority::demote_this_process() {
-        tracing::warn!(target: "volt_file_search", why = %why, "worker runs at normal priority");
-    }
     let state_base = match args.skip_while(|arg| arg != super::worker_host::WORKER_FLAG).nth(1) {
         Some(path) => std::path::PathBuf::from(path),
         None => {
@@ -70,6 +67,17 @@ pub fn worker_mode(args: impl Iterator<Item = String>) -> std::process::ExitCode
             return std::process::ExitCode::FAILURE;
         }
     };
+    // ⚠⚠ Installed HERE, not inherited. The subscriber is set up in `state_for`,
+    // which only the windowed process runs, and the child's stderr is `Stdio::null()`
+    // — so without this every `pass finished`, every statistic and every warning the
+    // worker emits goes nowhere. The observability of a forty-minute pass was the
+    // reason the subscriber exists, and moving the pass out had removed it entirely.
+    super::logging::install(&state_base);
+    // ⚠ Demoted before a single directory is walked — after the log, so the warning
+    // this may emit is actually recorded somewhere.
+    if let Err(why) = super::worker_priority::demote_this_process() {
+        tracing::warn!(target: "volt_file_search", why = %why, "worker runs at normal priority");
+    }
     let mut runner = super::worker_pass::GlossaRunner::new(state_base);
     let input = std::io::BufReader::new(std::io::stdin());
     match run_worker(input, std::io::stdout(), &mut runner) {
