@@ -12,6 +12,7 @@ mod label_filter;
 pub mod logging;
 pub(crate) mod engine_impl;
 mod state;
+pub mod worker_host;
 pub mod worker_main;
 pub mod worker_pass;
 pub mod worker_priority;

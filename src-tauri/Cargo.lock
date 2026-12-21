@@ -6778,6 +6778,7 @@ dependencies = [
  "glossa",
  "gtk",
  "hex",
+ "libc",
  "objc2-foundation",
  "objc2-ui-kit",
  "reqwest 0.12.28",

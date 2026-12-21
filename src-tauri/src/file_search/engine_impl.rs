@@ -152,6 +152,14 @@ impl Engine {
         // nothing. A log that only speaks once something is already broken cannot answer
         // "what is it doing for the last forty minutes", which is the question that made
         // us want one. The target is spelled out so the installed filter matches it.
+        // ⚠ TRANSITIONAL. Seeding belongs to the worker (`worker_pass.rs::set_roots`)
+        // and was taken out of `open` because the READER calls that too. But until the
+        // worker is the only thing that runs a pass, this function still is one — and a
+        // pass with no whitelist indexes everything `*` would have dropped, on exactly
+        // the fresh install that has no file yet. Remove with this function, not before.
+        for root in &self.roots {
+            glossa::default_ignore::seed_if_absent(&root.path, &self.state_base);
+        }
         let started = SystemTime::now();
         tracing::info!(
             target: "volt_file_search",
