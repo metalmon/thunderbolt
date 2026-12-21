@@ -34,9 +34,26 @@ describe('a streaming message is not persisted on every tick', () => {
     expect(detail).not.toContain('SavePartialAssistantMessagesHandler')
   })
 
-  it('still hands the boundary the save function, so restoring upstream is one line', () => {
-    // Not decoration: without the prop the hook that produces it becomes dead code,
-    // and putting the handler back would be a wider change than reverting one line.
+  it('still hands the boundary the save function — it saves once, so it needs it', () => {
     expect(detail).toContain('saveStreamingMessage={saveStreamingMessage}')
+  })
+
+  it('saves exactly once per message, not on a throttle', () => {
+    // ⚠⚠ The reason this cannot be "save nothing": with no assistant row at all a
+    // crashed thread ends with a USER message, and `useChatAutomation` auto-runs a
+    // thread in exactly that shape — so the turn would be REPLAYED on reopening,
+    // tool calls and deliveries included. Their guards against that are saved
+    // markers (`stoppedByUser`) and a crash sets none. Losing a turn was agreed;
+    // performing it twice was not.
+    const boundary = readFileSync(resolve(import.meta.dirname, 'streaming-save-boundary.tsx'), 'utf8')
+    expect(boundary).toContain('saved.current.has(latest.id)')
+    expect(boundary).toContain('saved.current.add(latest.id)')
+    expect(boundary).not.toContain('useThrottledCallback')
+    expect(boundary).not.toContain('streamingSaveThrottleMs')
+  })
+
+  it('names the automation it protects, so the reason survives a rewrite', () => {
+    const boundary = readFileSync(resolve(import.meta.dirname, 'streaming-save-boundary.tsx'), 'utf8')
+    expect(boundary).toContain('useChatAutomation')
   })
 })
