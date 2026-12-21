@@ -1,0 +1,236 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+//! Fork-owned (metalmon / Volt). The windowed process's side: start the worker,
+//! ask it things, and make sure it dies when we do.
+//!
+//! ⚠ What is tested here and what is not. The channel is a pair of trait objects,
+//! so every protocol behaviour — a dead worker, a reply out of order, the shutdown
+//! on drop — is driven by in-memory pipes. Spawning the REAL child cannot be unit
+//! tested: `current_exe()` under `cargo test` is the test binary, and re-invoking it
+//! with the worker flag would re-enter the test harness. That the child actually
+//! starts, and actually dies with its parent, is acceptance 8 of the spec.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+
+use super::worker_wire::{decode, encode, Envelope, Request, Response};
+
+/// The argument that turns this binary into the indexing worker. Matched whole:
+/// a path that merely begins with it is a file name, not a mode switch.
+pub const WORKER_FLAG: &str = "--file-search-worker";
+
+/// Whether these arguments ask for worker mode.
+pub fn is_worker_invocation(args: impl Iterator<Item = String>) -> bool {
+    args.skip(1).any(|arg| arg == WORKER_FLAG)
+}
+
+/// The windowed process's end of the channel.
+pub struct WorkerHandle {
+    from_worker: BufReader<Box<dyn Read + Send>>,
+    to_worker: Box<dyn Write + Send>,
+    child: Option<Child>,
+    next_id: u64,
+}
+
+impl WorkerHandle {
+    /// Start the worker: this same binary, with the flag, talking over pipes.
+    pub fn spawn(state_base: &Path) -> Result<WorkerHandle, String> {
+        let exe = std::env::current_exe().map_err(|why| format!("no path to this binary: {why}"))?;
+        let mut command = Command::new(exe);
+        command
+            .arg(WORKER_FLAG)
+            .arg(state_base)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        // ⚠ `windows_subsystem = "windows"` is set only in release (`main.rs:6`), so a
+        // debug build would flash a console window for every worker it starts.
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
+        let mut child = command.spawn().map_err(|why| format!("worker did not start: {why}"))?;
+        let stdout = child.stdout.take().ok_or("worker has no stdout")?;
+        let stdin = child.stdin.take().ok_or("worker has no stdin")?;
+        Ok(WorkerHandle {
+            from_worker: BufReader::new(Box::new(stdout)),
+            to_worker: Box::new(stdin),
+            child: Some(child),
+            next_id: 1,
+        })
+    }
+
+    /// A handle over an arbitrary channel. The seam the protocol tests drive.
+    pub fn over(from_worker: Box<dyn Read + Send>, to_worker: Box<dyn Write + Send>) -> WorkerHandle {
+        WorkerHandle {
+            from_worker: BufReader::new(from_worker),
+            to_worker,
+            child: None,
+            next_id: 1,
+        }
+    }
+
+    /// Ask, and read until the reply carrying this question's id.
+    ///
+    /// ⚠ End of input is an ANSWER — the worker died — and never a reason to keep
+    /// waiting. A host that reads a closed pipe as "still thinking" leaves the tool
+    /// call pending forever, which is indistinguishable from the host being broken.
+    pub fn request(&mut self, body: Request) -> Result<Response, String> {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.to_worker
+            .write_all(encode(&Envelope { id, body }).as_bytes())
+            .and_then(|()| self.to_worker.flush())
+            .map_err(|why| format!("worker did not take the request: {why}"))?;
+        loop {
+            let mut line = String::new();
+            let read = self
+                .from_worker
+                .read_line(&mut line)
+                .map_err(|why| format!("worker channel failed: {why}"))?;
+            if read == 0 {
+                return Err(String::from("worker stopped without answering"));
+            }
+            if line.trim().is_empty() {
+                continue;
+            }
+            match decode::<Response>(&line) {
+                // A reply to a question we already gave up on. Skipped, never handed
+                // to this caller: a summary from an older pass reported here would be
+                // a wrong number presented as a measurement.
+                Ok(envelope) if envelope.id != id => continue,
+                Ok(envelope) => return Ok(envelope.body),
+                Err(why) => return Err(why.to_string()),
+            }
+        }
+    }
+
+    /// Test seam: pretend one id was already spent, so the next reply in the pipe
+    /// belongs to an older question.
+    #[cfg(test)]
+    fn skip_one_id(&mut self) {
+        self.next_id += 1;
+    }
+}
+
+impl Drop for WorkerHandle {
+    fn drop(&mut self) {
+        // Ask first: a pass in flight releases glossa's index lock on its way out.
+        // An abandoned worker keeps that lock and silently breaks the next launch.
+        let _ = self
+            .to_worker
+            .write_all(encode(&Envelope { id: 0, body: Request::Shutdown }).as_bytes());
+        let _ = self.to_worker.flush();
+        if let Some(child) = self.child.as_mut() {
+            // The kill is the fallback, not the plan: std's `Child` does not stop the
+            // process on drop, so without this a refused shutdown leaves it running.
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+    use std::sync::{Arc, Mutex};
+
+    /// A writer the test can read back after the handle that owns it is gone.
+    #[derive(Clone, Default)]
+    pub struct SharedSink(Arc<Mutex<Vec<u8>>>);
+
+    impl SharedSink {
+        pub fn text(&self) -> String {
+            String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
+        }
+    }
+
+    impl std::io::Write for SharedSink {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    use super::*;
+    use crate::file_search::worker_wire::{encode, Envelope, PassSummary, Request, Response};
+
+    /// Replies the fake worker will hand back, in order.
+    fn replies(bodies: Vec<Envelope<Response>>) -> Cursor<Vec<u8>> {
+        let text: String = bodies.iter().map(encode).collect();
+        Cursor::new(text.into_bytes())
+    }
+
+    fn done(id: u64) -> Envelope<Response> {
+        Envelope {
+            id,
+            body: Response::Done(PassSummary {
+                documents: 1,
+                did_work: true,
+                unreadable: Vec::new(),
+            }),
+        }
+    }
+
+    #[test]
+    fn the_flag_is_the_only_way_into_worker_mode() {
+        assert!(is_worker_invocation(["volt.exe", WORKER_FLAG].iter().map(|a| a.to_string())));
+        assert!(!is_worker_invocation(["volt.exe"].iter().map(|a| a.to_string())));
+        // Not a prefix match: a file called `--file-search-worker.md` passed as an
+        // argument must not put the application into worker mode.
+        assert!(!is_worker_invocation(
+            ["volt.exe", "--file-search-worker.md"].iter().map(|a| a.to_string())
+        ));
+    }
+
+    #[test]
+    fn a_request_gets_the_reply_that_carries_its_id() {
+        let mut handle = WorkerHandle::over(Box::new(replies(vec![done(1)])), Box::new(Vec::new()));
+        let answer = handle.request(Request::Freshen { budgeted: true }).expect("answered");
+        assert!(matches!(answer, Response::Done(_)));
+    }
+
+    #[test]
+    fn a_dead_worker_answers_the_caller_instead_of_hanging() {
+        // ⚠⚠ The failure this pins. A worker that died mid-pass closes its pipe, and
+        // a host that treats end-of-input as "still thinking" leaves the tool call
+        // pending forever — the exact shape of silence this whole delivery is about.
+        let mut handle = WorkerHandle::over(Box::new(replies(Vec::new())), Box::new(Vec::new()));
+        let answer = handle.request(Request::Freshen { budgeted: true });
+        assert!(answer.is_err(), "end of input is an answer, not a wait");
+    }
+
+    #[test]
+    fn a_reply_for_an_older_request_is_skipped_not_returned() {
+        // A pass that timed out on our side leaves its reply in the pipe. Handing it
+        // to the NEXT caller would answer a question nobody asked — and for a summary
+        // that is a wrong number reported as a measurement.
+        let mut handle = WorkerHandle::over(Box::new(replies(vec![done(1), done(2)])), Box::new(Vec::new()));
+        handle.skip_one_id();
+        let answer = handle.request(Request::Freshen { budgeted: true }).expect("answered");
+        assert!(matches!(answer, Response::Done(_)));
+    }
+
+    #[test]
+    fn dropping_the_handle_asks_the_worker_to_stop() {
+        // An abandoned worker holds glossa's index lock and silently breaks the next
+        // launch. Asking first lets a pass in flight release it instead of dying under
+        // it; the kill that follows is the fallback, not the plan.
+        let written = SharedSink::default();
+        {
+            let mut handle = WorkerHandle::over(Box::new(replies(vec![done(1)])), Box::new(written.clone()));
+            let _ = handle.request(Request::Freshen { budgeted: true });
+        }
+        let sent = written.text();
+        assert!(sent.contains("shutdown"), "shutdown was asked for, sent: {sent}");
+    }
+}

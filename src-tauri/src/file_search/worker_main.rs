@@ -49,6 +49,38 @@ pub fn run_worker(input: impl BufRead, mut output: impl Write, runner: &mut dyn 
     Ok(())
 }
 
+/// Worker mode, start to finish: the one function `main` calls after seeing the flag.
+///
+/// Glue by design — every piece it strings together is tested on its own, and the
+/// string itself is proved by acceptance 8 of the spec (the child starts, and dies
+/// with its parent). It never returns a failure to the caller because there is no
+/// caller left to read one: the exit code is the whole report.
+pub fn worker_mode(args: impl Iterator<Item = String>) -> std::process::ExitCode {
+    // ⚠⚠ Demoted FIRST, before a single directory is walked. Doing it after the pass
+    // starts would leave the heaviest part of the work running at normal priority,
+    // which is exactly the thing this delivery exists to stop — and the measurement
+    // would still look like it had been done.
+    if let Err(why) = super::worker_priority::demote_this_process() {
+        tracing::warn!(target: "volt_file_search", why = %why, "worker runs at normal priority");
+    }
+    let state_base = match args.skip_while(|arg| arg != super::worker_host::WORKER_FLAG).nth(1) {
+        Some(path) => std::path::PathBuf::from(path),
+        None => {
+            tracing::error!(target: "volt_file_search", "worker started with no state directory");
+            return std::process::ExitCode::FAILURE;
+        }
+    };
+    let mut runner = super::worker_pass::GlossaRunner::new(state_base);
+    let input = std::io::BufReader::new(std::io::stdin());
+    match run_worker(input, std::io::stdout(), &mut runner) {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(why) => {
+            tracing::error!(target: "volt_file_search", why = %why, "worker loop ended badly");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
 /// `None` means "answered, and the loop is over" — only `Shutdown` says that.
 fn handle(request: Request, runner: &mut dyn PassRunner) -> Option<Response> {
     match request {
