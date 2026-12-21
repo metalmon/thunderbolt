@@ -815,6 +815,17 @@ impl FileSearch {
         if outcome.is_ok() && *self.generation.lock().unwrap() != *self.indexed.lock().unwrap() {
             return self.refresh_now();
         }
+        // ⚠⚠ Второй подход к отложенной уборке, и он сужает окно с «до следующего
+        // запуска» до «как только кончился проход, который мешал». Выключение последней
+        // папки не отказывает человеку, когда рабочий занят (см. `forget`), но текст
+        // убранных папок остаётся на диске — а это ИЗВЛЕЧЁННОЕ СОДЕРЖИМОЕ документов,
+        // которые у приложения забрали. Здесь проход уже закончился, значит замок
+        // свободен и `stop_pass_source` теперь сработает.
+        //
+        // ⚠ Само по себе это НЕ лишнее рядом со стартовой уборкой: сеанс может длиться
+        // сутками, и ждать перезапуска ради удаления чужого текста — не то поведение,
+        // которое можно объяснить владельцу корпуса. Найдено ревью безопасности.
+        self.discard_corpus_if_unused();
         outcome
     }
 
@@ -1540,6 +1551,49 @@ mod worker_routing_tests {
         assert!(
             state.path().join(".glossa").exists(),
             "deleting under a running pass is what broke the index in the first place"
+        );
+    }
+
+    #[test]
+    fn a_deferred_delete_happens_when_the_blocking_pass_ends_not_at_the_next_start_up() {
+        // ⚠⚠ Найдено ревью безопасности. Выключение последней папки больше не
+        // отказывает человеку, когда рабочий занят, — но ИЗВЛЕЧЁННЫЙ ТЕКСТ убранных
+        // папок при этом остаётся на диске. Ждать перезапуска нельзя: сеанс может
+        // длиться сутками. Окно закрывается тем, что мешавший проход, заканчиваясь,
+        // сам убирает за собой.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        let folder = search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("the first pass runs");
+        std::fs::create_dir_all(state.path().join(".glossa")).expect("corpus directory");
+
+        // Идущий проход со стороны переключателя выглядит именно так.
+        let search = std::sync::Arc::new(search);
+        let held = search.pass_source.lock().unwrap();
+        let (tell, hear) = std::sync::mpsc::channel();
+        let switching = std::sync::Arc::clone(&search);
+        let label = folder.label.clone();
+        std::thread::spawn(move || {
+            let _ = tell.send(switching.set_enabled(&label, false));
+        });
+        let switched = hear
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("переключение не ждёт прохода");
+        assert!(switched.is_ok(), "и удаётся, а не отказывает: {switched:?}");
+        assert!(
+            state.path().join(".glossa").exists(),
+            "пока проход идёт, удалять под ним нельзя — это сломало индекс в прошлый раз"
+        );
+
+        // Проход кончился — и сам убирает за собой, не дожидаясь перезапуска.
+        drop(held);
+        search.refresh_now().expect("завершение прохода");
+        assert!(
+            !state.path().join(".glossa").exists(),
+            "извлечённый текст убранных папок обязан уйти сразу после прохода"
         );
     }
 
