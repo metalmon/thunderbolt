@@ -45,6 +45,19 @@ impl GlossaRunner {
         }
     }
 
+    /// Put glossa's type whitelist beside the index if it is not there.
+    ///
+    /// Per root, because `seed_if_absent` steps aside for a root carrying its own
+    /// `.ignore` and never overwrites one — both rules are glossa's.
+    fn seed_roots(&self) {
+        if let Err(why) = std::fs::create_dir_all(&self.state_base) {
+            tracing::warn!(target: "volt_file_search", why = %why, "state directory could not be created");
+        }
+        for root in &self.roots {
+            glossa::default_ignore::seed_if_absent(&root.path, &self.state_base);
+        }
+    }
+
     fn serving(&mut self) -> &Freshener {
         self.serving.get_or_insert_with(|| {
             Freshener::new(self.roots.clone(), &self.state_base).with_lock_timeout(LOCK_WAIT)
@@ -106,12 +119,7 @@ impl PassRunner for GlossaRunner {
         // Without it `*` drops nothing and an installer sitting in the corpus is read
         // as text. Per root, because `seed_if_absent` steps aside for a root carrying
         // its own `.ignore` and never overwrites one — both rules are glossa's.
-        if let Err(why) = std::fs::create_dir_all(&self.state_base) {
-            tracing::warn!(target: "volt_file_search", why = %why, "state directory could not be created");
-        }
-        for root in &self.roots {
-            glossa::default_ignore::seed_if_absent(&root.path, &self.state_base);
-        }
+        self.seed_roots();
         // The window belongs to the old root set; a new one needs its own instance.
         self.serving = None;
     }
@@ -120,6 +128,15 @@ impl PassRunner for GlossaRunner {
         if self.roots.is_empty() {
             return Response::Failed(String::from("no roots set"));
         }
+        // ⚠⚠ Seeded before EVERY pass, not only when the roots change. `seed_if_absent`
+        // is an existence check, so this costs nothing when the file is there — and it
+        // is the only placement that makes "no pass runs without the whitelist" true.
+        // The host caches the root set to keep the freshener alive, so `set_roots` can
+        // go a whole session without being called; delete the corpus in between and the
+        // ignore file goes with it. That is this defect in its third costume: first it
+        // was never seeded at all, then the reader could seed it from an older list,
+        // now the seeding could simply stop happening. The invariant belongs here.
+        self.seed_roots();
         let started = SystemTime::now();
         tracing::info!(
             target: "volt_file_search",
@@ -217,6 +234,24 @@ mod tests {
         assert!(runner.serving.is_some(), "the serving freshener is kept for the window");
         runner.set_roots(roots_of(&dir));
         assert!(runner.serving.is_none(), "a new root set gets its own instance");
+    }
+
+    #[test]
+    fn a_pass_reseeds_the_whitelist_after_the_corpus_is_deleted_under_it() {
+        // ⚠⚠ Turning the last folder off deletes `.glossa`, taking the ignore file
+        // with it. The host caches the root set to keep the freshener alive, so
+        // `set_roots` may never be called again — and a pass with no whitelist reads
+        // every file in the corpus as text. Seeding on each pass is what makes that
+        // impossible rather than merely unlikely.
+        let dir = corpus(1);
+        let state = tempfile::tempdir().expect("state");
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+        runner.set_roots(roots_of(&dir));
+        let ignore = state.path().join(".glossa").join("ignore");
+        assert!(ignore.exists(), "seeded on the first root set");
+        fs::remove_dir_all(state.path().join(".glossa")).expect("corpus deleted");
+        let _ = runner.freshen(false);
+        assert!(ignore.exists(), "a pass puts the whitelist back");
     }
 
     #[test]
