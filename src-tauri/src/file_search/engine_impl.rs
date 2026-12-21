@@ -338,6 +338,14 @@ impl Engine {
     /// How many documents of this label the index holds. One pass reports a
     /// single total for every root together, so a per-folder number has to be
     /// asked of the index — and the label is the first segment of every key.
+    /// How many CHUNKS the index holds — one tantivy document per chunk, which is
+    /// the unit glossa's cost scales with. Not the number of files: a single
+    /// generated `parser.c` once produced 29 484 of these.
+    #[cfg(test)]
+    pub fn chunk_count(&self) -> usize {
+        self.index.searcher().num_docs() as usize
+    }
+
     pub fn count_under(&self, label: &str) -> anyhow::Result<usize> {
         Ok(glossa::glob::glob_docs(&self.index, &format!("{label}/**"))?.len())
     }
