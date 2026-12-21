@@ -4,7 +4,7 @@
 
 //! Fork-owned (metalmon / Volt). The worker's loop: read a line, answer it, repeat.
 //!
-//! The pass itself is behind {@link PassRunner} so this loop can be driven by a pipe
+//! The pass itself is behind [`PassRunner`] so this loop can be driven by a pipe
 //! in a test without glossa, a temporary corpus or a second process. What the loop
 //! owes its caller is narrow and absolute: **every line gets exactly one answer**,
 //! including a line it cannot read.
@@ -26,7 +26,7 @@ pub trait PassRunner {
 /// Read a line, answer it, repeat — until `Shutdown` or the input closes.
 ///
 /// ⚠ Every branch answers. A request that cannot be read still gets a reply, under
-/// {@link UNREADABLE_ID}, because the only thing worse than a refusal is a caller
+/// [`UNREADABLE_ID`], because the only thing worse than a refusal is a caller
 /// left waiting on a worker that is alive and well and simply said nothing.
 pub fn run_worker(input: impl BufRead, mut output: impl Write, runner: &mut dyn PassRunner) -> anyhow::Result<()> {
     for line in input.lines() {

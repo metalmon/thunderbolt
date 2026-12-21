@@ -11,7 +11,9 @@ import { resolveThreadModel, type ThreadModelReads } from './selected-model'
 // files whenever the directory was run as a whole — and it hid the real problem
 // behind "Export named 'getDefaultModelForThread' not found", which names the one
 // export that WAS provided. The reads are injected instead.
-const getDefaultModelForThread = mock(async (_db?: unknown, _threadId?: string, _preferredId?: string) => ({ id: 'm1' }) as never)
+const getDefaultModelForThread = mock(
+  async (_db?: unknown, _threadId?: string, _preferredId?: string) => ({ id: 'm1' }) as never,
+)
 const getSelectedModel = mock(async (_db?: unknown, _preferredId?: string) => ({ id: 'selected' }) as never)
 const reads = { getDefaultModelForThread, getSelectedModel } as unknown as ThreadModelReads
 
