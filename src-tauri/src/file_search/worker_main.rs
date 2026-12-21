@@ -84,11 +84,31 @@ pub fn worker_mode(args: impl Iterator<Item = String>) -> std::process::ExitCode
     let input = std::io::BufReader::new(std::io::stdin());
     match run_worker(input, std::io::stdout(), &mut runner) {
         Ok(()) => std::process::ExitCode::SUCCESS,
+        // ⚠⚠ Закрытая труба — ЭТО НОРМАЛЬНЫЙ КОНЕЦ, а не сбой: значит окно ушло раньше,
+        // чем мы успели ответить, и сообщать больше некому. На живом приложении это
+        // писалось ERROR'ом сразу после успешной пересборки и читалось как поломка
+        // (`os error 232`, «Идет закрытие канала»). Шум в журнале — то, из-за чего
+        // пропускают настоящие ошибки.
+        Err(why) if pipe_is_closed(&why) => {
+            tracing::info!(target: "volt_file_search", "окно закрылось — рабочий выходит");
+            std::process::ExitCode::SUCCESS
+        }
         Err(why) => {
             tracing::error!(target: "volt_file_search", why = %why, "worker loop ended badly");
             std::process::ExitCode::FAILURE
         }
     }
+}
+
+/// Упала ли запись из-за того, что читателя больше нет.
+///
+/// `BrokenPipe` — портативный случай; Windows добавляет свой `ERROR_NO_DATA` (232),
+/// который в `std::io::ErrorKind` не отображается и приходит как `Uncategorized`.
+fn pipe_is_closed(why: &anyhow::Error) -> bool {
+    const ERROR_NO_DATA: i32 = 232;
+    why.chain()
+        .filter_map(|cause| cause.downcast_ref::<std::io::Error>())
+        .any(|io| io.kind() == std::io::ErrorKind::BrokenPipe || io.raw_os_error() == Some(ERROR_NO_DATA))
 }
 
 /// `None` means "answered, and the loop is over" — only `Shutdown` says that.
