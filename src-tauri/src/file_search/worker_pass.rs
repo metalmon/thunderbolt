@@ -98,6 +98,10 @@ impl GlossaRunner {
                 tracing::debug!(target: "volt_file_search", elapsed_ms, budgeted, "pass skipped by the window");
                 Response::Busy
             }
+            Outcome::Contended => {
+                tracing::info!(target: "volt_file_search", elapsed_ms, budgeted, "a peer held the index lock");
+                Response::Contended
+            }
             Outcome::Failed(why) => {
                 tracing::warn!(target: "volt_file_search", elapsed_ms, budgeted, why = %why, "pass failed");
                 Response::Failed(why.to_string())
