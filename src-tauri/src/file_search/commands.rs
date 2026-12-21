@@ -196,6 +196,62 @@ mod tests {
     use super::*;
 
 
+    /// Замер для glossa: сколько кусков и сколько текста на кусок.
+    ///
+    /// Они просили именно эту пару: на документных корпусах отношение графа к
+    /// индексу около 1, у нас было 9,7 — и если дело в числе кусков, оно должно
+    /// ходить за ним. Заодно снимает их же проверку № 1: что `search` и `read` отвечают
+    /// в сборке БЕЗ графа — у них это падало до `b4f7ceba`.
+    ///
+    /// Запуск: cargo test --lib chunks_per_corpus -- --ignored --nocapture
+    #[test]
+    #[ignore = "замер, не проверка: пишет на диск и печатает числа"]
+    fn chunks_per_corpus_and_text_per_chunk() {
+        let corpus = tempfile::tempdir().unwrap();
+        let mut text_bytes = 0usize;
+        for n in 0..400 {
+            let body = format!(
+                "# Документ {n}
+
+Перемычка опирается на закладную деталь.                  Расчёт по сечению {n} выполнен с коэффициентом надёжности.                  Нагрузка собрана по грузовой площади.
+
+                 ## Раздел два
+
+Перпендикулярность граней проверяется шаблоном.
+"
+            );
+            text_bytes += body.len();
+            std::fs::write(corpus.path().join(format!("doc-{n}.md")), body).unwrap();
+        }
+
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::for_tests(state.path().to_path_buf());
+        search.add(corpus.path(), None).unwrap();
+        search.refresh_now().unwrap();
+
+        let base = state.path().join(".glossa");
+        let index = dir_bytes(&base.join("index"));
+        let graph = base.join("graph.sqlite");
+
+        let folders = search.folders();
+        let documents: usize = folders.iter().filter_map(|f| f.documents).sum();
+        let chunks = search
+            .with_engine_for_measurement(|engine| Ok(engine.chunk_count()))
+            .unwrap();
+
+        // Их проверка № 1, на живом вызове, а не по рассуждению.
+        let found = search.query("search", "перемычка").unwrap();
+        println!("файлов: 400, документов в индексе: {documents}");
+        println!("кусков (tantivy docs): {chunks}");
+        println!("текста всего: {text_bytes} байт");
+        println!("текста на кусок: {:.0} байт", text_bytes as f64 / chunks.max(1) as f64);
+        println!("index/: {index} байт, на кусок: {:.0} байт", index as f64 / chunks.max(1) as f64);
+        println!("graph.sqlite существует: {}", graph.exists());
+        println!("search ответил: {} символов", found.chars().count());
+        assert!(!graph.exists(), "сборка без графа не создаёт файл");
+        assert!(found.len() > 40, "search отвечает содержательно: {found}");
+    }
+
     /// Замер: во сколько раз граф тяжелее индекса, который он описывает.
     ///
     /// Поставлен, чтобы не отправлять в glossa цифру, не убедившись, что она про ЕЁ

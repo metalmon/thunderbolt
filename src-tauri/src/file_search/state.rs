@@ -748,6 +748,12 @@ impl FileSearch {
     /// was measured false: the index keeps the folder's documents and glossa answers out
     /// of the index. `label_filter` is what silences it. The index itself is on disk, so
     /// opening per call is cheap either way.
+    /// The engine, for a measurement probe. Tests only.
+    #[cfg(test)]
+    pub fn with_engine_for_measurement<T>(&self, run: impl FnOnce(&Engine) -> Result<T, String>) -> Result<T, String> {
+        self.with_engine(run)
+    }
+
     fn with_engine<T>(&self, run: impl FnOnce(&Engine) -> Result<T, String>) -> Result<T, String> {
         let folders = self.enabled_folders();
         if folders.is_empty() {
