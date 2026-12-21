@@ -73,6 +73,46 @@ pub fn file_search_add(
     Ok(view)
 }
 
+/// Сверить индекс с диском по СОДЕРЖИМОМУ и ответить СРАЗУ.
+///
+/// ⚠⚠ Не `refresh_now`. Тот ведёт в `freshen_blocking_at`, то есть за затвор карты
+/// времён правки КАТАЛОГОВ, который правки файла «на месте» не видит вовсе —
+/// словами glossa, «an in-place content edit does not» (`store.rs:1790`). Инструмент
+/// поверх `refresh_now` отвечал бы «готово», не сделав ничего.
+///
+/// ⚠ Ответ сразу, работа фоном — тот же образец, что у `file_search_add`. Своего
+/// длинного пути сверка не заводит: без пути она режим следующего прохода,
+/// с путём — один ограниченный вызов. Длинный путь в процессе РОВНО ОДИН.
+#[tauri::command]
+pub fn file_search_index(
+    search: State<'_, FileSearchState>,
+    path: Option<String>,
+) -> Result<String, String> {
+    let state = search.inner().clone();
+    match path {
+        None => {
+            state.request_sweep()?;
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(why) = state.refresh_now() {
+                    tracing::warn!(target: "volt_file_search", why = %why, "сверка по содержимому не состоялась");
+                }
+            });
+            Ok(String::from(
+                "Сверка запущена. Повторите поиск через несколько секунд.",
+            ))
+        }
+        Some(wanted) => {
+            let reported = wanted.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(why) = state.reindex_document(wanted) {
+                    tracing::warn!(target: "volt_file_search", why = %why, "документ не переиндексирован");
+                }
+            });
+            Ok(format!("Переиндексация запущена: {reported}"))
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn file_search_remove(
     search: State<'_, FileSearchState>,

@@ -17,15 +17,35 @@ const byName = (name: string) => {
 }
 
 describe('createFileSearchTools', () => {
-  it('объявляет ровно пять инструментов и ни одного графового', () => {
+  it('объявляет ровно семь инструментов и ни одного графового', () => {
     expect(createFileSearchTools().map((tool) => tool.name)).toEqual([
       'files_search',
       'files_read',
       'files_grep',
       'files_glob',
       'files_find',
+      'files_index',
       'files_source',
     ])
+  })
+
+  it('files_index без пути сверяет всё, с путём — один документ', async () => {
+    const invoke = spyOn(core, 'invoke').mockResolvedValue('Сверка запущена.')
+
+    await byName('files_index').execute({})
+    expect(invoke).toHaveBeenCalledWith('file_search_index', { path: undefined })
+
+    await byName('files_index').execute({ path: 'Записки/договор.docx' })
+    expect(invoke).toHaveBeenCalledWith('file_search_index', { path: 'Записки/договор.docx' })
+  })
+
+  it('files_index отвечает модели текстом, а не бросает', async () => {
+    // ⚠ Бросок оборвал бы ход из-за того, что папки выключили между делом.
+    spyOn(core, 'invoke').mockRejectedValue(new Error('папки для поиска не добавлены'))
+
+    const answer = await byName('files_index').execute({})
+
+    expect(answer).toBe('папки для поиска не добавлены')
   })
 
   it('files_find ищет по имени, расширению и свежести, не читая содержимое', async () => {

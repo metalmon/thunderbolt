@@ -21,6 +21,8 @@ pub trait PassRunner {
     fn set_roots(&mut self, roots: Vec<WireRoot>);
     /// Run one pass. `budgeted` is glossa's distinction, carried through verbatim.
     fn freshen(&mut self, budgeted: bool) -> Response;
+    /// Сверить с диском по содержимому. `None` — вся база, иначе один документ.
+    fn reindex(&mut self, path: Option<String>) -> Response;
 }
 
 /// Read a line, answer it, repeat — until `Shutdown` or the input closes.
@@ -93,6 +95,7 @@ pub fn worker_mode(args: impl Iterator<Item = String>) -> std::process::ExitCode
 fn handle(request: Request, runner: &mut dyn PassRunner) -> Option<Response> {
     match request {
         Request::Freshen { budgeted } => Some(runner.freshen(budgeted)),
+        Request::Reindex { path } => Some(runner.reindex(path)),
         Request::SetRoots(roots) => {
             runner.set_roots(roots);
             Some(Response::Acknowledged)
@@ -114,6 +117,7 @@ mod tests {
         roots: Vec<WireRoot>,
         budgeted_calls: usize,
         unbudgeted_calls: usize,
+        sweeps: Vec<Option<String>>,
     }
 
     impl PassRunner for Spy {
@@ -127,6 +131,15 @@ mod tests {
             } else {
                 self.unbudgeted_calls += 1;
             }
+            Response::Done(PassSummary {
+                documents: self.roots.len(),
+                did_work: true,
+                unreadable: Vec::new(),
+            })
+        }
+
+        fn reindex(&mut self, path: Option<String>) -> Response {
+            self.sweeps.push(path);
             Response::Done(PassSummary {
                 documents: self.roots.len(),
                 did_work: true,
@@ -185,6 +198,30 @@ mod tests {
         ]);
         assert_eq!(spy.budgeted_calls, 1);
         assert_eq!(spy.unbudgeted_calls, 1);
+    }
+
+    #[test]
+    fn a_sweep_is_a_different_call_from_a_pass_and_carries_its_path() {
+        // ⚠⚠ Смысл всего замысла: сверка по содержимому — НЕ вариант `Freshen`.
+        // `Freshen` ходит за затвором дирсига, который правку файла «на месте» не видит
+        // вовсе; если одно выродится в другое, инструмент станет отвечать «готово»,
+        // не сделав ничего — первая антицель спеки.
+        let (answers, spy) = drive(&[
+            line(1, Request::Reindex { path: None }),
+            line(2, Request::Reindex { path: Some(String::from("Записки/договор.docx")) }),
+            line(3, Request::Shutdown),
+        ]);
+        // Три, а не два: `Shutdown` тоже отвечает — инвариант «каждая строка получает
+        // ровно один ответ» держится и на нём. Первое утверждение этого теста ждало
+        // двух и было неверным; поправлено утверждение, а не протокол.
+        assert_eq!(answers.len(), 3, "каждая строка получает ответ, включая Shutdown");
+        assert_eq!(spy.budgeted_calls, 0, "сверка не есть бюджетный проход");
+        assert_eq!(spy.unbudgeted_calls, 0, "и не есть небюджетный — это третий вызов");
+        assert_eq!(
+            spy.sweeps,
+            vec![None, Some(String::from("Записки/договор.docx"))],
+            "путь доезжает до рабочего целиком, включая кириллицу"
+        );
     }
 
     #[test]

@@ -33,6 +33,13 @@ pub enum Request {
     Freshen { budgeted: bool },
     /// Replace the root set. The worker rebuilds its `Freshener` around it.
     SetRoots(Vec<WireRoot>),
+    /// Сверить индекс с диском ПО СОДЕРЖИМОМУ, а не по временам правки каталогов.
+    ///
+    /// ⚠⚠ Это другая работа, чем `Freshen`, а не её вариант: тот ходит за затвором
+    /// дирсига (`store.rs:3711`), который правку файла «на месте» не видит вовсе —
+    /// по словам самой glossa, «an in-place content edit does not» двигать время
+    /// правки каталога. `path` — один названный документ; `None` — вся база.
+    Reindex { path: Option<String> },
     /// Leave the loop. The host also drops the child, but asking first lets a pass
     /// in flight release glossa's index lock instead of dying under it.
     Shutdown,

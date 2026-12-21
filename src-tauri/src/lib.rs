@@ -7,14 +7,19 @@
 // Fork: file search over the user's own folders (glossa linked in). Behind a feature
 // so the mobile targets, which have no folders to search, carry none of its tree.
 pub mod cli_installer;
+pub mod cli_path;
 #[allow(dead_code)]
 pub mod commands;
 #[cfg(desktop)]
 pub mod file_search;
+pub mod fork_boot_log;
+pub mod fork_main_window;
+pub mod fork_page_fetch;
 pub mod oauth_server;
 pub mod platform_utils;
 #[cfg(any(target_os = "linux", test))]
 mod preview_guard;
+pub mod sandbox;
 #[cfg(desktop)]
 mod tray;
 #[cfg(any(target_os = "macos", target_os = "ios", test))]
@@ -49,6 +54,9 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        // Fork: native "Save As" dialog for the document-chip "Download and open"
+        // action (see src/fork/documents/file-actions.ts).
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_haptics::init())
@@ -56,6 +64,11 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_passkey::init())
         .plugin(platform_utils::init())
+        // Sandboxed-content host: dedicated `sandbox:` origin that serves agent /
+        // MCP-app HTML with its OWN CSP header, so it doesn't inherit the app's
+        // strict CSP (see sandbox.rs). State holds the id→content map.
+        .manage(sandbox::SandboxStore::default())
+        .register_uri_scheme_protocol("sandbox", sandbox::protocol_handler)
         .invoke_handler(tauri::generate_handler![
             commands::show_main_window,
             commands::hide_main_window,
@@ -67,6 +80,9 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             commands::install_thunderbolt_cli,
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             webview_recovery::native::retry_webview_after_crash,
+            fork_boot_log::fork_boot_log,
+            sandbox::store_sandbox_content,
+            sandbox::revoke_sandbox_content,
             #[cfg(desktop)]
             file_search::commands::file_search_folders,
             #[cfg(desktop)]
@@ -85,10 +101,19 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             file_search::commands::file_search_rename,
             #[cfg(desktop)]
             file_search::commands::file_search_find,
+            file_search::commands::file_search_index,
             #[cfg(desktop)]
             file_search::commands::file_search_source,
             #[cfg(desktop)]
             file_search::commands::file_search_pick_folder,
+            fork_page_fetch::fork_resolve_host,
+            fork_page_fetch::fork_fetch_pinned,
+            commands::add_cli_dir_to_path,
+            commands::cli_path_target,
+            fork_boot_log::fork_boot_log,
+            sandbox::store_sandbox_content,
+            sandbox::revoke_sandbox_content,
+            commands::save_document_as,
         ]);
 
     #[cfg(debug_assertions)]
@@ -129,6 +154,8 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
     // startup work is cfg'd inside this single closure, and
     // `the_app_is_built_with_exactly_one_setup_closure` holds that line.
     builder = builder.setup(|_app| {
+        fork_main_window::create(_app.handle())?;
+
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         if let Some(window) = _app.get_webview_window("main") {
             let _ = window.set_decorations(false);
