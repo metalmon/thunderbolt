@@ -10,6 +10,7 @@ import { supportsKeyStoreLock, withKeyStoreLock, type KeyStoreLock } from '@/cry
 import { invalidateEncryptionOperations } from '@/crypto/key-storage-lifetime'
 import { clearActiveLocale } from '@/i18n/active-locale'
 import { clearAuthToken, clearDeviceId, clearUserCacheSecret, invalidateAuthRequests } from '@/lib/auth-token'
+import { forgetFileSearchEverything } from '@/fork/file-search/forget-everything'
 import { resetAppDir } from '@/lib/fs'
 import { clearIdentityScopedMemory } from '@/lib/identity-memory'
 import { clearCachedSession } from '@/lib/session-cache'
@@ -114,6 +115,15 @@ const clearLocalDataLocked = async (
       await resetAppDir()
     } catch (error) {
       report(new Error('Failed to reset app directory', { cause: error }))
+    }
+
+    // Fork: the file-search state is a directory on disk written by Rust, not
+    // webview storage, so `resetAppDir` never reached it and the extracted text
+    // of every indexed document survived "delete all data".
+    try {
+      await forgetFileSearchEverything()
+    } catch (error) {
+      report(new Error('Failed to clear file search', { cause: error }))
     }
 
     // Reset local settings to defaults (previously these lived in the DB and were deleted with it)
