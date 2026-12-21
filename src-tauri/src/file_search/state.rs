@@ -748,6 +748,7 @@ impl FileSearch {
         self.with_engine(|engine| {
             engine
                 .find(pattern.as_deref(), &extensions, changed_within.as_deref())
+                .map(within_budget)
                 .map_err(|error| error.to_string())
         })
     }
@@ -764,6 +765,15 @@ impl FileSearch {
         self.with_engine(|engine| {
             engine
                 .read(reference, page_image)
+                // ⚠⚠ The cap belongs on EVERY path that hands the model text, not on the
+                // one that happened to be fixed first. It went onto `query` alone, and
+                // review found `read` and `find` walking straight past it — the fourth
+                // time in this delivery that an invariant was attached to a caller
+                // instead of to the thing it guards. One chunk can be a whole file.
+                .map(|out| ReadOut {
+                    text: within_budget(out.text),
+                    ..out
+                })
                 .map_err(|error| error.to_string())
         })
     }
@@ -941,6 +951,34 @@ mod worker_routing_tests {
         assert!(cut.contains("Ответ обрезан"), "and it says it was cut");
         // Cut on a character boundary: Cyrillic is two bytes, so a byte cut would split one.
         assert!(cut.is_char_boundary(0) && std::str::from_utf8(cut.as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn every_model_facing_path_is_capped_not_just_the_first_one_fixed() {
+        // ⚠⚠ What failed here was PLACEMENT, not cutting: the cap went onto `query`
+        // while `read` and `find` handed the model text straight past it — the fourth
+        // time in this delivery an invariant was attached to a caller instead of to the
+        // thing it guards. `read` and `find` need a real index holding an oversized
+        // chunk to drive, which this suite cannot build, so the placement is read.
+        //
+        // ⚠ The first version of this test was VACUOUS: it took a fixed 2400-character
+        // window from each function, and `find` is short enough that its window spilled
+        // into `read` — so deleting the cap from `find` still passed. Each body now ends
+        // where the next one begins, and removing any single cap was watched to fail.
+        let source = include_str!("state.rs");
+        let body_of = |needle: &str| -> &str {
+            let at = source.find(needle).unwrap_or_else(|| panic!("{needle} exists"));
+            let rest = &source[at + needle.len()..];
+            let end = rest.find("
+    pub fn ").unwrap_or(rest.len());
+            &rest[..end]
+        };
+        for name in ["fn query(", "pub fn read(", "pub fn find("] {
+            assert!(
+                body_of(name).contains("within_budget"),
+                "{name} hands the model text and must be capped"
+            );
+        }
     }
 
     #[test]
