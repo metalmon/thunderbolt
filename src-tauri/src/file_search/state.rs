@@ -411,12 +411,21 @@ impl FileSearch {
     /// no walk reached as removed — and with nothing left to walk there is no
     /// pass to run, so the index is deleted outright rather than left holding
     /// the extracted text of folders the user has taken away.
-    /// Reconcile the index with the folders as they now stand.
     fn forget(&self) -> Result<(), String> {
         if !self.enabled_folders().is_empty() {
             return self.refresh_now();
         }
-        let removed = self.delete_corpus();
+        // ⚠ The worker goes BEFORE the delete, and unconditionally — not inside it. With
+        // no folders left there is nothing for it to do, so an installation that is back
+        // to how it shipped runs no second process either. Leaving the stop to
+        // `delete_corpus` missed the case that has no corpus to delete: a folder added
+        // and switched off again before its first pass ever finished left a worker
+        // running for the rest of the session with an empty root set.
+        let removed = if self.stop_pass_source() {
+            self.delete_corpus()
+        } else {
+            Err(String::from("идёт проход по папкам — индекс будет удалён при следующем запуске"))
+        };
         self.documents.lock().unwrap().clear();
         *self.updated_at.lock().unwrap() = None;
         self.unreadable.lock().unwrap().clear();
@@ -459,10 +468,10 @@ impl FileSearch {
         //
         // Leaving it is not for ever any more either: the generation is not advanced, so
         // the next pass or toggle comes back for it.
-        // The holder is our OWN worker, so ask it to leave rather than waiting it out or
-        // deleting under it. It restarts on the next pass; a first collection can run a
-        // minute, and no wait a person will sit through outlasts that.
-        self.stop_pass_source();
+        // The holder our own worker could be is already gone: `forget` stops it before
+        // calling this, which is the only reason a ten-second wait is enough. Anyone
+        // still holding it is a SECOND application instance, and that one is not ours to
+        // evict.
         let Some(_guard) = self.take_index_lock() else {
             return Err(String::from("индекс занят другим процессом"));
         };
@@ -582,13 +591,47 @@ impl FileSearch {
         *self.pass_source.lock().unwrap() = Some(source);
     }
 
-    /// Ask the worker to leave, so the index directory is nobody's.
-    fn stop_pass_source(&self) {
-        if let Some(source) = self.pass_source.lock().unwrap().as_ref() {
+    /// Ask the worker to leave, so the index directory is nobody's. `false` when a pass
+    /// was in flight and it is therefore still there.
+    ///
+    /// ⚠⚠ `try_lock`, for the same reason the serving path uses it: `ask_for_pass` holds
+    /// this mutex for the WHOLE of a collecting pass, which runs to convergence — an hour
+    /// on a large folder. Waiting here would freeze the folder switch for exactly that
+    /// long, which from the outside is the application hanging on a click. The honest
+    /// answer is to report that the worker stayed: the corpus then survives this attempt,
+    /// `delete_corpus` refuses rather than deleting under it, and the next start-up
+    /// collects the debris (`discard_corpus_if_unused`).
+    fn stop_pass_source(&self) -> bool {
+        let Ok(guard) = self.pass_source.try_lock() else {
+            return false;
+        };
+        if let Some(source) = guard.as_ref() {
             source.stop();
         }
         // The worker held the roots; a restarted one must be told again.
         *self.pushed_roots.lock().unwrap() = None;
+        true
+    }
+
+    /// Delete a corpus no folder is left to search. Called at start-up, before the worker
+    /// exists.
+    ///
+    /// ⚠ This is the other half of `forget`'s refusal to fail. `forget` advances the
+    /// generation whether or not the delete succeeded — it must, or a lost race leaves the
+    /// indexing line lit for ever with nothing to index — so a delete that loses to a pass
+    /// in flight leaves the extracted text of folders the user has TAKEN AWAY on disk, and
+    /// nothing comes back for it: `forget` is reached only from `remove` and the switch.
+    /// Start-up is where it is collected, and the only moment the delete is certain to
+    /// win: no worker has been started yet, so nobody holds the index lock.
+    pub fn discard_corpus_if_unused(&self) {
+        if !self.enabled_folders().is_empty() || !self.state_base.join(".glossa").exists() {
+            return;
+        }
+        if let Err(why) = self.forget() {
+            tracing::warn!(target: "volt_file_search", why = %why, "an unused index could not be deleted");
+        } else {
+            tracing::info!(target: "volt_file_search", "deleted an index no folder was left to search");
+        }
     }
 
     /// Ask the worker for one pass.
@@ -1175,6 +1218,74 @@ mod worker_routing_tests {
             *search.indexed.lock().unwrap(),
             *search.generation.lock().unwrap(),
             "with nothing left to index the state is caught up, not perpetually behind"
+        );
+    }
+
+    #[test]
+    fn switching_the_last_folder_off_during_a_pass_does_not_wait_for_the_pass() {
+        // ⚠⚠ Found by review, and it is the hang this whole delivery exists to remove,
+        // rebuilt one level up: `ask_for_pass` holds the pass-source mutex for the WHOLE
+        // of a collecting pass — an hour on a large folder — so a `stop` that waited for
+        // it would freeze the folder switch for exactly that long. From the outside that
+        // is the application hanging on a click. A pass in flight means the index stays
+        // for now; start-up collects it.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        let folder = search.add(dir.path(), None).expect("folder added");
+        std::fs::create_dir_all(state.path().join(".glossa")).expect("corpus directory");
+        // ⚠ On a thread with a deadline: a regression here HANGS rather than failing,
+        // and a wedged suite has to be read off the process list.
+        let search = std::sync::Arc::new(search);
+        let held = search.pass_source.lock().unwrap();
+        let (tell, hear) = std::sync::mpsc::channel();
+        let switching = std::sync::Arc::clone(&search);
+        std::thread::spawn(move || {
+            let _ = tell.send(switching.set_enabled(&folder.label, false));
+        });
+        let answered = hear.recv_timeout(std::time::Duration::from_secs(10));
+        drop(held);
+        let outcome = answered.expect("the switch must not wait for the pass — it timed out");
+        assert!(
+            outcome.is_err_and(|why| why.contains("следующем запуске")),
+            "and it says the index goes at the next start-up rather than pretending it is gone"
+        );
+        assert!(
+            state.path().join(".glossa").exists(),
+            "deleting under a running pass is what broke the index in the first place"
+        );
+    }
+
+    #[test]
+    fn start_up_deletes_an_index_no_folder_is_left_to_search() {
+        // The other half of the test above, and of `forget`'s refusal to fail: the
+        // generation is advanced whether or not the delete won, so nothing else ever
+        // comes back for the debris — `forget` is reached only from `remove` and the
+        // switch. Start-up is where it is collected, and the one moment the delete is
+        // certain to win: no worker has been started yet.
+        let state = tempfile::tempdir().expect("state");
+        std::fs::create_dir_all(state.path().join(".glossa")).expect("corpus directory");
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.discard_corpus_if_unused();
+        assert!(
+            !state.path().join(".glossa").exists(),
+            "an index with no folder left to search is deleted at start-up"
+        );
+    }
+
+    #[test]
+    fn start_up_keeps_an_index_that_still_has_folders() {
+        // Proving the sweep above is a sweep and not a wipe.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.add(dir.path(), None).expect("folder added");
+        std::fs::create_dir_all(state.path().join(".glossa")).expect("corpus directory");
+        search.discard_corpus_if_unused();
+        assert!(
+            state.path().join(".glossa").exists(),
+            "an index whose folders are still configured must survive start-up"
         );
     }
 }
