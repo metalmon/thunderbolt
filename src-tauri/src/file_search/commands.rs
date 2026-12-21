@@ -38,7 +38,33 @@ pub fn state_for(app_data: PathBuf) -> FileSearchState {
     state.attach_pass_source(Box::new(super::worker_host::WorkerPassSource::new(
         state.state_base().to_path_buf(),
     )));
-    Arc::new(state)
+    let state = Arc::new(state);
+    // ⚠⚠ Отставшую схему индекса не чинит НИЧТО, кроме полного обхода, а пока она
+    // отстала, выдача читается по новым правилам разбора из старых байтов — та самая
+    // невнятная огромная выдача после подъёма пина, которую мы уже ловили руками.
+    // Человеку знать об этом неоткуда, поэтому пересборку заводит старт, а не его догадливость.
+    //
+    // ⚠ Расписание проходов — наша половина границы с glossa, так что это не обход
+    // их решения, а его использование: миграцию делает их же вызов, без флага `force`.
+    if state.schema_is_stale() {
+        match state.request_sweep() {
+            Ok(()) => {
+                tracing::warn!(
+                    target: "volt_file_search",
+                    "схема индекса отстала — на старте запущена пересборка"
+                );
+                let rebuilding = state.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    if let Err(why) = rebuilding.refresh_now() {
+                        tracing::error!(target: "volt_file_search", why = %why, "пересборка по отставшей схеме не состоялась");
+                    }
+                });
+            }
+            // Папок нет — чинить нечего, и это не ошибка.
+            Err(why) => tracing::info!(target: "volt_file_search", why = %why, "пересборка на старте не заведена"),
+        }
+    }
+    state
 }
 
 #[tauri::command]
