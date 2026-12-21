@@ -5,6 +5,12 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-fn main() {
-    thunderbolt_lib::run()
+fn main() -> std::process::ExitCode {
+    // Fork seam: the same binary, started with a flag, is the indexing worker. One
+    // branch and one call; everything it does lives in `file_search::worker_main`.
+    if thunderbolt_lib::file_search::worker_host::is_worker_invocation(std::env::args()) {
+        return thunderbolt_lib::file_search::worker_main::worker_mode(std::env::args());
+    }
+    thunderbolt_lib::run();
+    std::process::ExitCode::SUCCESS
 }
