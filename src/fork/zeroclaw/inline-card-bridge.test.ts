@@ -37,6 +37,7 @@ import { resolve } from 'node:path'
 // Caught by review after exactly that: the failing run had been proved from the root.
 const read = (name: string) => readFileSync(resolve(import.meta.dirname, '../../components/chat/', name), 'utf8')
 const card = read('inline-artifact-card.tsx')
+const renderHtmlTool = readFileSync(resolve(import.meta.dirname, '../../artifacts/render-html-tool.ts'), 'utf8')
 const part = read('artifact-message-part.tsx')
 
 /** The frame element as the card writes it, whatever else is in the file. */
@@ -66,5 +67,24 @@ describe('a transcript artifact reaches the canvas host', () => {
     // The id IS the tool-call id: `resolveActiveCanvasRef` matches a render_html part on
     // `part.toolCallId`, so any other value resolves to no canvas and rejects every call.
     expect(part).toContain('const artifactId = part.toolCallId')
+  })
+})
+
+describe('the model is told the page can talk back', () => {
+  // ⚠⚠ The tool description is what the model reads BEFORE any skill, and it used to
+  // say only that the page runs offline with fetch and XHR blocked. That is true about
+  // the NETWORK and silent about the bridge, and the conclusion a model draws from it
+  // is the one it actually drew in the field: "the artifact cannot send data back to
+  // me, it is a sandbox with no network". A channel nothing mentions is a channel
+  // nobody uses, so the description names both calls.
+  it('names sendPrompt and callTool in the html parameter description', () => {
+    expect(renderHtmlTool).toContain('window.mcpApp.sendPrompt(text)')
+    expect(renderHtmlTool).toContain('window.mcpApp.callTool(name, args)')
+  })
+
+  // The same paragraph still has to tell the truth about the network, or a model goes
+  // looking for a CDN.
+  it('still says the page has no network access', () => {
+    expect(renderHtmlTool).toContain('no network access')
   })
 })
