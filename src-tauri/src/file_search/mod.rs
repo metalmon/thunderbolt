@@ -13,4 +13,5 @@ pub mod logging;
 mod engine_impl;
 mod state;
 pub mod worker_main;
+pub mod worker_priority;
 pub mod worker_wire;
