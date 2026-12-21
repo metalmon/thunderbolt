@@ -69,6 +69,7 @@ const displayNames: Record<string, ReturnType<typeof msg>> = {
   files_grep: msg`Search text`,
   files_glob: msg`Find documents`,
   files_find: msg`Find by name`,
+  files_index: msg`Refresh the index`,
   files_source: msg`Fetch document`,
   // Built-ins that were falling through to the English title-caser: the step
   // list showed "Read Memory" and "Save Memory" in a Russian conversation.
