@@ -54,6 +54,11 @@ pub struct PassSummary {
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum Response {
     Done(PassSummary),
+    /// The request was carried out and there is nothing to report — `SetRoots` and
+    /// `Shutdown`. ⚠ Deliberately NOT a `Done` of zeros: that shape reads as "a pass
+    /// ran and found nothing", and a reply whose shape says something false is the
+    /// kind of lie nobody notices until it is quoted back as a measurement.
+    Acknowledged,
     /// A pass was already running; glossa answers the same zeros for "already
     /// fresh" and "a peer held the lock", so the host must not read this as work.
     Busy,
