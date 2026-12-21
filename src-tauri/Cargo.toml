@@ -100,10 +100,16 @@ base64 = "0.22.1"
 # Sets com.apple.quarantine on downloads (platform_utils::save_to_downloads). Already in the lock via tar.
 [target.'cfg(target_os = "macos")'.dependencies]
 xattr = "1.6.1"
+# Fork: throttling the indexing worker's disk priority (setiopolicy_np).
+# Already in the lock as a transitive dep.
+libc = "0.2"
 
 # Reads the file manager's clipboard entry (platform_utils::copied_files). Already in the lock via tauri.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18.2"
+# Fork: the indexing worker yields the processor (setpriority) and, the part that
+# actually matters for a pass, the disk (ioprio_set — no libc wrapper, raw syscall).
+libc = "0.2"
 
 # Fork: writing the user's persistent PATH for the one-click CLI install.
 # ⚠ NOT `setx`: it truncates the value at 1024 characters, so appending to an
@@ -111,7 +117,7 @@ gtk = "0.18.2"
 # non-destructive way to do this. Already in the lock as a transitive dep.
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg = "0.55"
-windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2-ui-kit = { version = "0.3.2", features = ["UIApplication", "UIWindow", "UIView", "UIInterface", "UIScene", "UIWindowScene"] }
