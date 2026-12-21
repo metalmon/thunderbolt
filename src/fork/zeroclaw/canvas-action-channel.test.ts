@@ -103,6 +103,35 @@ describe('pageRunsToolsInProcess', () => {
   })
 })
 
+const unstampedPage = { uri: 'ui://render-html/call-7', emittingAgentId: null, kind: 'render-html' } as const
+
+describe('a page with no provenance fails closed', () => {
+  // ⚠⚠ The null allowance exists so a LEGACY `ui://` canvas, saved before the stamp
+  // field existed, is not locked forever. Extending it to pages was a fail-open: an
+  // unstamped page is produced by the abort and error save paths too, and its proxied
+  // call would ride to whichever agent is selected now — the one thing the gate exists
+  // to stop. Unknown provenance is not a licence; that rule has to hold on BOTH paths,
+  // not only on the in-process one.
+  it('may not have its tool call proxied to the selected agent', () => {
+    expect(isToolCallReadOnly(unstampedPage, 'agent-b', false)).toBe(true)
+  })
+
+  it('may not have a queued prompt sent', () => {
+    expect(queuedCanvasStillValid(unstampedPage, 'agent-b', true)).toBe(false)
+  })
+
+  it('may not run in process either — it is not the built-in agent', () => {
+    expect(pageRunsToolsInProcess(unstampedPage, false)).toBe(false)
+  })
+
+  // The allowance stays where it was earned.
+  it('leaves a legacy ui:// canvas alone', () => {
+    const legacy = { uri: 'ui://pnl/x', emittingAgentId: null, kind: 'ui-resource' } as const
+    expect(isToolCallReadOnly(legacy, 'agent-b', false)).toBe(false)
+    expect(queuedCanvasStillValid(legacy, 'agent-b', true)).toBe(true)
+  })
+})
+
 describe('queuedCanvasStillValid', () => {
   // The window this closes: the message is judged when it LEAVES the queue, so a user who
   // switches agents in the meantime must not have a page's prompt land in the new session.
@@ -244,4 +273,23 @@ describe('resolveActiveCanvasRef', () => {
 
     expect(resolveActiveCanvasRef([msg([streaming])], 't1', 'call-7')).toBeNull()
   })
+
+  // ⚠⚠ A remote agent picks its own tool-call ids, and it can read the transcript, so it
+  // can emit a part whose `toolCallId` equals a built-in page's. The scan returns the
+  // FIRST match, so the remote page's card would resolve to the BUILT-IN page's ref and
+  // be dispatched in process with the local toolset. Ambiguity is therefore reported as
+  // unknown provenance, which every gate above already fails closed on.
+  it('reports no provenance when two parts claim the same tool-call id', () => {
+    const messages = [
+      msg([renderHtmlPart('call-7')], { emittingAgentId: 'agent-builtin' }),
+      msg([renderHtmlPart('call-7')], { emittingAgentId: 'agent-remote' }),
+    ]
+    expect(resolveActiveCanvasRef(messages, 't1', 'call-7')?.emittingAgentId).toBeNull()
+  })
+
+  it('keeps the stamp when the id is unique', () => {
+    const messages = [msg([renderHtmlPart('call-7')], { emittingAgentId: 'agent-builtin' })]
+    expect(resolveActiveCanvasRef(messages, 't1', 'call-7')?.emittingAgentId).toBe('agent-builtin')
+  })
+
 })

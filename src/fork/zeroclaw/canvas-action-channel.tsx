@@ -157,10 +157,12 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
   // The same value read on demand rather than subscribed to. A queued message is judged
   // when it goes out, and by then the closure above may describe an agent the user has
   // already left.
-  const readSelectedAgentId = (): string | null => {
-    const state = useChatStore.getState()
-    return state.sessions.get(state.currentSessionId ?? '')?.selectedAgent.id ?? null
-  }
+  // ⚠ Keyed on the session that OWNS the queue, not on whichever chat is open when it
+  // drains: the user can switch chats in between, and comparing against another
+  // session's agent answers a question nobody asked. A session that no longer exists
+  // reads as null, which fails closed for a page.
+  const readSelectedAgentId = (sessionId: string): string | null =>
+    useChatStore.getState().sessions.get(sessionId)?.selectedAgent.id ?? null
   const { state } = useContentView()
   const activeArtifactId = state.type === 'artifact' ? state.data.artifactId : null
 
@@ -293,7 +295,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
     // "the current canvas" and cannot be replaced: its button was clicked, and the turn
     // stands. Keyed on the KIND, so the panel and the card need no special-casing.
     const stillValidFrame = () =>
-      queuedCanvasStillValid(canvasRef, readSelectedAgentId(), frame.nonce === liveNonceRef.current)
+      queuedCanvasStillValid(canvasRef, readSelectedAgentId(threadId), frame.nonce === liveNonceRef.current)
     // What THIS frame is told at handshake. The provider-level `isReadOnly` is derived
     // from the PANEL's artifact, so a card answering with it would disable its own
     // controls because something unrelated happens to be open in the panel.
@@ -534,11 +536,23 @@ export const isCanvasReadOnly = (ref: ActiveCanvasRef | null, selectedAgentId: s
  * page drawn under one agent could then inject its prompt into another agent's session,
  * verbatim the thing the gate exists to stop. Keep the two predicates apart.
  */
+/**
+ * A page whose emitter is unknown — never stamped, or claimed by more than one part.
+ *
+ * ⚠⚠ The null allowance in {@link isCanvasReadOnly} exists so a LEGACY `ui://` canvas,
+ * saved before the stamp field existed, is not locked forever. Extending it to pages was
+ * a fail-open: the abort and error save paths leave a message unstamped too, and such a
+ * page's PROXIED call would ride to whichever agent is selected now — the one thing the
+ * gate exists to stop. Provenance is refused on both paths, not only the in-process one.
+ */
+const pageWithoutProvenance = (ref: ActiveCanvasRef | null): boolean =>
+  ref?.kind === 'render-html' && ref.emittingAgentId === null
+
 export const isToolCallReadOnly = (
   ref: ActiveCanvasRef | null,
   selectedAgentId: string | null,
   runsInProcess: boolean,
-): boolean => !runsInProcess && isCanvasReadOnly(ref, selectedAgentId)
+): boolean => !runsInProcess && (pageWithoutProvenance(ref) || isCanvasReadOnly(ref, selectedAgentId))
 
 /**
  * Whether this page's `tools/call` may run in THIS process, against the local toolset.
@@ -577,7 +591,10 @@ export const queuedCanvasStillValid = (
   ref: ActiveCanvasRef | null,
   currentSelectedAgentId: string | null,
   frameIsLive: boolean,
-): boolean => !isCanvasReadOnly(ref, currentSelectedAgentId) && (ref?.kind === 'render-html' || frameIsLive)
+): boolean =>
+  !pageWithoutProvenance(ref) &&
+  !isCanvasReadOnly(ref, currentSelectedAgentId) &&
+  (ref?.kind === 'render-html' || frameIsLive)
 
 /**
  * Recover the uri (and its emitting agent) of the currently-open artifact from
@@ -609,6 +626,12 @@ export const resolveActiveCanvasRef = (
       return { uri, emittingAgentId: ref.emittingAgentId, kind: 'ui-resource' }
     }
   }
+  // ⚠⚠ Every match, not the first. A remote agent picks its own tool-call ids and can
+  // read the transcript, so it can emit a part whose `toolCallId` equals a built-in
+  // page's; taking the first match would resolve ITS card to the BUILT-IN page's stamp
+  // and run it in process against the local toolset. Two claimants means the owner is
+  // unknown, and unknown provenance is refused everywhere above.
+  const claimants: (string | null)[] = []
   for (const message of messages) {
     for (const part of message.parts) {
       // Only a finished call: the frame is never mounted from a half-written document,
@@ -624,15 +647,18 @@ export const resolveActiveCanvasRef = (
         // (`chats/chat-instance.ts:1186`), so the stamp is there, and discarding it
         // disabled the read-only gate for pages alone. A page drawn under one agent is a
         // snapshot once another is selected, exactly as a `ui://` canvas is.
-        return {
-          uri: `ui://render-html/${activeArtifactId}`,
-          emittingAgentId: readEmittingAgentId(message),
-          kind: 'render-html',
-        }
+        claimants.push(readEmittingAgentId(message))
       }
     }
   }
-  return null
+  if (claimants.length === 0) {
+    return null
+  }
+  return {
+    uri: `ui://render-html/${activeArtifactId}`,
+    emittingAgentId: claimants.length === 1 ? claimants[0] : null,
+    kind: 'render-html',
+  }
 }
 
 /**
