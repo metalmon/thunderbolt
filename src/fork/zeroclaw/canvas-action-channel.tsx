@@ -178,7 +178,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
     () => resolveActiveCanvasRef(messages, threadId, activeArtifactId),
     [messages, threadId, activeArtifactId],
   )
-  const isReadOnly = isCanvasReadOnly(activeCanvasRef, selectedAgentId)
+  const isReadOnly = isPromptReadOnly(activeCanvasRef, selectedAgentId)
   const allAgents = useAllAgents()
   // Provenance of the page that is acting. `allAgents` is already loaded here for the
   // read-only banner's name lookup, so this costs nothing extra.
@@ -301,7 +301,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
     // controls because something unrelated happens to be open in the panel.
     // Conservative on purpose: `tools/call` from a page is allowed even when this says
     // read-only, so a page that honours the flag declines what the host would accept.
-    const frameReadOnly = isCanvasReadOnly(canvasRef, selectedAgentId) || !chatInstance
+    const frameReadOnly = isPromptReadOnly(canvasRef, selectedAgentId) || !chatInstance
     // ⚠ No blanket `if (!chatInstance) return` here, and that is the whole point of this
     // comment. It used to stand at the top of this function, which meant a host with no
     // active session answered NOTHING — including the handshake. A JSON-RPC request that
@@ -438,7 +438,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
       // `ui/prompt` is fire-and-forget: it has no rate limit to gate lazily, so unlike `tools/call`
       // above there's no budget-consumption ordering concern here. `hasToolName` is passed `true`
       // (no tool-name param here), so this rejects via session, canvas or read-only.
-      const isReadOnlyNow = isCanvasReadOnly(canvasRef, selectedAgentId)
+      const isReadOnlyNow = isPromptReadOnly(canvasRef, selectedAgentId)
       const decision = classifyCanvasRequest({
         hasSession: !!chatInstance,
         hasCanvas: canvasRef !== null,
@@ -548,11 +548,23 @@ export const isCanvasReadOnly = (ref: ActiveCanvasRef | null, selectedAgentId: s
 const pageWithoutProvenance = (ref: ActiveCanvasRef | null): boolean =>
   ref?.kind === 'render-html' && ref.emittingAgentId === null
 
+/**
+ * The gate for anything that leaves this host as a chat turn — `ui/prompt`, and a
+ * `tools/call` that has to be proxied.
+ *
+ * ⚠⚠ Applied on ARRIVAL, not only when the send queue drains. With no queue the
+ * handler falls through to `sendMessage` directly, which consults no drain-time guard
+ * at all, so a gate living only there is passed by one of the two paths. Both call
+ * this.
+ */
+export const isPromptReadOnly = (ref: ActiveCanvasRef | null, selectedAgentId: string | null): boolean =>
+  pageWithoutProvenance(ref) || isCanvasReadOnly(ref, selectedAgentId)
+
 export const isToolCallReadOnly = (
   ref: ActiveCanvasRef | null,
   selectedAgentId: string | null,
   runsInProcess: boolean,
-): boolean => !runsInProcess && (pageWithoutProvenance(ref) || isCanvasReadOnly(ref, selectedAgentId))
+): boolean => !runsInProcess && isPromptReadOnly(ref, selectedAgentId)
 
 /**
  * Whether this page's `tools/call` may run in THIS process, against the local toolset.

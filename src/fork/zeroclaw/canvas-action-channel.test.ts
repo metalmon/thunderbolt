@@ -12,6 +12,7 @@ import { renderHook } from '@testing-library/react'
 import {
   CanvasActionChannelContext,
   isCanvasReadOnly,
+  isPromptReadOnly,
   isToolCallReadOnly,
   pageRunsToolsInProcess,
   queuedCanvasStillValid,
@@ -116,6 +117,14 @@ describe('a page with no provenance fails closed', () => {
     expect(isToolCallReadOnly(unstampedPage, 'agent-b', false)).toBe(true)
   })
 
+  // ⚠⚠ Checked on ARRIVAL, not only when the queue drains: with no send queue the
+  // handler falls through to `void sendMessage(message)`, which never consults the
+  // drain-time guard at all. A gate that only one of two paths passes through is not a
+  // gate.
+  it('may not have a prompt accepted in the first place', () => {
+    expect(isPromptReadOnly(unstampedPage, 'agent-b')).toBe(true)
+  })
+
   it('may not have a queued prompt sent', () => {
     expect(queuedCanvasStillValid(unstampedPage, 'agent-b', true)).toBe(false)
   })
@@ -128,6 +137,7 @@ describe('a page with no provenance fails closed', () => {
   it('leaves a legacy ui:// canvas alone', () => {
     const legacy = { uri: 'ui://pnl/x', emittingAgentId: null, kind: 'ui-resource' } as const
     expect(isToolCallReadOnly(legacy, 'agent-b', false)).toBe(false)
+    expect(isPromptReadOnly(legacy, 'agent-b')).toBe(false)
     expect(queuedCanvasStillValid(legacy, 'agent-b', true)).toBe(true)
   })
 })
