@@ -400,16 +400,14 @@ impl Engine {
     /// метод заменяется на вызов `reindex_if_changed`. Держать слепую зону ради
     /// пятнадцати строк было неправильно: единственная нетривиальная часть их функции —
     /// ветвь заметок — у нас недостижима, `notebook` выключен.
-    pub fn stale_document_key(&self, reference: &str) -> Option<String> {
+    pub fn document_key_and_disk_sig(
+        &self,
+        reference: &str,
+    ) -> Option<(String, glossa::index::manifest::FileSig)> {
         let key = self.enabled_key_for(reference).ok()?;
         let key = self.index.canonical_document_path(&key)?;
         let on_disk = glossa::index::store::file_sig(&self.index.doc_file(&key)).ok()?;
-        let recorded = glossa::index::manifest::Manifest::load(&self.state_base)
-            .files
-            .get(&key)
-            .copied();
-        // `None` — документа в манифесте нет вовсе: чинить нечего, его и не читали.
-        (recorded? != on_disk).then_some(key)
+        Some((key, on_disk))
     }
 
     fn enabled_key_for(&self, reference: &str) -> anyhow::Result<String> {

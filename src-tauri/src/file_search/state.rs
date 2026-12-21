@@ -260,6 +260,8 @@ pub struct FileSearch {
     /// мьютекс БЛОКИРУЮЩИМ — то есть смена папки встала бы на всю длину сверки. Тот
     /// же класс дефекта являлся трижды, поэтому длинный путь здесь РОВНО ОДИН.
     sweep_requested: Mutex<bool>,
+    /// Разобранный манифест и штамп файла, с которого он прочитан. См. `recorded_sig`.
+    manifest_cache: Mutex<Option<((std::time::SystemTime, u64), glossa::index::manifest::Manifest)>>,
     /// The root set the worker last acknowledged. ⚠⚠ Resending an unchanged set is
     /// not free: the worker drops its long-lived `Freshener` to rebuild around the
     /// new roots, and the window (`last_ms`) lives in that instance — so a resend
@@ -282,6 +284,7 @@ impl FileSearch {
             pass_running: Mutex::new(false),
             pass_source: Mutex::new(None),
             sweep_requested: Mutex::new(false),
+            manifest_cache: Mutex::new(None),
             pushed_roots: Mutex::new(None),
             state_base,
         }
@@ -977,13 +980,42 @@ impl FileSearch {
         })
     }
 
+    /// Подпись документа, как её запомнил манифест, ЧЕРЕЗ КЕШ.
+    ///
+    /// ⚠⚠ Кеш здесь не украшение. `Manifest::load` читает и разбирает ВЕСЬ файл в
+    /// `BTreeMap` — на трёх с половиной тысячах документов это около полумегабайта и
+    /// столько же размещений ключей, и без кеша это платит КАЖДОЕ чтение, включая
+    /// чтение неправленного документа. Я выпустил так и поправил тем же днём.
+    ///
+    /// Сбрасывается по СОБСТВЕННЫМ времени правки и размеру `manifest.json` — один
+    /// `metadata()` вместо разбора. Это безопасно: писатель один (рабочий),
+    /// `Manifest::save` публикует атомарно переименованием, а коммит индекса идёт ДО записи
+    /// манифеста, так что кеш не может оказаться свежее индекса. У glossa такой же кеш есть
+    /// в серверном лице, с тестом `baseline_sig_caches_until_manifest_mtime_moves`.
+    fn recorded_sig(&self, key: &str) -> Option<glossa::index::manifest::FileSig> {
+        let file = self.state_base.join(".glossa").join("manifest.json");
+        let stamp = std::fs::metadata(&file)
+            .and_then(|meta| Ok((meta.modified()?, meta.len())))
+            .ok()?;
+        let mut cached = self.manifest_cache.lock().unwrap();
+        if cached.as_ref().map(|(seen, _)| *seen) != Some(stamp) {
+            *cached = Some((stamp, glossa::index::manifest::Manifest::load(&self.state_base)));
+        }
+        cached.as_ref()?.1.files.get(key).copied()
+    }
+
     /// Если документ разошёлся с индексом — попросить рабочего его перечитать.
     /// Возвращает строку оговорки, когда починить не вышло.
     fn freshen_one_document(&self, reference: &str) -> Option<String> {
-        let stale = self
-            .with_engine(|engine| Ok(engine.stale_document_key(reference)))
+        let (key, on_disk) = self
+            .with_engine(|engine| Ok(engine.document_key_and_disk_sig(reference)))
             .ok()
             .flatten()?;
+        // `None` — документа в манифесте нет вовсе: чинить нечего, его и не читали.
+        if self.recorded_sig(&key)? == on_disk {
+            return None;
+        }
+        let stale = key;
         match self.ask_for_sweep(Some(stale)) {
             Ok(_) => None,
             Err(why) => {
