@@ -388,6 +388,30 @@ impl Engine {
     /// from the whole index — including the folders that are switched off. Filtering the
     /// hint out of the answer is not an option either: a document's own body may hold a
     /// line with a slash in it, and a line filter would eat it.
+    /// Ключ документа, ЕСЛИ на диске он разошёлся с тем, что записано в манифесте.
+    ///
+    /// ⚠⚠ То же сравнение, что делает `lazy_reindex_if_changed` у glossa (`mcp.rs:387`),
+    /// и по той же причине: затвор свежести стоит на временах правки КАТАЛОГОВ и
+    /// правки файла «на месте» не видит вовсе. Сравнение ТОЛЬКО ЧИТАЕТ: замка не берёт,
+    /// поэтому его может делать процесс с окном, а починку обязан делать рабочий.
+    ///
+    /// ⚠ `ponytail:` это пятнадцать строк поверх их публичного API, и они обещали
+    /// вынести свою функцию в библиотечную половину (их R1). Как вынесут — всь этот
+    /// метод заменяется на вызов `reindex_if_changed`. Держать слепую зону ради
+    /// пятнадцати строк было неправильно: единственная нетривиальная часть их функции —
+    /// ветвь заметок — у нас недостижима, `notebook` выключен.
+    pub fn stale_document_key(&self, reference: &str) -> Option<String> {
+        let key = self.enabled_key_for(reference).ok()?;
+        let key = self.index.canonical_document_path(&key)?;
+        let on_disk = glossa::index::store::file_sig(&self.index.doc_file(&key)).ok()?;
+        let recorded = glossa::index::manifest::Manifest::load(&self.state_base)
+            .files
+            .get(&key)
+            .copied();
+        // `None` — документа в манифесте нет вовсе: чинить нечего, его и не читали.
+        (recorded? != on_disk).then_some(key)
+    }
+
     fn enabled_key_for(&self, reference: &str) -> anyhow::Result<String> {
         // ⚠ Only `#<digits>` counts as an anchor, and anything else is refused rather
         // than guessed at. Splitting on the last `#` and handing the remainder back for

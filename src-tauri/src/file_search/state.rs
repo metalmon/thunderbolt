@@ -148,6 +148,13 @@ const MAX_SOURCE_BYTES: u64 = 10 * 1024 * 1024;
 /// How long deleting the corpus waits for glossa's index lock before going ahead without
 /// it. Long enough to outlast a pass that is finishing, short enough that the switch the
 /// person just moved does not appear frozen.
+/// Что видит модель, когда документ правили, а перечитать его сейчас не вышло.
+///
+/// ⚠ Формулировка — ФАКТ О РЕДАКЦИИ, а не ошибка: слабая модель примет
+/// ошибку за отказ и начнёт перечитывать по кругу. Здесь же сказано, что делать.
+const EDITED_NOTICE: &str =
+    "⚠ Документ правили после индексации — ниже прежняя редакция. Позови files_index с этим путём и перечитай.";
+
 const CORPUS_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// Where a pass comes from. Implemented by the worker process in the product and by
@@ -726,7 +733,14 @@ impl FileSearch {
     /// первая антицель спеки: ответить «готово», не сделав ничего. Поэтому занятый замок —
     /// ЭТО ОШИБКА словами, а не пустой успех.
     fn ask_for_sweep(&self, path: Option<String>) -> Result<super::worker_wire::PassSummary, String> {
-        let guard = self.pass_source.lock().unwrap();
+        // ⚠⚠ `try_lock`, и это не предосторожность. Этот метод зовётся С ПУТИ ЧТЕНИЯ, а
+        // `ask_for_pass(false)` держит этот мьютекс ВЕСЬ проход сбора — до часа на большой
+        // папке. Блокирующий `lock()` подвесил бы вызов инструмента ровно на столько же:
+        // тот самый класс дефекта, который в этой работе встретился трижды, и я написал
+        // его здесь в четвёртый раз. Занято — честный отказ, а выше он станет оговоркой.
+        let Ok(guard) = self.pass_source.try_lock() else {
+            return Err(String::from("идёт проход — повторите позже"));
+        };
         let source = guard.as_ref().ok_or("индексирующий рабочий не запущен")?;
         self.push_roots_if_changed(source.as_ref())?;
         match source.reindex(path)? {
@@ -934,7 +948,52 @@ impl FileSearch {
     /// it on whenever the model could read pictures made every `.docx` read fail —
     /// glossa renders a page for PDFs only — and took the chunk's text down with
     /// it, leaving the agent to work around its own reading tool.
+    /// ⚠⚠ Перед ответом — сверка подписи, точно как у glossa перед её `read`
+    /// (`mcp.rs:1347`). Читаем мы ТЕМ ЖЕ `tools::read`, что и она; разница была
+    /// ровно в этой одной строке перед ним — и именно она решает, отдаст ли чтение
+    /// прошлую редакцию молча.
+    ///
+    /// Три исхода, и молчаливого старого среди них НЕТ:
+    /// не менялся — отвечаем как раньше, рабочего не трогая; менялся и рабочий
+    /// свободен — починили и отдали свежее; менялся и рабочий занят — прежний текст
+    /// с оговоркой ПЕРВОЙ СТРОКОЙ.
+    ///
+    /// ⚠ Оговорка именно впереди, а не в хвосте: `within_budget` дописывает свою
+    /// строку ПОСЛЕ обрезки, так что на большом документе хвост срезало бы.
+    ///
+    /// ⚠ `try_lock` внутри `ask_for_sweep` здесь обязателен: блокирующее ожидание
+    /// повесило бы вызов инструмента на всю длину идущего сбора — час на большой папке.
     pub fn read(&self, reference: &str, page_image: bool) -> Result<ReadOut, String> {
+        let caveat = self.freshen_one_document(reference);
+        let out = self.read_from_index(reference, page_image)?;
+        Ok(match caveat {
+            Some(line) => ReadOut {
+                text: within_budget(format!("{line}
+
+{}", out.text)),
+                ..out
+            },
+            None => out,
+        })
+    }
+
+    /// Если документ разошёлся с индексом — попросить рабочего его перечитать.
+    /// Возвращает строку оговорки, когда починить не вышло.
+    fn freshen_one_document(&self, reference: &str) -> Option<String> {
+        let stale = self
+            .with_engine(|engine| Ok(engine.stale_document_key(reference)))
+            .ok()
+            .flatten()?;
+        match self.ask_for_sweep(Some(stale)) {
+            Ok(_) => None,
+            Err(why) => {
+                tracing::info!(target: "volt_file_search", why = %why, "правленный документ отдан прежней редакцией");
+                Some(String::from(EDITED_NOTICE))
+            }
+        }
+    }
+
+    fn read_from_index(&self, reference: &str, page_image: bool) -> Result<ReadOut, String> {
         self.with_engine(|engine| {
             engine
                 .read(reference, page_image)
@@ -1239,6 +1298,88 @@ mod worker_routing_tests {
         search.add(dir.path(), None).expect("the folder is still recorded");
         let outcome = search.refresh_now();
         assert!(outcome.is_err(), "a pass with no worker is refused, got {outcome:?}");
+    }
+
+    #[test]
+    fn reading_an_edited_document_answers_the_NEW_text_without_any_tool_call() {
+        // ⚠⚠ Центральный тест всей работы, и он на НАСТОЯЩЕЙ glossa (`for_tests`),
+        // потому что подделка доказала бы подделку: весь вопрос в том, видит ли
+        // манифест правку «на месте».
+        //
+        // ⚠ Размер меняется намеренно: `FileSig` — это СЕКУНДЫ плюс размер, так
+        // что правка в ту же секунду БЕЗ изменения размера не ловится никак — это
+        // признанный потолок, а не недосмотр этого теста.
+        let state = tempfile::tempdir().expect("state");
+        let dir = tempfile::tempdir().expect("corpus");
+        let file = dir.path().join("договор.md");
+        std::fs::write(&file, "# Договор
+
+Первая редакция.
+").expect("write");
+        let search = FileSearch::for_tests(state.path().to_path_buf());
+        let folder = search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("first pass");
+
+        let reference = format!("{}/договор.md", folder.label);
+        let before = search.read(&reference, false).expect("read before");
+        assert!(before.text.contains("Первая"), "исходный текст читается: {}", before.text);
+
+        // Правка НА МЕСТЕ: время правки КАТАЛОГА не двигается, значит затвор
+        // свежести glossa этого не увидит ни при каком числе проходов.
+        std::fs::write(&file, "# Договор
+
+Вторая редакция, и она длиннее первой.
+").expect("rewrite");
+
+        let after = search.read(&reference, false).expect("read after");
+        assert!(
+            after.text.contains("Вторая"),
+            "чтение обязано отдать НОВЫЙ текст без всякого files_index, получилось: {}",
+            after.text
+        );
+        assert!(
+            !after.text.contains("прежняя редакция"),
+            "и при свободном рабочем оговорки быть НЕ ДОЛЖНО: {}",
+            after.text
+        );
+    }
+
+    #[test]
+    fn an_edited_document_read_while_the_worker_is_busy_says_so_first_line() {
+        // ⚠⚠ Вторая половина, и без неё первая ничего не доказывает: ревью нашло,
+        // что формулировка «свежий текст ЛИБО оговорка» зеленела бы на реализации,
+        // у которой шов ВСЕГДА уходит в оговорку и цель не выполняется ни разу.
+        let state = tempfile::tempdir().expect("state");
+        let dir = tempfile::tempdir().expect("corpus");
+        let file = dir.path().join("договор.md");
+        std::fs::write(&file, "# Договор
+
+Первая.
+").expect("write");
+        let search = FileSearch::for_tests(state.path().to_path_buf());
+        let folder = search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("first pass");
+        std::fs::write(&file, "# Договор
+
+Вторая, и длиннее.
+").expect("rewrite");
+
+        let reference = format!("{}/договор.md", folder.label);
+        // Идущий проход со стороны чтения выглядит именно так — мьютекс занят.
+        let held = search.pass_source.lock().unwrap();
+        let answer = search.read(&reference, false).expect("чтение обязано ОТВЕТИТЬ, а не зависнуть");
+        drop(held);
+
+        assert!(
+            answer.text.starts_with("⚠ Документ правили"),
+            "оговорка стоит ПЕРВОЙ строкой, иначе её срежет обрезкой: {}",
+            answer.text
+        );
+        assert!(
+            answer.text.contains("Первая"),
+            "и прежний текст всё равно отдан — отказ отвечать был бы целью наизнанку: {}",
+            answer.text
+        );
     }
 
     #[test]
