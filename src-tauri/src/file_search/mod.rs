@@ -12,4 +12,5 @@ mod label_filter;
 pub mod logging;
 mod engine_impl;
 mod state;
+pub mod worker_main;
 pub mod worker_wire;

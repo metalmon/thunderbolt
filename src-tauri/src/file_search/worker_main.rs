@@ -1,0 +1,178 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+//! Fork-owned (metalmon / Volt). The worker's loop: read a line, answer it, repeat.
+//!
+//! The pass itself is behind {@link PassRunner} so this loop can be driven by a pipe
+//! in a test without glossa, a temporary corpus or a second process. What the loop
+//! owes its caller is narrow and absolute: **every line gets exactly one answer**,
+//! including a line it cannot read.
+
+use std::io::{BufRead, Write};
+
+use super::worker_wire::{decode, encode, Envelope, Request, Response, WireRoot, UNREADABLE_ID};
+
+/// What the loop delegates the actual indexing to. One trait method per job glossa
+/// distinguishes, so the loop never has to decide which one a request meant.
+pub trait PassRunner {
+    /// Replace the root set. Rebuilding whatever state that needs is the runner's
+    /// business, not the loop's.
+    fn set_roots(&mut self, roots: Vec<WireRoot>);
+    /// Run one pass. `budgeted` is glossa's distinction, carried through verbatim.
+    fn freshen(&mut self, budgeted: bool) -> Response;
+}
+
+/// Read a line, answer it, repeat — until `Shutdown` or the input closes.
+///
+/// ⚠ Every branch answers. A request that cannot be read still gets a reply, under
+/// {@link UNREADABLE_ID}, because the only thing worse than a refusal is a caller
+/// left waiting on a worker that is alive and well and simply said nothing.
+pub fn run_worker(input: impl BufRead, mut output: impl Write, runner: &mut dyn PassRunner) -> anyhow::Result<()> {
+    for line in input.lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let (id, answer) = match decode::<Request>(&line) {
+            Ok(Envelope { id, body }) => (id, handle(body, runner)),
+            Err(why) => (UNREADABLE_ID, Some(Response::Failed(why.to_string()))),
+        };
+        let stop = answer.is_none();
+        let body = answer.unwrap_or(Response::Acknowledged);
+        output.write_all(encode(&Envelope { id, body }).as_bytes())?;
+        output.flush()?;
+        if stop {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// `None` means "answered, and the loop is over" — only `Shutdown` says that.
+fn handle(request: Request, runner: &mut dyn PassRunner) -> Option<Response> {
+    match request {
+        Request::Freshen { budgeted } => Some(runner.freshen(budgeted)),
+        Request::SetRoots(roots) => {
+            runner.set_roots(roots);
+            Some(Response::Acknowledged)
+        }
+        Request::Shutdown => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use super::*;
+    use crate::file_search::worker_wire::{decode, encode, Envelope, PassSummary, Request, Response, WireRoot};
+
+    /// A runner that records what it was asked and answers without touching a disk.
+    #[derive(Default)]
+    struct Spy {
+        roots: Vec<WireRoot>,
+        budgeted_calls: usize,
+        unbudgeted_calls: usize,
+    }
+
+    impl PassRunner for Spy {
+        fn set_roots(&mut self, roots: Vec<WireRoot>) {
+            self.roots = roots;
+        }
+
+        fn freshen(&mut self, budgeted: bool) -> Response {
+            if budgeted {
+                self.budgeted_calls += 1;
+            } else {
+                self.unbudgeted_calls += 1;
+            }
+            Response::Done(PassSummary {
+                documents: self.roots.len(),
+                did_work: true,
+                unreadable: Vec::new(),
+            })
+        }
+    }
+
+    fn drive(lines: &[String]) -> (Vec<Envelope<Response>>, Spy) {
+        let input = Cursor::new(lines.concat().into_bytes());
+        let mut output: Vec<u8> = Vec::new();
+        let mut spy = Spy::default();
+        run_worker(input, &mut output, &mut spy).expect("the loop leaves cleanly");
+        let answers = String::from_utf8(output)
+            .expect("utf-8")
+            .lines()
+            .map(|line| decode::<Response>(line).expect("each answer is readable"))
+            .collect();
+        (answers, spy)
+    }
+
+    fn line(id: u64, body: Request) -> String {
+        encode(&Envelope { id, body })
+    }
+
+    #[test]
+    fn a_malformed_line_gets_an_error_reply_and_the_loop_lives() {
+        // The defect this pins: a line the worker cannot read must not end the loop
+        // and must not leave its sender waiting. Silence here is indistinguishable
+        // from a worker that died, and the caller has no way to tell.
+        let (answers, _) = drive(&[String::from("мусор\n"), line(1, Request::Shutdown)]);
+        assert_eq!(answers.len(), 2, "both lines answered");
+        assert!(matches!(answers[0].body, Response::Failed(_)));
+    }
+
+    #[test]
+    fn every_request_is_answered_with_its_own_id() {
+        let (answers, _) = drive(&[
+            line(11, Request::Freshen { budgeted: true }),
+            line(22, Request::Freshen { budgeted: false }),
+            line(33, Request::Shutdown),
+        ]);
+        assert_eq!(answers.iter().map(|a| a.id).collect::<Vec<_>>(), vec![11, 22, 33]);
+    }
+
+    #[test]
+    fn the_two_jobs_are_told_apart() {
+        // glossa's own distinction (`freshen.rs:84-91`): freshness before serving is
+        // budgeted because somebody waits; collecting a folder is not, because nobody
+        // does. A loop that collapsed them would turn a large folder into "indexing
+        // forever" or make a query wait for a whole corpus.
+        let (_, spy) = drive(&[
+            line(1, Request::Freshen { budgeted: true }),
+            line(2, Request::Freshen { budgeted: false }),
+            line(3, Request::Shutdown),
+        ]);
+        assert_eq!(spy.budgeted_calls, 1);
+        assert_eq!(spy.unbudgeted_calls, 1);
+    }
+
+    #[test]
+    fn set_roots_reaches_the_runner() {
+        let roots = vec![WireRoot {
+            label: String::from("Разработка"),
+            path: String::from("C:\\dev"),
+        }];
+        let (_, spy) = drive(&[line(1, Request::SetRoots(roots.clone())), line(2, Request::Shutdown)]);
+        assert_eq!(spy.roots, roots);
+    }
+
+    #[test]
+    fn shutdown_ends_the_loop() {
+        // Anything after Shutdown must not be read: the host closes the pipe behind it.
+        let (answers, spy) = drive(&[
+            line(1, Request::Shutdown),
+            line(2, Request::Freshen { budgeted: true }),
+        ]);
+        assert_eq!(answers.len(), 1);
+        assert_eq!(spy.budgeted_calls, 0);
+    }
+
+    #[test]
+    fn a_closed_input_ends_the_loop_without_an_error() {
+        // The parent died without asking. Leaving cleanly is what releases glossa's
+        // index lock; panicking here would strand it for the next launch.
+        let (answers, _) = drive(&[]);
+        assert!(answers.is_empty());
+    }
+}
