@@ -34,7 +34,16 @@ const LOG_SUFFIX: &str = "log";
 
 /// What is recorded unless `VOLT_FILE_SEARCH_LOG` says otherwise. `info` for
 /// glossa and for our own pass bookkeeping; everything else only when it warns.
-const DEFAULT_FILTER: &str = "glossa=info,volt_file_search=info,warn";
+/// ⚠⚠ The default level is `error`, not `warn`, and that is the whole point of this
+/// line. With `warn` as the catch-all every crate in the graph speaks: on a corpus with
+/// PDFs, `pdf_oxide` emits a warning per malformed object, and a real log came back 80
+/// lines of "Dictionary used where Stream expected" around ONE line of ours. A log that
+/// answers "what is the index doing" cannot be 98 % somebody else's parser.
+///
+/// glossa and our own target stay at `info`, so the pass still reports itself and
+/// glossa's own warnings — including the schema-version one that explains an index
+/// decoding to empty labels — still arrive.
+const DEFAULT_FILTER: &str = "glossa=info,volt_file_search=info,error";
 
 /// Set once the subscriber is installed, so a caller can tell the user where to look.
 static LOG_DIR: OnceLock<PathBuf> = OnceLock::new();
