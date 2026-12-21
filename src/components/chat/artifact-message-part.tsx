@@ -6,14 +6,10 @@ import { renderHtmlInput, renderHtmlOutput, type RenderHtmlPart } from '@/artifa
 import { Button } from '@/components/ui/button'
 import { useChatStore } from '@/chats/chat-store'
 import { useContentView } from '@/content-view/context'
-import { useThrottle } from '@/hooks/use-throttle'
 import type { ToolOrDynamicToolUIPart } from '@/lib/assistant-message'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { PanelRight } from 'lucide-react'
 import { InlineArtifactCard } from './inline-artifact-card'
-
-/** How often the live streaming preview refreshes, so rapid token updates don't thrash the iframe. */
-const artifactPreviewThrottleMs = 120
 
 type ArtifactMessagePartProps = {
   part: ToolOrDynamicToolUIPart
@@ -36,16 +32,17 @@ export const ArtifactMessagePart = ({ part }: ArtifactMessagePartProps) => {
   const streaming = part.state === 'input-streaming' || part.state === 'input-available'
   const verified = part.state === 'output-available' && renderHtmlOutput(part as RenderHtmlPart)?.ok === true
 
-  // Throttle the streaming HTML into the preview iframe; render the exact HTML once verified.
-  const throttledHtml = useThrottle(input.html ?? '', artifactPreviewThrottleMs)
-  const html = streaming ? throttledHtml : (input.html ?? '')
+  /* Fork: the card renders nothing while the call streams, so the growing HTML has no
+   * reader — and handing it over anyway would re-render this part on every token for a
+   * value nobody draws. The throttle that used to feed the live preview went with it. */
+  const html = streaming ? '' : (input.html ?? '')
 
   const { state, showArtifact, close } = useContentView()
   const shownInPanel = state.type === 'artifact' && state.data.artifactId === artifactId
 
-  // Live inline card from the moment the call starts (even before any HTML arrives).
+  // The card appears the moment the call starts, shut, with a shimmer in its header.
   if (streaming) {
-    return <InlineArtifactCard html={html} title={title} streaming />
+    return <InlineArtifactCard html="" title={title} streaming />
   }
   // Finished but not verified — it stays an ordinary tool call in the group.
   if (!verified) {
@@ -59,6 +56,7 @@ export const ArtifactMessagePart = ({ part }: ArtifactMessagePartProps) => {
     <InlineArtifactCard
       html={html}
       title={title}
+      artifactId={artifactId}
       /* The session rendering this transcript is the one that produced the
          artifact, so it owns any passage picked out of it. Read at click time
          rather than subscribed to: this is an event handler, and re-rendering
