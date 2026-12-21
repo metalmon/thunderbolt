@@ -92,6 +92,19 @@ fn demote() -> Result<(), String> {
     Ok(())
 }
 
+/// Undo {@link demote_this_process}. Exists for the tests: without it they leave the
+/// TEST process in background mode, and the twenty-two tests that run real glossa
+/// passes afterwards do so at idle disk priority — slower, and measured wrong.
+#[cfg(test)]
+fn restore_this_process() {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, SetPriorityClass, PROCESS_MODE_BACKGROUND_END};
+        // SAFETY: as in `demote`, our own process and a constant class.
+        unsafe { SetPriorityClass(GetCurrentProcess(), PROCESS_MODE_BACKGROUND_END) };
+    }
+}
+
 #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
 fn demote() -> Result<(), String> {
     // Android and iOS do not host the worker at all; saying so beats a silent Ok.
@@ -113,7 +126,9 @@ mod tests {
         // The EFFECT is proved by acceptance 0 of the spec: `render_html` measured
         // during a full pass, once with the worker demoted and once without. The
         // difference between those two runs is the evidence; this test is not.
-        match demote_this_process() {
+        let outcome = demote_this_process();
+        restore_this_process();
+        match outcome {
             Ok(()) => {}
             Err(why) => assert!(!why.trim().is_empty(), "a refusal must say why"),
         }
@@ -125,6 +140,7 @@ mod tests {
         // must not turn into a second, different failure.
         let first = demote_this_process();
         let second = demote_this_process();
+        restore_this_process();
         assert_eq!(first.is_ok(), second.is_ok());
     }
 }

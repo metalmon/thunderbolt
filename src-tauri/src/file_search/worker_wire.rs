@@ -9,8 +9,6 @@
 //! wrong in a way nothing else notices — a message that silently swallows its
 //! neighbour looks exactly like a worker that never answered.
 
-use std::time::SystemTime;
-
 use serde::{Deserialize, Serialize};
 
 /// A root as the worker needs it. Deliberately not `FolderSpec`: the worker has no
@@ -115,16 +113,6 @@ pub fn encode<T: Serialize>(envelope: &Envelope<T>) -> String {
 /// One line back into a message.
 pub fn decode<T: serde::de::DeserializeOwned>(line: &str) -> Result<Envelope<T>, WireError> {
     serde_json::from_str(line.trim_end_matches(['\n', '\r'])).map_err(|why| WireError::Malformed(why.to_string()))
-}
-
-/// The host's own view of a finished pass, stamped with its clock.
-pub fn summary_at(pass: PassSummary, finished_at: SystemTime) -> super::engine_impl::IndexSummary {
-    super::engine_impl::IndexSummary {
-        documents: pass.documents,
-        did_work: pass.did_work,
-        unreadable: pass.unreadable,
-        finished_at,
-    }
 }
 
 #[cfg(test)]
