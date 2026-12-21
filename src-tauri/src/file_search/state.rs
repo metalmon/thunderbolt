@@ -678,6 +678,34 @@ impl FileSearch {
     /// quietly reinstate the thing the delivery removed, on exactly the machines where
     /// the worker failed to start.
     fn ask_for_pass(&self, budgeted: bool) -> Result<Option<super::worker_wire::PassSummary>, String> {
+        let outcome = self.ask_for_pass_holding_the_source(budgeted);
+        self.collect_debris();
+        outcome
+    }
+
+    fn ask_for_sweep(&self, path: Option<String>) -> Result<super::worker_wire::PassSummary, String> {
+        let outcome = self.ask_for_sweep_holding_the_source(path);
+        self.collect_debris();
+        outcome
+    }
+
+    /// Убрать извлечённый текст, если искать уже нечего, а удалить раньше мешал замок.
+    ///
+    /// ⚠⚠ Зовётся из КАЖДОГО места, где отпускается `pass_source`, а не из одного
+    /// вызывающего. Первая правка стояла только в `refresh_now`, и ревью показало
+    /// дыру: мьютекс держит ещё и бюджетный проход выдачи, и однодокументная
+    /// переиндексация с пути чтения — и столкновение с ними оставляло текст убранных
+    /// папок до конца сеанса.
+    ///
+    /// ⚠ Это ПЯТЫЙ раз в этой поставке, когда инвариант оказался привязан к
+    /// вызывающему, а не к охраняемому (см. тот же упрёк у `within_budget`).
+    /// Дёшево: первая же проверка внутри — «есть включённые папки?», и при обычной
+    /// работе она же и последняя.
+    fn collect_debris(&self) {
+        self.discard_corpus_if_unused();
+    }
+
+    fn ask_for_pass_holding_the_source(&self, budgeted: bool) -> Result<Option<super::worker_wire::PassSummary>, String> {
         // ⚠⚠ Serving never QUEUES behind a pass. The collecting job runs to
         // convergence — an hour on a large folder — and the worker's loop is strictly
         // sequential, so a request sent now would sit unread in the pipe for all of it.
@@ -758,7 +786,7 @@ impl FileSearch {
     /// сверку просит человек или агент, и молчаливое «ничего не сделал» здесь — та самая
     /// первая антицель спеки: ответить «готово», не сделав ничего. Поэтому занятый замок —
     /// ЭТО ОШИБКА словами, а не пустой успех.
-    fn ask_for_sweep(&self, path: Option<String>) -> Result<super::worker_wire::PassSummary, String> {
+    fn ask_for_sweep_holding_the_source(&self, path: Option<String>) -> Result<super::worker_wire::PassSummary, String> {
         // ⚠⚠ `try_lock`, и это не предосторожность. Этот метод зовётся С ПУТИ ЧТЕНИЯ, а
         // `ask_for_pass(false)` держит этот мьютекс ВЕСЬ проход сбора — до часа на большой
         // папке. Блокирующий `lock()` подвесил бы вызов инструмента ровно на столько же:
@@ -825,6 +853,13 @@ impl FileSearch {
         // ⚠ Само по себе это НЕ лишнее рядом со стартовой уборкой: сеанс может длиться
         // сутками, и ждать перезапуска ради удаления чужого текста — не то поведение,
         // которое можно объяснить владельцу корпуса. Найдено ревью безопасности.
+        // ⚠⚠ И ЗДЕСЬ ТОЖЕ, а не «вместо». Держатели мьютекса убирают за собой при его
+        // отпускании (`collect_debris`), но когда включённых папок не осталось,
+        // `reconcile_until_caught_up` выходит рано и НИ ОДИН держатель не запускается —
+        // то есть убирать было бы некому. Попытка заменить одно другим уронила
+        // собственный тест на этом же месте через пять минут после того, как ревью
+        // предложило «привязать к отпусканию, а не к вызывающему». Верно и то и другое:
+        // привязано к УСЛОВИЮ, а условие проверяется на каждом правдоподобном конце.
         self.discard_corpus_if_unused();
         outcome
     }
