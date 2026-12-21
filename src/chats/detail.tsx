@@ -10,7 +10,7 @@ import { useCurrentChatSession } from './chat-store'
 import { useHydrateChatStore } from './use-hydrate-chat-store'
 import { useLiveChatModels } from './use-live-chat-models'
 import { type PropsWithChildren, useEffect, useState } from 'react'
-import { SavePartialAssistantMessagesHandler } from './save-partial-assistant-messages-handler'
+import { StreamingSaveBoundary } from '@/fork/chat/streaming-save-boundary'
 import { Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { v7 as uuidv7 } from 'uuid'
 import { useHandleIntegrationCompletion } from '@/hooks/use-handle-integration-completion'
@@ -92,11 +92,7 @@ export const ChatHydrateHandler = ({
     return isNew ? null : <PageFallback />
   }
 
-  return (
-    <SavePartialAssistantMessagesHandler saveStreamingMessage={saveStreamingMessage}>
-      {children}
-    </SavePartialAssistantMessagesHandler>
-  )
+  return <StreamingSaveBoundary saveStreamingMessage={saveStreamingMessage}>{children}</StreamingSaveBoundary>
 }
 
 /**
