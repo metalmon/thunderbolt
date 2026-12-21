@@ -77,15 +77,10 @@ tauri-plugin-passkey = { path = "plugins/tauri-plugin-passkey" }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-# Fork: file search runs glossa IN this process — no second binary, no port. A
-# DESKTOP dependency rather than an opt-in feature: nothing in CI or in
-# build-all.yml passes `--features`, so a feature-gated file search would have
-# compiled nowhere, shipped nowhere, and had its tests run nowhere. Android gets
-# none of it, which is the only platform split that was ever wanted.
-#
-# The server half stays out: `default-features = false` drops `server` (and with
-# it rmcp, tokio, axum, tower), which glossa made optional for exactly this
-# consumer. Never enable `tls`: it pulls `tokio-rustls`, and tokio comes back.
+# Fork: file search runs glossa in a WORKER PROCESS — this same binary started with
+# `--file-search-worker`, so still no second binary in the kit and still no port. It
+# used to run in this process; the pass was moved out so it can be demoted below the
+# window, which is what keeps an index pass from starving the interface.
 glossa = { git = "https://github.com/metalmon/glossa.git", rev = "235afca4", default-features = false }
 # Fork: glossa reports a pass through `tracing`, and linked in with no subscriber
 # installed it reports into nothing. Same crates glossa itself uses; the writer is a

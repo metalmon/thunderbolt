@@ -135,6 +135,58 @@ impl Drop for WorkerHandle {
     }
 }
 
+/// The product's pass source: a worker process, restarted if it dies.
+pub struct WorkerPassSource {
+    state_base: std::path::PathBuf,
+    handle: std::sync::Mutex<Option<WorkerHandle>>,
+}
+
+impl WorkerPassSource {
+    pub fn new(state_base: std::path::PathBuf) -> Self {
+        Self {
+            state_base,
+            handle: std::sync::Mutex::new(None),
+        }
+    }
+
+    /// Ask, starting the worker if there is none and starting a NEW one if the old
+    /// one has died. One retry, not a loop: a worker that cannot start twice in a
+    /// row is a condition to report, not to hammer.
+    fn ask(&self, body: Request) -> Result<Response, String> {
+        let mut guard = self.handle.lock().unwrap();
+        if guard.is_none() {
+            *guard = Some(WorkerHandle::spawn(&self.state_base)?);
+        }
+        let first = guard.as_mut().expect("just started").request(body.clone());
+        if first.is_ok() {
+            return first;
+        }
+        // Dropping the dead handle is what releases glossa's index lock before the
+        // replacement asks for it.
+        *guard = None;
+        *guard = Some(WorkerHandle::spawn(&self.state_base)?);
+        guard.as_mut().expect("just restarted").request(body)
+    }
+}
+
+impl super::state::PassSource for WorkerPassSource {
+    fn set_roots(&self, roots: Vec<super::config::FolderSpec>) -> Result<(), String> {
+        let wire = roots
+            .into_iter()
+            .filter(|folder| folder.enabled)
+            .map(|folder| super::worker_wire::WireRoot {
+                label: folder.label,
+                path: folder.path.to_string_lossy().into_owned(),
+            })
+            .collect();
+        self.ask(Request::SetRoots(wire)).map(|_| ())
+    }
+
+    fn freshen(&self, budgeted: bool) -> Result<Response, String> {
+        self.ask(Request::Freshen { budgeted })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;

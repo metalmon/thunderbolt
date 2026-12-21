@@ -28,6 +28,12 @@ pub fn state_for(app_data: PathBuf) -> FileSearchState {
     // subscriber installed every line of it is discarded — which is what made a slow
     // index indistinguishable from a stuck one.
     super::logging::install(state.state_base());
+    // The pass lives in its own process from here on. Attached rather than built
+    // inside `FileSearch` so that a state with no worker REFUSES a pass instead of
+    // quietly running one here — which is the whole point of moving it out.
+    state.attach_pass_source(Box::new(super::worker_host::WorkerPassSource::new(
+        state.state_base().to_path_buf(),
+    )));
     Arc::new(state)
 }
 
@@ -216,7 +222,7 @@ mod tests {
         let state = std::env::temp_dir().join("volt-graph-probe");
         let _ = std::fs::remove_dir_all(&state);
         std::fs::create_dir_all(&state).unwrap();
-        let search = FileSearch::new(state.clone());
+        let search = FileSearch::for_tests(state.clone());
         search.add(corpus.path(), None).unwrap();
         search.refresh_now().unwrap();
 
@@ -264,7 +270,7 @@ mod tests {
         let inner = outer.path().join("внутри");
         std::fs::create_dir(&inner).unwrap();
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         search.add(outer.path(), None).unwrap();
 
         let refused = search.add(&inner, None).unwrap_err();
@@ -280,7 +286,7 @@ mod tests {
     fn switching_off_the_last_folder_leaves_no_corpus_and_nothing_owed() {
         let corpus = corpus_with("note.txt", "перпендикулярности");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         let view = search.add(corpus.path(), None).unwrap();
         search.refresh_now().unwrap();
         assert!(state.path().join(".glossa").exists(), "the pass built a corpus");
@@ -306,7 +312,7 @@ mod tests {
     fn a_disabled_folder_leaves_the_search_and_comes_back_when_it_is_enabled_again() {
         let corpus = corpus_with("note.txt", "перпендикулярности");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         let view = search.add(corpus.path(), None).unwrap();
         search.refresh_now().unwrap();
         assert!(search
@@ -342,7 +348,7 @@ mod tests {
         let kept = corpus_with("kept.txt", "перпендикулярности в допуске");
         let dropped = corpus_with("dropped.txt", "перпендикулярности в чертеже");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         search.add(kept.path(), None).unwrap();
         let off = search.add(dropped.path(), None).unwrap();
         search.refresh_now().unwrap();
@@ -364,7 +370,7 @@ mod tests {
     fn a_finished_pass_stamps_the_row_the_card_reads() {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         search.add(corpus.path(), None).unwrap();
         assert!(
             search.folders()[0].updated_at.is_none(),
@@ -383,7 +389,7 @@ mod tests {
     fn a_delivered_document_carries_its_bytes_and_a_note_the_model_may_read() {
         let corpus = corpus_with("note.txt", "перпендикулярности");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         let view = search.add(corpus.path(), None).unwrap();
         search.refresh_now().unwrap();
 
@@ -408,7 +414,7 @@ mod tests {
     fn the_page_learns_about_the_work_from_the_folder_list_itself() {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         assert!(!search.status().running, "работы нет — и строки быть не должно");
 
         search.add(corpus.path(), None).unwrap();
@@ -428,12 +434,12 @@ mod tests {
     fn the_folders_outlive_the_process_that_added_them() {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
-        let first = FileSearch::new(state.path().to_path_buf());
+        let first = FileSearch::for_tests(state.path().to_path_buf());
         let view = first.add(corpus.path(), None).unwrap();
         first.set_enabled(&view.label, false).unwrap();
 
         // A fresh process over the same installation directory.
-        let second = FileSearch::new(state.path().to_path_buf());
+        let second = FileSearch::for_tests(state.path().to_path_buf());
 
         let folders = second.folders();
         assert_eq!(folders.len(), 1, "список папок не пережил перезапуск");
@@ -446,7 +452,7 @@ mod tests {
     fn one_pass_at_a_time_and_the_card_is_not_stamped_for_a_pass_that_never_ran() {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
-        let search = std::sync::Arc::new(FileSearch::new(state.path().to_path_buf()));
+        let search = std::sync::Arc::new(FileSearch::for_tests(state.path().to_path_buf()));
         search.add(corpus.path(), None).unwrap();
 
         // Two passes at once: glossa's writer lock is non-blocking, so the loser
@@ -474,7 +480,7 @@ mod tests {
         let kept = corpus_with("kept.txt", "перпендикулярности в допуске");
         let gone = corpus_with("gone.txt", "перпендикулярности в чертеже");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         search.add(kept.path(), None).unwrap();
         let view = search.add(gone.path(), None).unwrap();
         search.refresh_now().unwrap();
@@ -501,7 +507,7 @@ mod tests {
         let one = corpus_with("a.txt", "первый документ");
         let two = corpus_with("b.txt", "второй документ");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         search.add(one.path(), None).unwrap();
         search.add(two.path(), None).unwrap();
         search.refresh_now().unwrap();
@@ -524,7 +530,7 @@ mod tests {
     fn a_folder_can_be_renamed_without_moving_the_references_the_model_prints() {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         let view = search.add(corpus.path(), None).unwrap();
 
         search.rename(&view.label, "Договоры 2026").unwrap();
@@ -540,7 +546,7 @@ mod tests {
         );
 
         // И переживает перезапуск, как сами папки.
-        let again = FileSearch::new(state.path().to_path_buf());
+        let again = FileSearch::for_tests(state.path().to_path_buf());
         assert_eq!(
             again.folders()[0].name,
             "Договоры 2026",
@@ -552,7 +558,7 @@ mod tests {
     fn a_folder_added_without_a_name_is_called_by_its_directory() {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
 
         let view = search.add(corpus.path(), None).unwrap();
 
@@ -566,7 +572,7 @@ mod tests {
     fn a_vanished_folder_answers_with_an_error_and_stays_in_the_list() {
         let corpus = corpus_with("note.txt", "текст");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         search.add(corpus.path(), None).unwrap();
         search.refresh_now().unwrap();
 
@@ -591,7 +597,7 @@ mod tests {
         let second = second_parent.path().join(first.path().file_name().unwrap());
         std::fs::create_dir(&second).unwrap();
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
 
         let one = search.add(first.path(), None).unwrap();
         let two = search.add(&second, None).unwrap();
@@ -615,7 +621,7 @@ mod tests {
         let corpus = tempfile::tempdir().unwrap();
         std::fs::write(corpus.path().join("note.txt"), "perpendikulyarnosti").unwrap();
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         search.add(kept.path(), None).unwrap();
         let off = search.add(corpus.path(), None).unwrap();
         search.refresh_now().unwrap();
@@ -650,7 +656,7 @@ mod tests {
         let kept = corpus_with("a.txt", "перпендикулярности в допуске");
         let other = corpus_with("b.txt", "перпендикулярности в чертеже");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
         search.add(kept.path(), None).unwrap();
         let toggled = search.add(other.path(), None).unwrap();
         search.refresh_now().unwrap();
@@ -680,7 +686,7 @@ mod tests {
     #[test]
     fn removing_a_folder_that_is_not_there_does_not_leave_the_page_polling() {
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
 
         assert!(search.remove("нет-такой-метки").is_err());
 
@@ -705,7 +711,7 @@ mod tests {
         let first = corpus_with("staraya.txt", "перпендикулярности в допуске");
         let second = corpus_with("novaya.txt", "шероховатость поверхности");
         let state = tempfile::tempdir().unwrap();
-        let search = FileSearch::new(state.path().to_path_buf());
+        let search = FileSearch::for_tests(state.path().to_path_buf());
 
         let added = search.add(first.path(), Some("Договоры")).unwrap();
         search.refresh_now().unwrap();
