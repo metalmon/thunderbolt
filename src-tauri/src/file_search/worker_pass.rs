@@ -95,7 +95,10 @@ impl GlossaRunner {
             // a one-shot pass after a folder change and wrong for a query — the spec
             // says so, and this is where the two part ways.
             Outcome::Skipped => {
-                tracing::debug!(target: "volt_file_search", elapsed_ms, budgeted, "pass skipped by the window");
+                // ⚠ `info`, not `debug`: the installed filter admits `info`, so a skipped pass
+                // logged at `debug` left no trace at all — and "nothing happened and nothing
+                // said so" is the exact shape this log exists to make impossible.
+                tracing::info!(target: "volt_file_search", elapsed_ms, budgeted, "pass skipped by the window");
                 Response::Busy
             }
             Outcome::Contended => {
