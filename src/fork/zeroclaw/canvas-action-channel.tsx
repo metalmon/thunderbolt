@@ -86,10 +86,12 @@ const readPromptParam = (params: Record<string, unknown> | undefined): string | 
 type Resolver = { jsonRpcId: string | number; post: (m: unknown) => void }
 
 type CanvasActionChannelValue = {
-  /** Pass as `SandboxedHtmlFrame.onBridgeMessage` for the panel showing the active `ui://` artifact. */
+  /** Pass as `SandboxedHtmlFrame.onBridgeMessage` for any frame showing an artifact — the panel, or a transcript card. */
   handleBridgeMessage: (
     msg: JsonRpcRequest | JsonRpcNotification,
     frame: { nonce: string; post: (m: unknown) => void },
+    /** The artifact the sending frame shows. Omitted by the panel, which resolves from its own state. */
+    forArtifactId?: string,
   ) => void
   /** Pass as `SandboxedHtmlFrame.nonceRef` so the controller learns the live frame's nonce. */
   nonceRef: (nonce: string) => void
@@ -104,7 +106,9 @@ type CanvasActionChannelValue = {
   emittingAgentName: string | null
 }
 
-const CanvasActionChannelContext = createContext<CanvasActionChannelValue | undefined>(undefined)
+/** Exported for {@link useInlineCanvasBridge}'s tests, which drive it with a stub host
+ *  rather than standing up a chat session, an http client and a transcript. */
+export const CanvasActionChannelContext = createContext<CanvasActionChannelValue | undefined>(undefined)
 
 /**
  * Reject every currently-tracked pending call whose nonce is `nonce`, via its
@@ -164,10 +168,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
     () => resolveActiveCanvasRef(messages, threadId, activeArtifactId),
     [messages, threadId, activeArtifactId],
   )
-  const isReadOnly =
-    activeCanvasRef !== null &&
-    activeCanvasRef.emittingAgentId !== null &&
-    activeCanvasRef.emittingAgentId !== selectedAgentId
+  const isReadOnly = isCanvasReadOnly(activeCanvasRef, selectedAgentId)
   const allAgents = useAllAgents()
   const emittingAgentName = isReadOnly
     ? (allAgents.find((agent) => agent.id === activeCanvasRef?.emittingAgentId)?.name ?? null)
@@ -255,7 +256,32 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
   const handleBridgeMessage = (
     msg: JsonRpcRequest | JsonRpcNotification,
     frame: { nonce: string; post: (m: unknown) => void },
+    forArtifactId?: string,
   ) => {
+    // ⚠⚠ The canvas that acts is the one whose FRAME sent this message — not whatever the
+    // side panel happens to hold. `activeArtifactId` is read from the content-view state
+    // (`:153`), so binding the channel to it silently meant "panel only": a page drawn by
+    // `render_html` and left in the transcript got the bridge SCRIPT (so `window.mcpApp`
+    // was there, with every method on it) and no host at all. `sendPrompt` went nowhere
+    // and `callTool` hung forever with no rejection — the exact shape this file's trace
+    // was built to catch, and it caught nothing because nothing reached the trace.
+    //
+    // A transcript card passes its own `part.toolCallId`; the panel passes nothing and
+    // keeps resolving from its own state. An artifact is never in both places at once
+    // (`artifact-message-part.tsx:22`), so the two can't disagree about one page.
+    const canvasRef =
+      forArtifactId === undefined ? activeCanvasRef : resolveActiveCanvasRef(messages, threadId, forArtifactId)
+    // A `ui://` canvas is the panel's single live frame, so a queued prompt from a frame
+    // that has since been replaced is stale and must be dropped. A transcript page is not
+    // "the current canvas" and cannot be replaced: its button was clicked, and the turn
+    // stands. Keyed on the KIND, so the panel and the card need no special-casing.
+    const stillValidFrame = canvasRef?.kind === 'render-html' ? () => true : () => frame.nonce === liveNonceRef.current
+    // What THIS frame is told at handshake. The provider-level `isReadOnly` is derived
+    // from the PANEL's artifact, so a card answering with it would disable its own
+    // controls because something unrelated happens to be open in the panel.
+    // Conservative on purpose: `tools/call` from a page is allowed even when this says
+    // read-only, so a page that honours the flag declines what the host would accept.
+    const frameReadOnly = isCanvasReadOnly(canvasRef, selectedAgentId) || !chatInstance
     // ⚠ No blanket `if (!chatInstance) return` here, and that is the whole point of this
     // comment. It used to stand at the top of this function, which meant a host with no
     // active session answered NOTHING — including the handshake. A JSON-RPC request that
@@ -267,9 +293,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
     // needs nothing from a session (version and host info are constants, the theme comes
     // off `document.documentElement`), so it is answered unconditionally; the proxying
     // methods below answer with `NO_SESSION` instead of falling silent.
-    traceCanvas(
-      `in ${msg.method} (request=${isJsonRpcRequest(msg)}, session=${!!chatInstance}, canvas=${!!activeCanvasRef})`,
-    )
+    traceCanvas(`in ${msg.method} (request=${isJsonRpcRequest(msg)}, session=${!!chatInstance}, canvas=${!!canvasRef})`)
 
     if (msg.method === canvasBridgeMethods.UI_INITIALIZE) {
       if (!isJsonRpcRequest(msg)) {
@@ -284,7 +308,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
           `canvas: ui/initialize with no chat session (currentSessionId=${threadId || 'null'}, sessions=${useChatStore.getState().sessions.size})`,
         )
       }
-      traceCanvas(`ui/initialize answered (readOnly=${isReadOnly || !chatInstance})`)
+      traceCanvas(`ui/initialize answered (readOnly=${frameReadOnly})`)
       frame.post(
         buildJsonRpcResult(msg.id, {
           protocolVersion: canvasProtocolVersion,
@@ -292,7 +316,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
           hostInfo: { name: 'Volt', version: '1' },
           // No session means nothing can be proxied, so the app is told it cannot act —
           // otherwise it would offer buttons whose every call comes back `NO_SESSION`.
-          hostContext: { theme: readResolvedThemeClass(), readOnly: isReadOnly || !chatInstance },
+          hostContext: { theme: readResolvedThemeClass(), readOnly: frameReadOnly },
         }),
       )
       return
@@ -308,9 +332,8 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
       // only called once both earlier gates have passed — `rateAllowed` is never read by
       // `classifyCanvasRequest` unless that's the case (see its priority-order doc comment).
       const hasSession = !!chatInstance
-      const hasCanvas = activeCanvasRef !== null
-      const isReadOnlyNow =
-        hasCanvas && activeCanvasRef.emittingAgentId !== null && activeCanvasRef.emittingAgentId !== selectedAgentId
+      const hasCanvas = canvasRef !== null
+      const isReadOnlyNow = isToolCallReadOnly(canvasRef, selectedAgentId)
       const rateAllowed =
         hasSession && hasCanvas && !isReadOnlyNow ? limiterRef.current.allow(frame.nonce, performance.now()) : false
       const params = readToolsCallParams(msg.params)
@@ -329,7 +352,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
       // Fork: a page the agent drew has no server on the far side to perform the gated
       // dispatch a `ui://` resource gets, so its call is run here and answered here. The
       // `ui://` path below is untouched.
-      if (activeCanvasRef!.kind === 'render-html') {
+      if (canvasRef!.kind === 'render-html') {
         traceCanvas(`tools/call ${params.name || '—'} dispatched in process (render_html page)`)
         void answerCanvasToolCall(
           { name: params.name, args: params.arguments, jsonRpcId: msg.id },
@@ -340,9 +363,9 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
         return
       }
       traceCanvas(`tools/call ${params.name || '—'} proxied as a chat turn`)
-      // `decision.kind === 'proceed'` implies `hasCanvas` was true, so `activeCanvasRef` is non-null
+      // `decision.kind === 'proceed'` implies `hasCanvas` was true, so `canvasRef` is non-null
       // here — but that invariant isn't visible to the type checker through the boolean.
-      const uri = activeCanvasRef!.uri
+      const uri = canvasRef!.uri
       const callId = composeCanvasCallId(frame.nonce, String(msg.id))
       const message = buildCanvasActionMessage({
         toolCall: { name: params.name, arguments: params.arguments },
@@ -361,7 +384,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
       if (enqueue) {
         const result = enqueue(message, {
           queueable: true,
-          stillValid: () => frame.nonce === liveNonceRef.current,
+          stillValid: stillValidFrame,
           onStart: registerPending,
         })
         if (result.status === 'rejected') {
@@ -394,13 +417,10 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
       // `ui/prompt` is fire-and-forget: it has no rate limit to gate lazily, so unlike `tools/call`
       // above there's no budget-consumption ordering concern here. `hasToolName` is passed `true`
       // (no tool-name param here), so this rejects via session, canvas or read-only.
-      const isReadOnlyNow =
-        activeCanvasRef !== null &&
-        activeCanvasRef.emittingAgentId !== null &&
-        activeCanvasRef.emittingAgentId !== selectedAgentId
+      const isReadOnlyNow = isCanvasReadOnly(canvasRef, selectedAgentId)
       const decision = classifyCanvasRequest({
         hasSession: !!chatInstance,
-        hasCanvas: activeCanvasRef !== null,
+        hasCanvas: canvasRef !== null,
         isReadOnly: isReadOnlyNow,
         rateAllowed: true,
         hasToolName: true,
@@ -413,9 +433,9 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
         }
         return
       }
-      // `proceed` implies the canvas gate passed, so `activeCanvasRef` is non-null here —
+      // `proceed` implies the canvas gate passed, so `canvasRef` is non-null here —
       // an invariant the type checker cannot see through the boolean (same as `tools/call`).
-      const uri = activeCanvasRef!.uri
+      const uri = canvasRef!.uri
       const idPart = isJsonRpcRequest(msg) ? String(msg.id) : String(Date.now())
       const message = buildCanvasActionMessage({
         prompt,
@@ -424,7 +444,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
       })
       // Fire-and-forget: no resolver/pending entry to register, so no `onStart` is needed here.
       if (enqueue) {
-        const result = enqueue(message, { queueable: true, stillValid: () => frame.nonce === liveNonceRef.current })
+        const result = enqueue(message, { queueable: true, stillValid: stillValidFrame })
         if (result.status === 'rejected' && isJsonRpcRequest(msg)) {
           frame.post(
             buildJsonRpcError(msg.id, canvasJsonRpcErrors.RATE_LIMITED.code, canvasJsonRpcErrors.RATE_LIMITED.message),
@@ -465,6 +485,38 @@ export type ActiveCanvasRef = {
   emittingAgentId: string | null
   kind: CanvasRefKind
 }
+
+/**
+ * Whether `ref` is a read-only snapshot: emitted by an agent that is no longer the
+ * thread's selected one (the Task 9 agent-switch gate).
+ *
+ * ⚠⚠ It protects a FOREIGN agent's tool contract, and that is the whole of its
+ * justification. A `ui://` page is served by one ZeroClaw agent and its buttons call
+ * THAT agent's tools — its toolset, its permissions, possibly its machine. Select
+ * another agent and an unguarded click would be routed there instead: a button reading
+ * "deploy to the stand" would run on an agent that never offered it.
+ *
+ * A null stamp is a legacy message from before the field existed: treated as "unknown
+ * emitter" and allowed, rather than locking old canvases forever.
+ */
+export const isCanvasReadOnly = (ref: ActiveCanvasRef | null, selectedAgentId: string | null): boolean =>
+  ref !== null && ref.emittingAgentId !== null && ref.emittingAgentId !== selectedAgentId
+
+/**
+ * The same gate for `tools/call`, where a `render_html` page is exempt.
+ *
+ * A page's tool call is the one message that never reaches another agent: it runs the
+ * MODEL's own tools in this process (`canvas-tool-dispatch.ts`), so no second party's
+ * offer can be misread and switching agents takes nothing away from it.
+ *
+ * ⚠⚠ Narrow by construction. An earlier cut of this change exempted pages inside
+ * {@link isCanvasReadOnly} itself, which also exempted `ui/prompt` — and that one is NOT
+ * dispatched in process: it enqueues a chat turn on whichever agent is selected now. A
+ * page drawn under one agent could then inject its prompt into another agent's session,
+ * verbatim the thing the gate exists to stop. Keep the two predicates apart.
+ */
+export const isToolCallReadOnly = (ref: ActiveCanvasRef | null, selectedAgentId: string | null): boolean =>
+  isCanvasReadOnly(ref, selectedAgentId) && ref?.kind !== 'render-html'
 
 /**
  * Recover the uri (and its emitting agent) of the currently-open artifact from
@@ -532,4 +584,35 @@ export const useCanvasActionChannel = (): CanvasActionChannelValue => {
     throw new Error('useCanvasActionChannel must be used within a CanvasActionChannelProvider')
   }
   return ctx
+}
+
+/** The bridge props a frame needs to talk to this host. Empty when it may not. */
+export type InlineCanvasBridgeProps = {
+  onBridgeMessage?: CanvasActionChannelValue['handleBridgeMessage']
+}
+
+/**
+ * Bridge props for an artifact shown in the TRANSCRIPT rather than the side panel.
+ *
+ * The page gets the bridge script either way — it rides `wrapArtifactHtml` — so without
+ * a host on this side `window.mcpApp` is present and every call it makes dies in
+ * silence. That is strictly worse than having no bridge at all: the page cannot tell a
+ * missing host from a slow one, and neither can the person looking at it.
+ *
+ * `active` is the card's own "settled and on screen" (`inline-artifact-card.tsx`): a
+ * page still streaming into place has nothing to say, and one scrolled out of view is
+ * not being clicked.
+ *
+ * Returns `{}` outside a provider rather than throwing, unlike {@link
+ * useCanvasActionChannel}: a transcript renders in tests and stories that mount no
+ * channel, and an artifact card that cannot talk back is a degraded card, not a crash.
+ */
+export const useInlineCanvasBridge = (artifactId: string, active: boolean): InlineCanvasBridgeProps => {
+  const ctx = useContext(CanvasActionChannelContext)
+  return useMemo(() => {
+    if (!active || ctx === undefined) {
+      return {}
+    }
+    return { onBridgeMessage: (msg, frame) => ctx.handleBridgeMessage(msg, frame, artifactId) }
+  }, [ctx, artifactId, active])
 }
