@@ -28,6 +28,10 @@ pub fn state_for(app_data: PathBuf) -> FileSearchState {
     // subscriber installed every line of it is discarded — which is what made a slow
     // index indistinguishable from a stuck one.
     super::logging::install(state.state_base());
+    // ⚠ Before the worker exists, which is the only moment this is certain to win: an
+    // index with no folder left to search is the debris of a switch-off whose delete lost
+    // the race with a pass, and it holds the text of folders the user has taken away.
+    state.discard_corpus_if_unused();
     // The pass lives in its own process from here on. Attached rather than built
     // inside `FileSearch` so that a state with no worker REFUSES a pass instead of
     // quietly running one here — which is the whole point of moving it out.
