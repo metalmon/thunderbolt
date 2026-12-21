@@ -56,6 +56,7 @@ export const ArtifactMessagePart = ({ part }: ArtifactMessagePartProps) => {
     <InlineArtifactCard
       html={html}
       title={title}
+      artifactId={artifactId}
       /* The session rendering this transcript is the one that produced the
          artifact, so it owns any passage picked out of it. Read at click time
          rather than subscribed to: this is an event handler, and re-rendering

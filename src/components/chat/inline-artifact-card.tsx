@@ -6,6 +6,7 @@ import { ArtifactActions } from '@/components/artifact/artifact-actions'
 import { EmbeddedErrorStrip } from '@/components/embedded'
 import { SandboxedHtmlFrame } from '@/components/artifact/sandboxed-html-frame'
 import { Button } from '@/components/ui/button'
+import { useInlineCanvasBridge } from '@/fork/zeroclaw/canvas-action-channel'
 import { useAppSettled } from '@/hooks/use-app-settled'
 import { useOnScreen } from '@/hooks/use-on-screen'
 import { cn } from '@/lib/utils'
@@ -20,6 +21,11 @@ type InlineArtifactCardProps = {
   streaming?: boolean
   /** Opens the artifact in the side panel; omitted while streaming or when no panel is available. */
   onOpenInPanel?: () => void
+  /**
+   * Fork: the artifact's id (the `render_html` tool-call id), so a page that talks back
+   * reaches the host as ITSELF. Absent while streaming, when there is nothing to talk to.
+   */
+  artifactId?: string
 }
 
 /**
@@ -34,7 +40,13 @@ type InlineArtifactCardProps = {
  * the iframe auto-sizes to its content (so a tall artifact grows the card rather
  * than scrolling inside it) and runtime errors surface as a strip.
  */
-export const InlineArtifactCard = ({ html, title, streaming = false, onOpenInPanel }: InlineArtifactCardProps) => {
+export const InlineArtifactCard = ({
+  html,
+  title,
+  streaming = false,
+  onOpenInPanel,
+  artifactId,
+}: InlineArtifactCardProps) => {
   const { t } = useLingui()
   const [open, setOpen] = useState(true)
   const [runtimeError, setRuntimeError] = useState<string | null>(null)
@@ -43,6 +55,9 @@ export const InlineArtifactCard = ({ html, title, streaming = false, onOpenInPan
   const onScreen = useOnScreen(containerRef)
   // Run the artifact's scripts only once the app has settled after its initial load AND it's on screen.
   const active = settled && onScreen
+  // Fork seam: without this the page gets the bridge SCRIPT and no host, so every
+  // `sendPrompt` and `callTool` it makes dies in silence. See the hook.
+  const canvasBridge = useInlineCanvasBridge(artifactId ?? '', active && artifactId !== undefined)
   /* ⚠ Nothing is mounted until the call finishes. Upstream previewed the partial HTML
    * live, which replaces the iframe document every ~120 ms: each replacement repaints
    * from blank and `autoHeight` re-measures, so a real generation strobes and the card
@@ -139,6 +154,7 @@ export const InlineArtifactCard = ({ html, title, streaming = false, onOpenInPan
               autoHeight
               allowScripts={!streaming && active}
               onError={streaming ? undefined : setRuntimeError}
+              {...canvasBridge}
             />
           )}
         </div>
