@@ -100,15 +100,11 @@ impl Engine {
             })
             .collect();
         std::fs::create_dir_all(state_base)?;
-        // Fork: the type whitelist glossa's own `kb` seeds and the library path does not.
-        // Without it `*` never drops anything, so an installer or an archive that happens
-        // to sit in the corpus is read as text — glossa's own comment calls that the
-        // dominant cost of a first index on a mixed folder. Seeding per root because
-        // `seed_if_absent` steps aside for a root carrying its own `.ignore`, and it never
-        // overwrites one; both rules are glossa's, not restated here.
-        for root in &roots {
-            glossa::default_ignore::seed_if_absent(&root.path, state_base);
-        }
+        // ⚠⚠ The whitelist is NOT seeded here any more. This runs in the windowed
+        // process too, which would let the reader seed first — from whatever list its
+        // build carried — and the worker would then find a file already present and
+        // step aside. Seeding belongs to the one owner of the pass: see
+        // `worker_pass.rs::set_roots`.
         let index = DocIndex::open_or_create_at(&roots, state_base)?;
         let labels = roots.iter().map(|root| root.label.clone()).collect();
         Ok(Engine {

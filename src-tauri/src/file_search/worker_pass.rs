@@ -1,0 +1,241 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+//! Fork-owned (metalmon / Volt). The worker's half that actually touches glossa.
+//!
+//! Kept apart from the loop so the loop can be tested with a pipe and nothing else,
+//! and so the two jobs glossa distinguishes are expressed once, here, rather than
+//! decided at each call site.
+
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+
+use glossa::index::freshen::{Freshener, Outcome};
+use glossa::root::Root;
+
+use super::worker_main::PassRunner;
+use super::worker_wire::{PassSummary, Response, WireRoot};
+
+/// How long to wait for a peer's index lock. Matches what the engine used.
+const LOCK_WAIT: Duration = Duration::from_secs(15);
+
+/// The budget for the job nobody waits on. Not "no budget": `with_discovery_budget`
+/// takes a `Duration`, and leaving the field `None` is precisely the 3-second
+/// serving default — the opposite of what collecting a folder needs.
+const COLLECTION_BUDGET: Duration = Duration::from_secs(60 * 60);
+
+/// Runs glossa's passes on behalf of the loop.
+pub struct GlossaRunner {
+    state_base: PathBuf,
+    roots: Vec<Root>,
+    /// ⚠ Long-lived on purpose: glossa's window lives in the instance (`last_ms`),
+    /// so a freshener built per call has no window and every query would re-walk the
+    /// tree. Rebuilt only when the root set changes, because `roots` is a field with
+    /// no setter.
+    serving: Option<Freshener>,
+}
+
+impl GlossaRunner {
+    pub fn new(state_base: PathBuf) -> Self {
+        Self {
+            state_base,
+            roots: Vec::new(),
+            serving: None,
+        }
+    }
+
+    fn serving(&mut self) -> &Freshener {
+        self.serving.get_or_insert_with(|| {
+            Freshener::new(self.roots.clone(), &self.state_base).with_lock_timeout(LOCK_WAIT)
+        })
+    }
+
+    fn report(outcome: Outcome, started: SystemTime, budgeted: bool) -> Response {
+        let elapsed_ms = started.elapsed().map(|d| d.as_millis()).unwrap_or_default();
+        match outcome {
+            Outcome::Ran(stats) => {
+                tracing::info!(
+                    target: "volt_file_search",
+                    elapsed_ms,
+                    budgeted,
+                    added = stats.added,
+                    removed = stats.removed,
+                    unchanged = stats.unchanged,
+                    unreadable = stats.errors.len(),
+                    transient_failures = stats.transient_failures,
+                    permanent_skips = stats.permanent_skips,
+                    empty_mount_holds = stats.empty_mount_holds,
+                    "pass finished"
+                );
+                Response::Done(PassSummary {
+                    documents: stats.added + stats.unchanged,
+                    // ⚠ NOT "the pass succeeded": glossa answers the same zeros for
+                    // "already fresh" and "a peer held the lock". Usable to decide
+                    // "there is more to do", never to record "the index is current".
+                    did_work: stats.added + stats.removed > 0,
+                    unreadable: stats.errors.clone(),
+                })
+            }
+            // ⚠⚠ On the SERVING path this is normal, not a failure: the window had
+            // simply not elapsed. The engine used to `bail!` here, which was right for
+            // a one-shot pass after a folder change and wrong for a query — the spec
+            // says so, and this is where the two part ways.
+            Outcome::Skipped => {
+                tracing::debug!(target: "volt_file_search", elapsed_ms, budgeted, "pass skipped by the window");
+                Response::Busy
+            }
+            Outcome::Failed(why) => {
+                tracing::warn!(target: "volt_file_search", elapsed_ms, budgeted, why = %why, "pass failed");
+                Response::Failed(why.to_string())
+            }
+        }
+    }
+}
+
+impl PassRunner for GlossaRunner {
+    fn set_roots(&mut self, roots: Vec<WireRoot>) {
+        self.roots = roots
+            .into_iter()
+            .map(|root| Root {
+                label: root.label,
+                path: PathBuf::from(root.path),
+            })
+            .collect();
+        // ⚠⚠ The whitelist glossa's own `kb` seeds and the library path does not.
+        // Without it `*` drops nothing and an installer sitting in the corpus is read
+        // as text. Per root, because `seed_if_absent` steps aside for a root carrying
+        // its own `.ignore` and never overwrites one — both rules are glossa's.
+        if let Err(why) = std::fs::create_dir_all(&self.state_base) {
+            tracing::warn!(target: "volt_file_search", why = %why, "state directory could not be created");
+        }
+        for root in &self.roots {
+            glossa::default_ignore::seed_if_absent(&root.path, &self.state_base);
+        }
+        // The window belongs to the old root set; a new one needs its own instance.
+        self.serving = None;
+    }
+
+    fn freshen(&mut self, budgeted: bool) -> Response {
+        if self.roots.is_empty() {
+            return Response::Failed(String::from("no roots set"));
+        }
+        let started = SystemTime::now();
+        tracing::info!(
+            target: "volt_file_search",
+            roots = self.roots.len(),
+            budgeted,
+            "pass started"
+        );
+        let outcome = if budgeted {
+            self.serving().freshen(None)
+        } else {
+            // One-shot, to convergence: the job nobody waits on.
+            Freshener::new(self.roots.clone(), &self.state_base)
+                .with_lock_timeout(LOCK_WAIT)
+                .with_discovery_budget(COLLECTION_BUDGET)
+                .until_converged()
+                .freshen(None)
+        };
+        Self::report(outcome, started, budgeted)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+    use crate::file_search::worker_main::PassRunner;
+    use crate::file_search::worker_wire::{Response, WireRoot};
+
+    fn corpus(files: usize) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("temp corpus");
+        for n in 0..files {
+            fs::write(dir.path().join(format!("заметка-{n}.md")), "# Заголовок\n\nТекст.\n").expect("write");
+        }
+        dir
+    }
+
+    fn roots_of(dir: &tempfile::TempDir) -> Vec<WireRoot> {
+        vec![WireRoot {
+            label: String::from("корпус"),
+            path: dir.path().to_string_lossy().into_owned(),
+        }]
+    }
+
+    #[test]
+    fn the_worker_seeds_the_ignore_file() {
+        // ⚠⚠ The seeding lives HERE and only here. It used to sit in `Engine::open`,
+        // which the windowed process also calls — so the window could seed first, from
+        // whatever list its build happened to carry. That is the same class of defect
+        // that left `.ignore` unseeded for weeks: a step that belongs to one owner
+        // placed where two callers can reach it.
+        let dir = corpus(1);
+        let state = tempfile::tempdir().expect("state");
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+        runner.set_roots(roots_of(&dir));
+        assert!(
+            state.path().join(".glossa").join("ignore").exists(),
+            "the worker seeds before its first pass"
+        );
+    }
+
+    #[test]
+    fn opening_the_engine_does_not_seed() {
+        let dir = corpus(1);
+        let state = tempfile::tempdir().expect("state");
+        let folders = vec![crate::file_search::config::FolderSpec {
+            label: String::from("корпус"),
+            name: String::from("корпус"),
+            path: dir.path().to_path_buf(),
+            enabled: true,
+        }];
+        crate::file_search::engine_impl::Engine::open(&folders, state.path()).expect("engine opens");
+        assert!(
+            !state.path().join(".glossa").join("ignore").exists(),
+            "the reader must not seed: it would race the worker and could seed an older list"
+        );
+    }
+
+    #[test]
+    fn a_budgeted_pass_respects_the_window() {
+        // glossa's window (`min_rescan_ms`, 2 s by default) only works on a LIVING
+        // instance, so the serving freshener is held across calls. The second call
+        // inside the window is `Skipped`, and on the serving path that is normal —
+        // not a failure, and not work either.
+        let dir = corpus(2);
+        let state = tempfile::tempdir().expect("state");
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+        runner.set_roots(roots_of(&dir));
+        let first = runner.freshen(true);
+        let second = runner.freshen(true);
+        assert!(matches!(first, Response::Done(_)), "first pass ran, got {first:?}");
+        assert!(
+            matches!(second, Response::Busy),
+            "the window swallowed the second, got {second:?}"
+        );
+    }
+
+    #[test]
+    fn an_unbudgeted_pass_collects_the_whole_folder() {
+        // The other job: nobody is waiting, so it runs to convergence instead of
+        // handing the rest back after three seconds. A short budget here is what turns
+        // a large folder into "indexing forever".
+        let dir = corpus(3);
+        let state = tempfile::tempdir().expect("state");
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+        runner.set_roots(roots_of(&dir));
+        match runner.freshen(false) {
+            Response::Done(summary) => assert_eq!(summary.documents, 3),
+            other => panic!("expected a finished pass, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_pass_without_roots_says_so_instead_of_pretending() {
+        let state = tempfile::tempdir().expect("state");
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+        assert!(matches!(runner.freshen(true), Response::Failed(_)));
+    }
+}
