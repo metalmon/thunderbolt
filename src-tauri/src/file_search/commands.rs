@@ -241,6 +241,17 @@ mod tests {
 
         // Их проверка № 1, на живом вызове, а не по рассуждению.
         let found = search.query("search", "перемычка").unwrap();
+        // ⚠ The reference is TAKEN FROM THE SEARCH ANSWER, not written by hand: that is
+        // what the model does, and a hand-written one tested nothing but my guess at the
+        // label (which comes from the temp directory's name, so the guess was wrong).
+        // It also exercises the round trip the whole tool set exists for.
+        let reference = found
+            .split_whitespace()
+            .find(|word| word.contains(".md#"))
+            .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric() && !"._-#/".contains(c)))
+            .expect("search prints a path#n reference")
+            .to_string();
+        let read_back = search.query("read", &reference).unwrap();
         println!("файлов: 400, документов в индексе: {documents}");
         println!("кусков (tantivy docs): {chunks}");
         println!("текста всего: {text_bytes} байт");
@@ -248,8 +259,17 @@ mod tests {
         println!("index/: {index} байт, на кусок: {:.0} байт", index as f64 / chunks.max(1) as f64);
         println!("graph.sqlite существует: {}", graph.exists());
         println!("search ответил: {} символов", found.chars().count());
+        println!("read по ссылке {reference}: {} символов", read_back.chars().count());
         assert!(!graph.exists(), "сборка без графа не создаёт файл");
-        assert!(found.len() > 40, "search отвечает содержательно: {found}");
+        // ⚠⚠ Not `len() > 40`. That passed on the "still collecting" notice — 103 bytes
+        // of it — so the check was green on an EMPTY index, which is precisely the state
+        // it exists to rule out. Their check is "search and read answer"; a length is not
+        // an answer. Assert on the corpus's own words instead, for both calls.
+        assert!(found.contains("перемычк"), "search нашло текст корпуса: {found}");
+        assert!(
+            read_back.contains("Закладн") || read_back.contains("Перемычк"),
+            "read вернул содержимое куска: {read_back}"
+        );
     }
 
     /// Замер: во сколько раз граф тяжелее индекса, который он описывает.

@@ -21,6 +21,13 @@ use base64::Engine as _;
 
 use super::config::FolderSpec;
 
+/// The most one rendered page may weigh before it is dropped rather than sent.
+///
+/// Dropped, not cut: half a PNG is not a smaller picture, it is a broken one. The text
+/// of the chunk still goes, so the model keeps the answer and loses only the picture.
+/// 4 MiB is generous for a page render and far below what blows a context window.
+const MAX_PAGE_IMAGE_BYTES: u64 = 4 * 1024 * 1024;
+
 /// How long a pass waits for ANOTHER process holding glossa's index lock before it
 /// gives up and serves what the index already has.
 ///
@@ -257,9 +264,26 @@ impl Engine {
         );
         Ok(ReadOut {
             text: out.text,
+            // ⚠⚠ Bounded, and it was not. The text cap covered `text` only, while a
+            // rendered page went to base64 with no limit and straight into the model's
+            // next turn (`src/fork/file-search/tools.ts::handOverPages`). "A retrieval
+            // tool never hands the model an unbounded blob" was true of one field out
+            // of two — the claim was in the code before the code was.
             images: out
                 .images
                 .into_iter()
+                .filter(|image| {
+                    let within = image.bytes.len() as u64 <= MAX_PAGE_IMAGE_BYTES;
+                    if !within {
+                        tracing::warn!(
+                            target: "volt_file_search",
+                            bytes = image.bytes.len(),
+                            limit = MAX_PAGE_IMAGE_BYTES,
+                            "page image dropped: over the budget"
+                        );
+                    }
+                    within
+                })
                 .map(|image| PageImage {
                     mime: image.mime,
                     base64: BASE64.encode(&image.bytes),
@@ -335,9 +359,6 @@ impl Engine {
         Ok(super::label_filter::retain_enabled_lines(&out, &self.labels))
     }
 
-    /// How many documents of this label the index holds. One pass reports a
-    /// single total for every root together, so a per-folder number has to be
-    /// asked of the index — and the label is the first segment of every key.
     /// How many CHUNKS the index holds — one tantivy document per chunk, which is
     /// the unit glossa's cost scales with. Not the number of files: a single
     /// generated `parser.c` once produced 29 484 of these.
@@ -346,6 +367,9 @@ impl Engine {
         self.index.searcher().num_docs() as usize
     }
 
+    /// How many documents of this label the index holds. One pass reports a
+    /// single total for every root together, so a per-folder number has to be
+    /// asked of the index — and the label is the first segment of every key.
     pub fn count_under(&self, label: &str) -> anyhow::Result<usize> {
         Ok(glossa::glob::glob_docs(&self.index, &format!("{label}/**"))?.len())
     }

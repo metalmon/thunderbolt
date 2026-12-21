@@ -164,12 +164,6 @@ pub trait PassSource: Send + Sync {
     fn freshen(&self, budgeted: bool) -> Result<crate::file_search::worker_wire::Response, String>;
 }
 
-/// What a retrieval says while the first pass is still walking the tree.
-///
-/// ⚠ Not "nothing found". For a 4B model in the perimeter those are different
-/// answers: one ends the search, the other is a reason to come back. An index that
-/// has never finished a pass answering "nothing found" teaches the model the corpus
-/// is empty.
 /// The most text one retrieval may hand the model.
 ///
 /// ⚠⚠ The limits were locked in Rust by COUNT — 50 hits, 6 grep matches — and not by
@@ -184,7 +178,7 @@ pub trait PassSource: Send + Sync {
 /// tens of kilobytes.
 const MAX_ANSWER_BYTES: usize = 64 * 1024;
 
-/// Cut `answer` to {@link MAX_ANSWER_BYTES} on a character boundary, saying so.
+/// Cut `answer` to [`MAX_ANSWER_BYTES`] on a character boundary, saying so.
 ///
 /// Saying so matters as much as the cut: a silently truncated answer teaches the model
 /// the corpus ends there, and it would go on to reason about a document it never saw
@@ -197,6 +191,13 @@ fn within_budget(answer: String) -> String {
     while cut > 0 && !answer.is_char_boundary(cut) {
         cut -= 1;
     }
+    // ⚠⚠ Back up to a LINE boundary as well. Every hit ends in a `path#n` reference
+    // the model is expected to call `files_read` with; cutting one in half hands it a
+    // reference that looks real and resolves to nothing. A character boundary keeps the
+    // text valid UTF-8 and says nothing about whether it still means anything.
+    if let Some(line_end) = answer[..cut].rfind('\n') {
+        cut = line_end;
+    }
     format!(
         "{}
 
@@ -206,6 +207,12 @@ fn within_budget(answer: String) -> String {
     )
 }
 
+/// What a retrieval says while the first pass is still walking the tree.
+///
+/// ⚠ Not "nothing found". For a 4B model in the perimeter those are different
+/// answers: one ends the search, the other is a reason to come back. An index that
+/// has never finished a pass answering "nothing found" teaches the model the corpus
+/// is empty.
 const STILL_COLLECTING: &str = "Индекс ещё собирается — поиск по этим папкам будет готов позже.";
 
 /// The folders, their index, and the rules about both.
@@ -683,6 +690,12 @@ impl FileSearch {
         Ok(did_work)
     }
 
+    /// The engine, for a measurement probe. Tests only.
+    #[cfg(test)]
+    pub fn with_engine_for_measurement<T>(&self, run: impl FnOnce(&Engine) -> Result<T, String>) -> Result<T, String> {
+        self.with_engine(run)
+    }
+
     /// One retrieval call. `kind` is the tool name the client asked for; the
     /// limits are the client's, not the model's, and arrive already applied.
     pub fn query(&self, kind: &str, argument: &str) -> Result<String, String> {
@@ -794,12 +807,6 @@ impl FileSearch {
     /// was measured false: the index keeps the folder's documents and glossa answers out
     /// of the index. `label_filter` is what silences it. The index itself is on disk, so
     /// opening per call is cheap either way.
-    /// The engine, for a measurement probe. Tests only.
-    #[cfg(test)]
-    pub fn with_engine_for_measurement<T>(&self, run: impl FnOnce(&Engine) -> Result<T, String>) -> Result<T, String> {
-        self.with_engine(run)
-    }
-
     fn with_engine<T>(&self, run: impl FnOnce(&Engine) -> Result<T, String>) -> Result<T, String> {
         let folders = self.enabled_folders();
         if folders.is_empty() {

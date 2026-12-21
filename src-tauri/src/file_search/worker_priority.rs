@@ -92,7 +92,7 @@ fn demote() -> Result<(), String> {
     Ok(())
 }
 
-/// Undo {@link demote_this_process}. Exists for the tests: without it they leave the
+/// Undo [`demote_this_process`]. Exists for the tests: without it they leave the
 /// TEST process in background mode, and the twenty-two tests that run real glossa
 /// passes afterwards do so at idle disk priority — slower, and measured wrong.
 #[cfg(test)]
