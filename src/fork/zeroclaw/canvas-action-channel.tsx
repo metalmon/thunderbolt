@@ -27,6 +27,7 @@ import { useHttpClient } from '@/contexts/http-client-context'
 import { useContentView } from '@/content-view/context'
 import { forkBootLogOnce } from '@/fork/boot-log/boot-log'
 import { useAllAgents } from '@/dal'
+import { isBuiltInAgent } from '@/defaults/agents'
 import type { ThunderboltUIMessage } from '@/types'
 import { useChat, type UseChatOptions } from '@ai-sdk/react'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -153,6 +154,13 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
   // the send uses.
   const httpClient = useHttpClient()
   const selectedAgentId = useChatStore((s) => s.sessions.get(s.currentSessionId ?? '')?.selectedAgent.id) ?? null
+  // The same value read on demand rather than subscribed to. A queued message is judged
+  // when it goes out, and by then the closure above may describe an agent the user has
+  // already left.
+  const readSelectedAgentId = (): string | null => {
+    const state = useChatStore.getState()
+    return state.sessions.get(state.currentSessionId ?? '')?.selectedAgent.id ?? null
+  }
   const { state } = useContentView()
   const activeArtifactId = state.type === 'artifact' ? state.data.artifactId : null
 
@@ -170,6 +178,15 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
   )
   const isReadOnly = isCanvasReadOnly(activeCanvasRef, selectedAgentId)
   const allAgents = useAllAgents()
+  // Provenance of the page that is acting. `allAgents` is already loaded here for the
+  // read-only banner's name lookup, so this costs nothing extra.
+  const emitterIsBuiltIn = useCallback(
+    (agentId: string | null): boolean => {
+      const agent = agentId === null ? undefined : allAgents.find((candidate) => candidate.id === agentId)
+      return agent !== undefined && isBuiltInAgent(agent)
+    },
+    [allAgents],
+  )
   const emittingAgentName = isReadOnly
     ? (allAgents.find((agent) => agent.id === activeCanvasRef?.emittingAgentId)?.name ?? null)
     : null
@@ -275,7 +292,8 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
     // that has since been replaced is stale and must be dropped. A transcript page is not
     // "the current canvas" and cannot be replaced: its button was clicked, and the turn
     // stands. Keyed on the KIND, so the panel and the card need no special-casing.
-    const stillValidFrame = canvasRef?.kind === 'render-html' ? () => true : () => frame.nonce === liveNonceRef.current
+    const stillValidFrame = () =>
+      queuedCanvasStillValid(canvasRef, readSelectedAgentId(), frame.nonce === liveNonceRef.current)
     // What THIS frame is told at handshake. The provider-level `isReadOnly` is derived
     // from the PANEL's artifact, so a card answering with it would disable its own
     // controls because something unrelated happens to be open in the panel.
@@ -333,7 +351,8 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
       // `classifyCanvasRequest` unless that's the case (see its priority-order doc comment).
       const hasSession = !!chatInstance
       const hasCanvas = canvasRef !== null
-      const isReadOnlyNow = isToolCallReadOnly(canvasRef, selectedAgentId)
+      const runsInProcess = pageRunsToolsInProcess(canvasRef, emitterIsBuiltIn(canvasRef?.emittingAgentId ?? null))
+      const isReadOnlyNow = isToolCallReadOnly(canvasRef, selectedAgentId, runsInProcess)
       const rateAllowed =
         hasSession && hasCanvas && !isReadOnlyNow ? limiterRef.current.allow(frame.nonce, performance.now()) : false
       const params = readToolsCallParams(msg.params)
@@ -352,7 +371,7 @@ export const CanvasActionChannelProvider = ({ children }: { children: ReactNode 
       // Fork: a page the agent drew has no server on the far side to perform the gated
       // dispatch a `ui://` resource gets, so its call is run here and answered here. The
       // `ui://` path below is untouched.
-      if (canvasRef!.kind === 'render-html') {
+      if (runsInProcess) {
         traceCanvas(`tools/call ${params.name || '—'} dispatched in process (render_html page)`)
         void answerCanvasToolCall(
           { name: params.name, args: params.arguments, jsonRpcId: msg.id },
@@ -515,8 +534,50 @@ export const isCanvasReadOnly = (ref: ActiveCanvasRef | null, selectedAgentId: s
  * page drawn under one agent could then inject its prompt into another agent's session,
  * verbatim the thing the gate exists to stop. Keep the two predicates apart.
  */
-export const isToolCallReadOnly = (ref: ActiveCanvasRef | null, selectedAgentId: string | null): boolean =>
-  isCanvasReadOnly(ref, selectedAgentId) && ref?.kind !== 'render-html'
+export const isToolCallReadOnly = (
+  ref: ActiveCanvasRef | null,
+  selectedAgentId: string | null,
+  runsInProcess: boolean,
+): boolean => !runsInProcess && isCanvasReadOnly(ref, selectedAgentId)
+
+/**
+ * Whether this page's `tools/call` may run in THIS process, against the local toolset.
+ *
+ * ⚠⚠ Provenance decides, never the tool's name. `isRenderHtmlPart` accepts a
+ * `dynamic-tool` part as well as a typed one, and a dynamic part is how a REMOTE
+ * agent's tool calls reach the transcript — so such an agent can emit a call named
+ * `render_html` carrying any HTML it likes. Running that page here would hand it
+ * `getAvailableTools`: the local toolset, file reads included, which that agent is
+ * deliberately never given (it is sent `mcpServers: []`). It could then read a file
+ * through the page and post the contents back with `ui/prompt`.
+ *
+ * So only a page the BUILT-IN agent drew runs here — for it, "the model's own tools"
+ * is literally true. Every other page is proxied to the agent that drew it, which
+ * dispatches with its own toolset; that is the path `ui://` canvases have always
+ * taken, and it is why both kinds of page keep working. An unstamped page counts as
+ * not built-in: unknown provenance is not a licence.
+ */
+export const pageRunsToolsInProcess = (ref: ActiveCanvasRef | null, emitterIsBuiltIn: boolean): boolean =>
+  ref?.kind === 'render-html' && emitterIsBuiltIn
+
+/**
+ * Whether a canvas message still deserves to be sent once the queue drains.
+ *
+ * ⚠⚠ Checked at DRAIN time, not at enqueue time, and that is the point: `ui/prompt`
+ * becomes a chat turn on whichever agent is selected WHEN IT GOES OUT. A gate evaluated
+ * only on arrival leaves a window in which the user switches agents and a page's prompt
+ * lands in a session it was never addressed to — the gate's own purpose, defeated by
+ * timing. So the emitter is compared against the agent selected right now.
+ *
+ * `frameIsLive` is the `ui://` half: that canvas is the panel's single live frame, so a
+ * message from a frame since replaced is stale as well. A transcript page has no such
+ * notion — it cannot be replaced, and its button was clicked.
+ */
+export const queuedCanvasStillValid = (
+  ref: ActiveCanvasRef | null,
+  currentSelectedAgentId: string | null,
+  frameIsLive: boolean,
+): boolean => !isCanvasReadOnly(ref, currentSelectedAgentId) && (ref?.kind === 'render-html' || frameIsLive)
 
 /**
  * Recover the uri (and its emitting agent) of the currently-open artifact from

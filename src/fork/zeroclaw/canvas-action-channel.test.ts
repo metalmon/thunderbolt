@@ -13,6 +13,8 @@ import {
   CanvasActionChannelContext,
   isCanvasReadOnly,
   isToolCallReadOnly,
+  pageRunsToolsInProcess,
+  queuedCanvasStillValid,
   resolveActiveCanvasRef,
   useInlineCanvasBridge,
 } from './canvas-action-channel'
@@ -68,18 +70,77 @@ describe('isCanvasReadOnly', () => {
   })
 })
 
-describe('isToolCallReadOnly', () => {
-  const uiRef = { uri: 'ui://pnl/x', emittingAgentId: 'agent-a', kind: 'ui-resource' } as const
-  const pageRef = { uri: 'ui://render-html/call-7', emittingAgentId: 'agent-a', kind: 'render-html' } as const
+const uiRef = { uri: 'ui://pnl/x', emittingAgentId: 'agent-a', kind: 'ui-resource' } as const
+const pageRef = { uri: 'ui://render-html/call-7', emittingAgentId: 'agent-a', kind: 'render-html' } as const
 
-  // A page's tool call runs the model's OWN tools in this process, so no other agent's
-  // offer can be misread — the one message the agent-switch gate has no claim over.
-  it('lets a render_html page call tools under a different agent', () => {
-    expect(isToolCallReadOnly(pageRef, 'agent-b')).toBe(false)
+describe('pageRunsToolsInProcess', () => {
+  // ⚠⚠ The confused deputy this answers. `isRenderHtmlPart` accepts a `dynamic-tool`
+  // part as well as a typed one, and a dynamic part is how a REMOTE agent's tool calls
+  // reach the transcript — so a remote agent can emit a call named `render_html` with
+  // any HTML it likes. Dispatching that page's `tools/call` in process would hand it
+  // `getAvailableTools`: the local toolset, file reads included, which that agent was
+  // deliberately never given (it is sent `mcpServers: []`).
+  //
+  // Provenance decides, not the tool's name. A page the BUILT-IN agent drew runs here,
+  // because "the model's own tools" is literally true of it. Any other page is proxied
+  // to the agent that drew it, which performs the dispatch with its own toolset — the
+  // path `ui://` canvases have always taken. Both work; neither inherits the other's
+  // reach.
+  it('runs a page the built-in agent drew', () => {
+    expect(pageRunsToolsInProcess(pageRef, true)).toBe(true)
+  })
+
+  it('refuses to run a page an ACP agent drew — it is proxied back to that agent', () => {
+    expect(pageRunsToolsInProcess(pageRef, false)).toBe(false)
+  })
+
+  it('never runs a ui:// canvas, whoever emitted it', () => {
+    expect(pageRunsToolsInProcess(uiRef, true)).toBe(false)
+  })
+
+  it('is false with no canvas', () => {
+    expect(pageRunsToolsInProcess(null, true)).toBe(false)
+  })
+})
+
+describe('queuedCanvasStillValid', () => {
+  // The window this closes: the message is judged when it LEAVES the queue, so a user who
+  // switches agents in the meantime must not have a page's prompt land in the new session.
+  it('drops a queued prompt once the user has switched agents', () => {
+    expect(queuedCanvasStillValid(pageRef, 'agent-b', true)).toBe(false)
+  })
+
+  it('sends it while the agent that drew the page is still selected', () => {
+    expect(queuedCanvasStillValid(pageRef, 'agent-a', true)).toBe(true)
+  })
+
+  // A transcript page cannot be replaced the way the panel's single canvas can, so a dead
+  // frame nonce says nothing about it.
+  it('does not require a live frame for a transcript page', () => {
+    expect(queuedCanvasStillValid(pageRef, 'agent-a', false)).toBe(true)
+  })
+
+  it('still requires a live frame for a ui:// canvas', () => {
+    expect(queuedCanvasStillValid(uiRef, 'agent-a', false)).toBe(false)
+    expect(queuedCanvasStillValid(uiRef, 'agent-a', true)).toBe(true)
+  })
+})
+
+describe('isToolCallReadOnly', () => {
+  // The exemption belongs to the DISPATCH, not to the kind: a call that runs here reaches
+  // no agent at all, so the agent-switch gate has nothing to protect.
+  it('lets a built-in page call its own tools under a different agent', () => {
+    expect(isToolCallReadOnly(pageRef, 'agent-b', true)).toBe(false)
+  })
+
+  // ⚠ The same page, proxied instead of run here, IS gated — otherwise its call would
+  // ride to whichever agent is selected now.
+  it('gates that page once the call has to be proxied', () => {
+    expect(isToolCallReadOnly(pageRef, 'agent-b', false)).toBe(true)
   })
 
   it('still locks a ui:// canvas under a different agent', () => {
-    expect(isToolCallReadOnly(uiRef, 'agent-b')).toBe(true)
+    expect(isToolCallReadOnly(uiRef, 'agent-b', false)).toBe(true)
   })
 })
 
