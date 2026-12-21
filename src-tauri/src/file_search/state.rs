@@ -150,6 +150,28 @@ const MAX_SOURCE_BYTES: u64 = 10 * 1024 * 1024;
 /// person just moved does not appear frozen.
 const CORPUS_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// Where a pass comes from. Implemented by the worker process in the product and by
+/// a fake in tests.
+///
+/// ⚠⚠ This is a seam, not ceremony. `WorkerHandle::spawn` re-invokes
+/// `current_exe()`, and under `cargo test` that is the TEST binary — a test that
+/// started a real worker would run the whole suite again, and that one again. It also
+/// gives the honest production answer when the worker could not start: a pass is
+/// REFUSED in words, never quietly run in this process, which would undo the whole
+/// point of moving it out.
+pub trait PassSource: Send + Sync {
+    fn set_roots(&self, roots: Vec<FolderSpec>) -> Result<(), String>;
+    fn freshen(&self, budgeted: bool) -> Result<crate::file_search::worker_wire::Response, String>;
+}
+
+/// What a retrieval says while the first pass is still walking the tree.
+///
+/// ⚠ Not "nothing found". For a 4B model in the perimeter those are different
+/// answers: one ends the search, the other is a reason to come back. An index that
+/// has never finished a pass answering "nothing found" teaches the model the corpus
+/// is empty.
+const STILL_COLLECTING: &str = "Индекс ещё собирается — поиск по этим папкам будет готов позже.";
+
 /// The folders, their index, and the rules about both.
 pub struct FileSearch {
     folders: Mutex<Vec<FolderSpec>>,
@@ -173,6 +195,8 @@ pub struct FileSearch {
     /// Whether a pass of ours is running right now. In-process only: glossa's own
     /// lock is what keeps two PROCESSES apart.
     pass_running: Mutex<bool>,
+    /// None until the host attaches one. A pass is refused rather than run here.
+    pass_source: Mutex<Option<Box<dyn PassSource>>>,
     state_base: PathBuf,
 }
 
@@ -186,6 +210,7 @@ impl FileSearch {
             generation: Mutex::new(0),
             indexed: Mutex::new(0),
             pass_running: Mutex::new(false),
+            pass_source: Mutex::new(None),
             state_base,
         }
     }
@@ -447,6 +472,53 @@ impl FileSearch {
 
     /// Index every enabled folder, synchronously. The command layer runs this
     /// off the UI thread; a test calls it directly.
+    /// A state whose passes run IN THIS PROCESS, for tests only.
+    ///
+    /// ⚠⚠ The suite that drives this file predates the worker and proves real
+    /// things about real passes — a folder switched off leaving the search, a storm of
+    /// switches settling, a label freed by removal. Those are worth keeping exactly as
+    /// they are, so they get a source that does the same work through the same seam
+    /// rather than a mock that would prove the mock. The product never builds one: a
+    /// windowed process that can fall back to indexing itself is the defect this
+    /// delivery removes.
+    #[cfg(test)]
+    pub fn for_tests(state_base: PathBuf) -> Self {
+        let search = Self::new(state_base);
+        search.attach_pass_source(Box::new(LocalPassSource::new(search.state_base.clone())));
+        search
+    }
+
+    /// Hand this state its worker. Called once at start-up; tests attach a fake.
+    pub fn attach_pass_source(&self, source: Box<dyn PassSource>) {
+        if let Err(why) = source.set_roots(self.enabled_folders()) {
+            tracing::warn!(target: "volt_file_search", why = %why, "worker did not take the root set");
+        }
+        *self.pass_source.lock().unwrap() = Some(source);
+    }
+
+    /// Ask the worker for one pass and read its summary.
+    ///
+    /// ⚠ With no worker this REFUSES. Falling back to a pass in this process would
+    /// quietly reinstate the thing the whole delivery removed, and it would do it on
+    /// exactly the machines where the worker failed to start — the ones least able
+    /// to afford it.
+    fn ask_for_pass(&self, budgeted: bool) -> Result<super::worker_wire::PassSummary, String> {
+        let guard = self.pass_source.lock().unwrap();
+        let source = guard.as_ref().ok_or("the indexing worker is not running")?;
+        source.set_roots(self.enabled_folders())?;
+        match source.freshen(budgeted)? {
+            super::worker_wire::Response::Done(summary) => Ok(summary),
+            // The window had not elapsed. Normal on the serving path, and not work.
+            super::worker_wire::Response::Busy => Ok(super::worker_wire::PassSummary {
+                documents: 0,
+                did_work: false,
+                unreadable: Vec::new(),
+            }),
+            super::worker_wire::Response::Acknowledged => Err(String::from("worker acknowledged instead of passing")),
+            super::worker_wire::Response::Failed(why) => Err(why),
+        }
+    }
+
     pub fn refresh_now(&self) -> Result<(), String> {
         // One pass at a time in this process, and the SECOND caller does not queue: it
         // leaves, because the running pass will read the latest generation when it is
@@ -509,12 +581,14 @@ impl FileSearch {
 
     /// One pass, reporting whether it changed anything.
     fn run_one_pass(&self) -> Result<bool, String> {
-        let summary =
-            self.with_engine(|engine| engine.refresh().map_err(|error| error.to_string()))?;
+        // ⚠⚠ The pass no longer happens here. It is asked of the worker, which runs it
+        // in its own process at a lowered priority; this process stays a reader. The
+        // job asked for is the UNBUDGETED one — a folder change has nobody waiting on
+        // it, and a three-second budget would hand most of a large folder back.
+        let summary = self.ask_for_pass(false)?;
         let did_work = summary.did_work;
         *self.documents.lock().unwrap() = self.count_per_folder();
-        *self.updated_at.lock().unwrap() = summary
-            .finished_at
+        *self.updated_at.lock().unwrap() = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .ok()
             .map(|since| since.as_millis() as u64);
@@ -534,6 +608,18 @@ impl FileSearch {
         // for the window where the last one was just turned off.
         if self.enabled_folders().is_empty() {
             return Ok(String::from("File search has no enabled folders."));
+        }
+        // ⚠⚠ Before anything is read: an index that has never finished a pass must
+        // not answer "nothing found". Checked ahead of the worker so the answer costs
+        // nothing on the one path where there is certainly nothing to find.
+        if self.updated_at.lock().unwrap().is_none() {
+            return Ok(String::from(STILL_COLLECTING));
+        }
+        // Freshness before serving, with THEIR budget: somebody is waiting on this
+        // answer, so the pass may hand the rest to the next one. A refusal is not
+        // fatal — a slightly stale answer beats no answer — but it is recorded.
+        if let Err(why) = self.ask_for_pass(true) {
+            tracing::warn!(target: "volt_file_search", why = %why, "serving from the index without a fresh pass");
         }
         self.with_engine(|engine| {
             let answer = match kind {
@@ -660,5 +746,138 @@ impl FileSearch {
             .filter(|folder| folder.enabled)
             .cloned()
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod worker_routing_tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+    use crate::file_search::worker_wire::{PassSummary, Response};
+
+    /// A pass source that answers without a process. ⚠⚠ The reason this seam exists
+    /// at all: `WorkerHandle::spawn` re-invokes `current_exe()`, which under
+    /// `cargo test` is the TEST binary — a test that span a real worker would run the
+    /// whole suite again, and that one again, until the machine gave out.
+    #[derive(Clone, Default)]
+    struct FakeWorker {
+        budgeted: Arc<Mutex<usize>>,
+        collecting: Arc<Mutex<usize>>,
+        documents: usize,
+    }
+
+    impl PassSource for FakeWorker {
+        fn set_roots(&self, _roots: Vec<FolderSpec>) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn freshen(&self, budgeted: bool) -> Result<Response, String> {
+            if budgeted {
+                *self.budgeted.lock().unwrap() += 1;
+            } else {
+                *self.collecting.lock().unwrap() += 1;
+            }
+            Ok(Response::Done(PassSummary {
+                documents: self.documents,
+                did_work: false,
+                unreadable: Vec::new(),
+            }))
+        }
+    }
+
+    fn corpus() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("corpus");
+        std::fs::write(dir.path().join("заметка.md"), "# Текст\n").expect("write");
+        dir
+    }
+
+    #[test]
+    fn a_query_before_the_first_pass_says_it_is_still_collecting() {
+        // ⚠⚠ For a 4B model in the perimeter "nothing found" and "still collecting"
+        // are different answers: the first ends the search, the second is a reason to
+        // ask again later. An empty index that answers the first teaches the model the
+        // corpus is empty.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        search.add(dir.path(), None).expect("folder added");
+        let answer = search.query("search", "текст").expect("answered");
+        assert!(
+            answer.contains("собира"),
+            "expected a still-collecting notice, got: {answer}"
+        );
+    }
+
+    #[test]
+    fn a_query_asks_for_a_budgeted_pass_and_a_folder_change_asks_for_the_other_one() {
+        // The two jobs must not be confused at the call site: a query that asked for
+        // the collecting job would wait for the whole corpus, and a folder change that
+        // asked for the budgeted one would hand most of a large folder back.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        search.add(dir.path(), None).expect("folder added");
+        // ⚠ `add` only moves the desired state; the pass is `refresh_now`, which the
+        // command layer calls on a blocking thread. The first cut of this test assumed
+        // `add` indexed, which is the shape of the queue-on-a-mutex defect this file
+        // was rewritten to remove — the assumption was wrong, not the code.
+        search.refresh_now().expect("the collecting pass runs");
+        assert_eq!(*fake.collecting.lock().unwrap(), 1, "adding a folder collects");
+        *search.updated_at.lock().unwrap() = Some(1);
+        let _ = search.query("search", "текст");
+        assert_eq!(*fake.budgeted.lock().unwrap(), 1, "a query freshens with their budget");
+    }
+
+    #[test]
+    fn with_no_worker_a_pass_is_refused_in_words_rather_than_run_here() {
+        // No source attached is what a failed spawn looks like. Running the pass in
+        // this process instead would quietly undo the whole delivery.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.add(dir.path(), None).expect("the folder is still recorded");
+        let outcome = search.refresh_now();
+        assert!(outcome.is_err(), "a pass with no worker is refused, got {outcome:?}");
+    }
+}
+
+/// Runs glossa in the calling process. Tests only — see `FileSearch::for_tests`.
+#[cfg(test)]
+struct LocalPassSource {
+    runner: Mutex<super::worker_pass::GlossaRunner>,
+}
+
+#[cfg(test)]
+impl LocalPassSource {
+    fn new(state_base: PathBuf) -> Self {
+        Self {
+            runner: Mutex::new(super::worker_pass::GlossaRunner::new(state_base)),
+        }
+    }
+}
+
+#[cfg(test)]
+impl PassSource for LocalPassSource {
+    fn set_roots(&self, roots: Vec<FolderSpec>) -> Result<(), String> {
+        use super::worker_main::PassRunner as _;
+        self.runner.lock().unwrap().set_roots(
+            roots
+                .into_iter()
+                .map(|folder| super::worker_wire::WireRoot {
+                    label: folder.label,
+                    path: folder.path.to_string_lossy().into_owned(),
+                })
+                .collect(),
+        );
+        Ok(())
+    }
+
+    fn freshen(&self, budgeted: bool) -> Result<super::worker_wire::Response, String> {
+        use super::worker_main::PassRunner as _;
+        Ok(self.runner.lock().unwrap().freshen(budgeted))
     }
 }

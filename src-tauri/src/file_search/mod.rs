@@ -3,7 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 //! Fork-owned (metalmon / Volt). File search over folders the user named:
-//! glossa linked into this binary, no second process and no port.
+//! glossa linked into this binary. The pass runs in a worker process — the same
+//! binary with `--file-search-worker` — so there is still no second binary and no
+//! port, but the walking never competes with the window.
 
 pub mod commands;
 pub mod config;
