@@ -101,6 +101,7 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             file_search::commands::file_search_rename,
             #[cfg(desktop)]
             file_search::commands::file_search_find,
+            file_search::commands::file_search_index,
             #[cfg(desktop)]
             file_search::commands::file_search_source,
             #[cfg(desktop)]

@@ -128,6 +128,28 @@ export const createFileSearchTools = (context?: () => { modelSeesImages?: string
     },
   },
   {
+    name: 'files_index',
+    // ⚠⚠ Назначение названо прямо: для ПОИСКА, не для чтения. Если этого не
+    // сказать, слабая модель начнёт звать его перед каждым `files_read`.
+    description:
+      'Пересмотреть файлы и обновить индекс, чтобы поиск находил свежие правки. Звать, когда из разговора известно, что документ меняли. Возвращается сразу, работа идёт фоном — повтори поиск через несколько секунд.',
+    verb: 'Indexing files',
+    parameters: z.object({
+      path: z
+        .string()
+        .optional()
+        .describe('реф или путь одного документа; без него — все папки'),
+    }),
+    // Не кэшируется: это действие, а не выдача.
+    execute: async ({ path }: { path?: string }) => {
+      try {
+        return await invoke<string>('file_search_index', { path })
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
+    },
+  },
+  {
     name: 'files_source',
     description:
       'Отдать человеку оригинал документа целиком. Это доставка файла, а не чтение: применять, когда просят именно файл или когда человеку нужен первоисточник. Файл уйдёт человеку вложением, тебе придёт только строка о том, что отдано.',
@@ -162,5 +184,6 @@ export const fileSearchToolNames: readonly string[] = [
   'files_grep',
   'files_glob',
   'files_find',
+  'files_index',
   'files_source',
 ]

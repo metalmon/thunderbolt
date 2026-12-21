@@ -211,6 +211,10 @@ impl super::state::PassSource for WorkerPassSource {
         self.ask(Request::Freshen { budgeted })
     }
 
+    fn reindex(&self, path: Option<String>) -> Result<Response, String> {
+        self.ask(Request::Reindex { path })
+    }
+
     fn stop(&self) {
         // Dropping the handle is the shutdown: it asks, waits out the grace period and
         // only then kills, so a pass in flight releases glossa's index lock on its way

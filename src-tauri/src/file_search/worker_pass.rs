@@ -36,6 +36,10 @@ pub struct GlossaRunner {
     serving: Option<Freshener>,
 }
 
+/// Сколько ждём замок ради ОДНОГО документа. Число не наше: столько ждёт
+/// инструмент `index` самой glossa на том же месте (`mcp.rs:1607`).
+const ONE_FILE_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+
 impl GlossaRunner {
     pub fn new(state_base: PathBuf) -> Self {
         Self {
@@ -162,6 +166,85 @@ impl PassRunner for GlossaRunner {
                 .freshen(None)
         };
         Self::report(outcome, started, budgeted)
+    }
+
+    /// Сверка по СОДЕРЖИМОМУ — единственное, что видит правку файла «на месте».
+    ///
+    /// ⚠⚠ Гард берётся ЗДЕСЬ, а зовётся `_locked`-вариант — так же, как делает сама
+    /// glossa в `lazy_reindex_if_changed` (`mcp.rs:419-422`). Публичный `index_dir_at`
+    /// берёт замок сам и при занятом возвращает НУЛИ (`store.rs:2432-2437`) — успех,
+    /// неотличимый от «ничего не менялось», и ровно тот дефект, который glossa чинит у
+    /// себя в своём инструменте. Держа гард, мы отвечаем `Contended` честно.
+    fn reindex(&mut self, path: Option<String>) -> Response {
+        // Ни один проход не идёт без белого списка — тот же инвариант, что и в `freshen`.
+        self.seed_roots();
+        let started = SystemTime::now();
+        let roots = self.roots.clone();
+        match path {
+            None => {
+                tracing::info!(target: "volt_file_search", roots = roots.len(), "sweep started");
+                let Some(_guard) = glossa::index::lock::try_index_lock(&self.state_base) else {
+                    return Response::Contended;
+                };
+                match glossa::index::store::index_dir_at_locked(&roots, &self.state_base, false) {
+                    Ok(stats) => {
+                        tracing::info!(
+                            target: "volt_file_search",
+                            elapsed_ms = started.elapsed().map(|d| d.as_millis()).unwrap_or(0),
+                            added = stats.added,
+                            removed = stats.removed,
+                            unchanged = stats.unchanged,
+                            "sweep finished"
+                        );
+                        Response::Done(PassSummary {
+                            documents: stats.unchanged + stats.added,
+                            did_work: stats.added + stats.removed > 0,
+                            unreadable: Vec::new(),
+                        })
+                    }
+                    Err(why) => {
+                        tracing::error!(target: "volt_file_search", why = %why, "sweep FAILED");
+                        Response::Failed(why.to_string())
+                    }
+                }
+            }
+            Some(wanted) => self.reindex_one(&roots, &wanted),
+        }
+    }
+
+}
+
+impl GlossaRunner {
+    /// Один документ. Ожидание замка ограничено тремя секундами — столько же, сколько
+    /// ждёт собственный инструмент glossa на том же месте (`mcp.rs:1607`).
+    fn reindex_one(&mut self, roots: &[glossa::root::Root], wanted: &str) -> Response {
+        let index = match glossa::index::store::DocIndex::open_or_create_at(roots, &self.state_base) {
+            Ok(index) => index,
+            Err(why) => return Response::Failed(why.to_string()),
+        };
+        let Some(key) = index.canonical_document_path(wanted) else {
+            return Response::Failed(format!("не документ базы: {wanted}"));
+        };
+        let deadline = std::time::Instant::now() + ONE_FILE_LOCK_WAIT;
+        loop {
+            if let Some(_guard) = glossa::index::lock::try_index_lock(&self.state_base) {
+                return match glossa::index::store::index_one_file_locked_at(roots, &self.state_base, &key) {
+                    Ok(_) => {
+                        tracing::info!(target: "volt_file_search", document = %key, "one document reindexed");
+                        Response::Done(PassSummary {
+                            documents: 1,
+                            did_work: true,
+                            unreadable: Vec::new(),
+                        })
+                    }
+                    Err(why) => Response::Failed(why.to_string()),
+                };
+            }
+            if std::time::Instant::now() >= deadline {
+                return Response::Contended;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
     }
 }
 

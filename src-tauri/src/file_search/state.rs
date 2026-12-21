@@ -162,6 +162,8 @@ const CORPUS_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(10)
 pub trait PassSource: Send + Sync {
     fn set_roots(&self, roots: Vec<FolderSpec>) -> Result<(), String>;
     fn freshen(&self, budgeted: bool) -> Result<crate::file_search::worker_wire::Response, String>;
+    /// Сверить индекс с диском по СОДЕРЖИМОМУ. `None` — вся база, иначе один документ.
+    fn reindex(&self, path: Option<String>) -> Result<crate::file_search::worker_wire::Response, String>;
     /// Leave, releasing glossa's index lock. Called before the corpus is deleted, which
     /// is the one operation that cannot share the directory with a pass. Restarting is
     /// the implementation's business — the next `freshen` expects to work.
@@ -244,6 +246,13 @@ pub struct FileSearch {
     pass_running: Mutex<bool>,
     /// None until the host attaches one. A pass is refused rather than run here.
     pass_source: Mutex<Option<Box<dyn PassSource>>>,
+    /// Следующий проход — сверка по содержимому, а не по временам правки каталогов.
+    ///
+    /// ⚠⚠ ОДНО поле вместо своего длинного пути, и это ядро решения. Своё фоновое
+    /// задание под сверку держало бы `pass_source` часами, а `refresh_now` берёт тот же
+    /// мьютекс БЛОКИРУЮЩИМ — то есть смена папки встала бы на всю длину сверки. Тот
+    /// же класс дефекта являлся трижды, поэтому длинный путь здесь РОВНО ОДИН.
+    sweep_requested: Mutex<bool>,
     /// The root set the worker last acknowledged. ⚠⚠ Resending an unchanged set is
     /// not free: the worker drops its long-lived `Freshener` to rebuild around the
     /// new roots, and the window (`last_ms`) lives in that instance — so a resend
@@ -265,6 +274,7 @@ impl FileSearch {
             indexed: Mutex::new(0),
             pass_running: Mutex::new(false),
             pass_source: Mutex::new(None),
+            sweep_requested: Mutex::new(false),
             pushed_roots: Mutex::new(None),
             state_base,
         }
@@ -677,6 +687,61 @@ impl FileSearch {
         }
     }
 
+    /// Взвести сверку ВСЕЙ базы. Сама сверка пойдёт следующим проходом.
+    ///
+    /// ⚠ `pass_running` читается ЗДЕСЬ, а не в `refresh_now`: тот при идущем проходе
+    /// возвращает `Ok(())`, то есть УСПЕХ — и просьба человека была бы съедена молча.
+    /// Это первая антицель спеки, и поэтому здесь отказ словами.
+    pub fn request_sweep(&self) -> Result<(), String> {
+        if self.enabled_folders().is_empty() {
+            return Err(String::from("папки для поиска не добавлены"));
+        }
+        if *self.pass_running.lock().unwrap() {
+            return Err(String::from("индексация уже идёт — повторите позже"));
+        }
+        *self.sweep_requested.lock().unwrap() = true;
+        Ok(())
+    }
+
+    /// Переиндексировать ОДИН документ. Зовётся на фоновом потоке.
+    ///
+    /// ⚠⚠ При ОТСТАВШЕЙ схеме отказывает: `index_one_file_locked_at` схему НЕ
+    /// мигрирует, так что починить им отставший индекс невозможно — единственный
+    /// мигрирующий путь это `index_dir_at_locked` (словами glossa, `store.rs:56-60`).
+    /// Без этого отказа агент долбил бы по одному файлу по кругу, а индекс
+    /// оставался бы отставшим.
+    pub fn reindex_document(&self, path: String) -> Result<(), String> {
+        if glossa::index::store::index_is_stale(&glossa::index::manifest::Manifest::load(&self.state_base)) {
+            return Err(String::from(
+                "индексу нужна пересборка — вызовите сверку без указания файла",
+            ));
+        }
+        self.ask_for_sweep(Some(path)).map(|_| ())
+    }
+
+    /// Попросить сверку по СОДЕРЖИМОМУ. `None` — вся база, иначе один документ.
+    ///
+    /// ⚠ В отличие от `ask_for_pass` здесь НЕТ исхода «прохода не было, и это нормально»:
+    /// сверку просит человек или агент, и молчаливое «ничего не сделал» здесь — та самая
+    /// первая антицель спеки: ответить «готово», не сделав ничего. Поэтому занятый замок —
+    /// ЭТО ОШИБКА словами, а не пустой успех.
+    fn ask_for_sweep(&self, path: Option<String>) -> Result<super::worker_wire::PassSummary, String> {
+        let guard = self.pass_source.lock().unwrap();
+        let source = guard.as_ref().ok_or("индексирующий рабочий не запущен")?;
+        self.push_roots_if_changed(source.as_ref())?;
+        match source.reindex(path)? {
+            super::worker_wire::Response::Done(summary) => Ok(summary),
+            super::worker_wire::Response::Contended => {
+                Err(String::from("индекс занят другим процессом — повторите позже"))
+            }
+            super::worker_wire::Response::Busy => Err(String::from("рабочий занят — повторите позже")),
+            super::worker_wire::Response::Acknowledged => {
+                Err(String::from("worker acknowledged instead of sweeping"))
+            }
+            super::worker_wire::Response::Failed(why) => Err(why),
+        }
+    }
+
     /// Send the root set only when it differs from the one the worker holds.
     fn push_roots_if_changed(&self, source: &dyn PassSource) -> Result<(), String> {
         let wanted = self.enabled_folders();
@@ -755,12 +820,21 @@ impl FileSearch {
         // in its own process at a lowered priority; this process stays a reader. The
         // job asked for is the UNBUDGETED one — a folder change has nobody waiting on
         // it, and a three-second budget would hand most of a large folder back.
-        let Some(summary) = self.ask_for_pass(false)? else {
-            // ⚠⚠ No pass happened. Returning "nothing to do" here would make
-            // `reconcile_until_caught_up` record a generation the index never reached,
-            // and nobody would come back for it — an empty index reported as current.
-            // An error leaves the generation behind and says so.
-            return Err(String::from("the indexing worker did not take the pass"));
+        // Если просили сверку — этот проход идёт по СОДЕРЖИМОМУ. Просьба одноразовая:
+        // гасится ЗДЕСЬ, до вызова, иначе отказ рабочего оставил бы её взведённой навсегда
+        // и каждый последующий проход стал бы полным обходом.
+        let sweeping = std::mem::take(&mut *self.sweep_requested.lock().unwrap());
+        let summary = if sweeping {
+            self.ask_for_sweep(None)?
+        } else {
+            let Some(summary) = self.ask_for_pass(false)? else {
+                // ⚠⚠ No pass happened. Returning "nothing to do" here would make
+                // `reconcile_until_caught_up` record a generation the index never reached,
+                // and nobody would come back for it — an empty index reported as current.
+                // An error leaves the generation behind and says so.
+                return Err(String::from("the indexing worker did not take the pass"));
+            };
+            summary
         };
         let did_work = summary.did_work;
         *self.documents.lock().unwrap() = self.count_per_folder();
@@ -963,6 +1037,8 @@ mod worker_routing_tests {
         collecting: Arc<Mutex<usize>>,
         root_pushes: Arc<Mutex<usize>>,
         stops: Arc<Mutex<usize>>,
+        sweeps: Arc<Mutex<usize>>,
+        last_sweep_path: Arc<Mutex<Option<String>>>,
         documents: usize,
     }
 
@@ -981,6 +1057,16 @@ mod worker_routing_tests {
             Ok(Response::Done(PassSummary {
                 documents: self.documents,
                 did_work: false,
+                unreadable: Vec::new(),
+            }))
+        }
+
+        fn reindex(&self, path: Option<String>) -> Result<Response, String> {
+            *self.sweeps.lock().unwrap() += 1;
+            *self.last_sweep_path.lock().unwrap() = path;
+            Ok(Response::Done(PassSummary {
+                documents: self.documents,
+                did_work: true,
                 unreadable: Vec::new(),
             }))
         }
@@ -1328,5 +1414,10 @@ impl PassSource for LocalPassSource {
 
     /// Nothing to stop: this one runs in the caller's thread, so by the time anyone can
     /// ask, the pass is already over.
+    fn reindex(&self, path: Option<String>) -> Result<crate::file_search::worker_wire::Response, String> {
+        use super::worker_main::PassRunner as _;
+        Ok(self.runner.lock().unwrap().reindex(path))
+    }
+
     fn stop(&self) {}
 }
