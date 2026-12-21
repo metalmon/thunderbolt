@@ -1118,8 +1118,26 @@ export const createChatInstance = (
         }
         /** Persist the terminal snapshot independently of mounted UI subscribers. */
         const saveFinalMessage = async (completedMessage: ThunderboltUIMessage) => {
+          // Fork seam: stamp the emitting agent here, where EVERY terminal path lands —
+          // success, abort and error alike. It used to sit on the success path only, so a
+          // turn that was stopped or failed persisted its canvas unstamped, and an
+          // unstamped canvas reads as "unknown emitter" to the gate that decides whether a
+          // page may still act after an agent switch. Stamping at the one choke point also
+          // means a fifth terminal path cannot forget. Never overwrites an existing stamp.
+          // ⚠ Read here rather than taken as an argument: neither the turn's routed agent
+          // nor the session object reaches this closure, and threading one through would
+          // mean a far wider edit to an upstream file a dozen fork branches already touch.
+          // So this is the agent selected when the turn ENDS, which is what the success
+          // path used before — the gain is that abort and error now carry a stamp at all.
+          // A user who switches agents mid-turn still mislabels the message; closing that
+          // needs the turn-start identity carried down here.
+          const emittingAgentId = useChatStore.getState().sessions.get(id)?.selectedAgent.id
+          const stamped =
+            emittingAgentId === undefined
+              ? completedMessage
+              : applyEmittingAgentStamp(instance, instance.messages, completedMessage, emittingAgentId)
           finishedTurn.telemetry?.startPhase('final_save')
-          await saveMessages({ id, messages: [completedMessage] })
+          await saveMessages({ id, messages: [stamped] })
           finishedTurn.telemetry?.endPhase('final_save')
         }
 
@@ -1179,17 +1197,7 @@ export const createChatInstance = (
             throw new Error('No session found')
           }
 
-          // Fork: stamp the emitting agent onto the completed assistant message so a
-          // `ui://` canvas action can be gated to the agent that produced it after a
-          // mid-thread agent switch. Stamps the live `instance.messages` copy AND the
-          // persisted one; never overwrites an existing (historical) stamp.
-          const stampedMessage = applyEmittingAgentStamp(
-            instance,
-            instance.messages,
-            completedMessage,
-            session.selectedAgent.id,
-          )
-          await saveFinalMessage(stampedMessage)
+          await saveFinalMessage(completedMessage)
 
           trackEvent('chat_receive_reply', {
             ...finishedTurn.modelProperties,
