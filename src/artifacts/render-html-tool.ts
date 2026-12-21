@@ -74,7 +74,7 @@ const renderHtmlParameters = z.object({
   html: z
     .string()
     .describe(
-      "A complete, self-contained HTML document that runs fully OFFLINE. Inline all CSS in <style> and all JS in <script>, and embed any images/fonts as data: URIs. It has no network access — external resources (CDN scripts/styles, web fonts, remote images) and fetch/XHR are blocked, so never reference them; draw visuals with inline canvas/SVG/CSS. No build step, no local project files. It renders in a chat-width card sized to the content's natural height, so size sections to their content and avoid full-viewport (100vh/100dvh) layouts.",
+      "A complete, self-contained HTML document that runs fully OFFLINE. Inline all CSS in <style> and all JS in <script>, and embed any images/fonts as data: URIs. It has no network access — external resources (CDN scripts/styles, web fonts, remote images) and fetch/XHR are blocked, so never reference them; draw visuals with inline canvas/SVG/CSS. No build step, no local project files. It renders in a chat-width card sized to the content's natural height, so size sections to their content and avoid full-viewport (100vh/100dvh) layouts. The page is not cut off from you, though: window.mcpApp.sendPrompt(text) sends you a turn on the user's behalf, and window.mcpApp.callTool(name, args) returns a promise that resolves with a tool's result or rejects with {code, message}. Neither is a network call, so both work with fetch blocked.",
     ),
   title: z.string().describe('A short, human-readable title for the artifact (e.g. "Sales dashboard").'),
 })
