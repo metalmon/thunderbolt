@@ -537,6 +537,12 @@ impl FileSearch {
         match source.freshen(budgeted)? {
             super::worker_wire::Response::Done(summary) => Ok(Some(summary)),
             super::worker_wire::Response::Busy => Ok(None),
+            // ⚠ A peer holds the lock, so nothing was walked and the index may still
+            // be behind. Serving ignores that — the peer is doing the work and the
+            // answer we can give is the one we have. Collecting must NOT: reporting it
+            // as a finished pass would record a generation nobody reached.
+            super::worker_wire::Response::Contended if budgeted => Ok(None),
+            super::worker_wire::Response::Contended => Err(String::from("another process is indexing")),
             super::worker_wire::Response::Acknowledged => Err(String::from("worker acknowledged instead of passing")),
             super::worker_wire::Response::Failed(why) => Err(why),
         }

@@ -57,9 +57,15 @@ pub enum Response {
     /// ran and found nothing", and a reply whose shape says something false is the
     /// kind of lie nobody notices until it is quoted back as a measurement.
     Acknowledged,
-    /// A pass was already running; glossa answers the same zeros for "already
-    /// fresh" and "a peer held the lock", so the host must not read this as work.
+    /// The window had not elapsed: nothing was walked and nothing was owed.
     Busy,
+    /// Another process held glossa's index lock for the whole wait. ⚠ NOT the same as
+    /// `Busy`: nothing was walked AND the index may still be behind. glossa could not
+    /// tell these apart until `b4f7ceba` — it answered the same zeros for both — and
+    /// collapsing them here would throw away the distinction the moment we gained it.
+    /// A caller that must converge tries again; one that only serves ignores it,
+    /// because the peer is doing the work.
+    Contended,
     Failed(String),
 }
 

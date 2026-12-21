@@ -199,6 +199,12 @@ impl Engine {
                 tracing::warn!(target: "volt_file_search", elapsed_ms, "pass skipped by the window");
                 anyhow::bail!("the freshen window swallowed a pass that was owed")
             }
+            // Nothing walked, and the index may still be behind. Only the tests reach
+            // this function now; the worker's runner is where the product decides.
+            Outcome::Contended => {
+                tracing::warn!(target: "volt_file_search", elapsed_ms, "a peer held the index lock");
+                anyhow::bail!("another process is indexing")
+            }
             Outcome::Failed(why) => {
                 tracing::warn!(target: "volt_file_search", elapsed_ms, why = %why, "pass failed");
                 anyhow::bail!("{why}")
@@ -391,6 +397,11 @@ pub fn advertised_tool_names() -> Vec<&'static str> {
         features: FeatureSet {
             notebook: false,
             constraint: false,
+            // ⚠ We build glossa with `default-features = false`, and `graph` now rides
+            // `default` — so the graph is absent from this binary and its tools must not
+            // be advertised. Stating it rather than inheriting a default keeps the
+            // catalogue honest if the flag ever changes sides.
+            graph: false,
         },
     };
     let mut names: Vec<&'static str> = available_names(&ctx).into_iter().collect();
