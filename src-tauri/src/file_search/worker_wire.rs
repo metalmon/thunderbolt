@@ -1,0 +1,190 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+//! Fork-owned (metalmon / Volt). What the windowed process and the indexing
+//! worker say to each other, and how one message is told from the next.
+//!
+//! No I/O and no processes live here on purpose: framing is the part that can be
+//! wrong in a way nothing else notices — a message that silently swallows its
+//! neighbour looks exactly like a worker that never answered.
+
+use std::time::SystemTime;
+
+use serde::{Deserialize, Serialize};
+
+/// A root as the worker needs it. Deliberately not `FolderSpec`: the worker has no
+/// use for the display name or the enabled flag — it is handed the roots that are
+/// already enabled — and a wire shape that carries less cannot disagree with the
+/// settings about what "enabled" meant at the time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireRoot {
+    pub label: String,
+    pub path: String,
+}
+
+/// What the windowed process asks for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "data", rename_all = "snake_case")]
+pub enum Request {
+    /// One pass. `budgeted` picks which of glossa's two jobs this is: true is
+    /// freshness before serving (their 3-second discovery budget, somebody is
+    /// waiting on the answer), false is collecting a folder to convergence, where
+    /// nobody waits and a short budget would turn a large folder into "indexing
+    /// forever". Their distinction, their words — see `freshen.rs:84-91`.
+    Freshen { budgeted: bool },
+    /// Replace the root set. The worker rebuilds its `Freshener` around it.
+    SetRoots(Vec<WireRoot>),
+    /// Leave the loop. The host also drops the child, but asking first lets a pass
+    /// in flight release glossa's index lock instead of dying under it.
+    Shutdown,
+}
+
+/// What one pass did, as the worker reports it. Mirrors `IndexSummary` minus
+/// `finished_at`'s host-local meaning: the host stamps its own clock on arrival.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassSummary {
+    pub documents: usize,
+    pub did_work: bool,
+    pub unreadable: Vec<(String, String)>,
+}
+
+/// What the worker answers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "data", rename_all = "snake_case")]
+pub enum Response {
+    Done(PassSummary),
+    /// A pass was already running; glossa answers the same zeros for "already
+    /// fresh" and "a peer held the lock", so the host must not read this as work.
+    Busy,
+    Failed(String),
+}
+
+/// One message with the id that pairs it to its answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Envelope<T> {
+    pub id: u64,
+    pub body: T,
+}
+
+/// Why a line could not be read. There is deliberately no "unknown id" variant:
+/// the worker answers with whatever id arrived, so an id it has never seen cannot
+/// occur, and a variant nothing constructs is a lie about the protocol.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WireError {
+    Malformed(String),
+}
+
+impl std::fmt::Display for WireError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            WireError::Malformed(why) => write!(f, "malformed message: {why}"),
+        }
+    }
+}
+
+/// The id a reply carries when the request's own id could not be read.
+pub const UNREADABLE_ID: u64 = 0;
+
+/// One message as one line, newline included.
+pub fn encode<T: Serialize>(envelope: &Envelope<T>) -> String {
+    // `to_string` never emits a raw newline — it escapes them inside strings — so the
+    // one this appends is the only one. The test below holds that, because the day it
+    // stops being true a message starts eating its neighbour and nothing says so.
+    //
+    // ⚠⚠ Both enums are ADJACENTLY tagged (`tag` + `content`). Internal tagging alone
+    // cannot serialize a newtype variant holding a string or a sequence — `SetRoots`
+    // and `Failed` are both — and serde reports that at RUNTIME, not at compile time.
+    // The first cut of this file was internally tagged, every `SetRoots` failed to
+    // encode, and the fallback went down with it because it was built the same way.
+    let mut line = serde_json::to_string(envelope).unwrap_or_else(|why| {
+        // Hand-built, not serialized: a fallback that can fail the same way is not a
+        // fallback, and this path exists precisely because serialization just failed.
+        let escaped = why.to_string().replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " ");
+        format!("{{\"id\":{UNREADABLE_ID},\"body\":{{\"kind\":\"failed\",\"data\":\"unencodable reply: {escaped}\"}}}}")
+    });
+    line.push('\n');
+    line
+}
+
+/// One line back into a message.
+pub fn decode<T: serde::de::DeserializeOwned>(line: &str) -> Result<Envelope<T>, WireError> {
+    serde_json::from_str(line.trim_end_matches(['\n', '\r'])).map_err(|why| WireError::Malformed(why.to_string()))
+}
+
+/// The host's own view of a finished pass, stamped with its clock.
+pub fn summary_at(pass: PassSummary, finished_at: SystemTime) -> super::engine_impl::IndexSummary {
+    super::engine_impl::IndexSummary {
+        documents: pass.documents,
+        did_work: pass.did_work,
+        unreadable: pass.unreadable,
+        finished_at,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(body: Request) -> Envelope<Request> {
+        Envelope { id: 7, body }
+    }
+
+    #[test]
+    fn an_encoded_envelope_is_one_line() {
+        // A payload carrying a newline is the whole point: if `encode` passed it
+        // through, the receiver would read two messages and answer the wrong one.
+        let line = encode(&request(Request::SetRoots(vec![WireRoot {
+            label: String::from("первый\nвторой"),
+            path: String::from("C:\\dev"),
+        }])));
+        assert_eq!(line.matches('\n').count(), 1);
+        assert!(line.ends_with('\n'));
+    }
+
+    #[test]
+    fn a_decoded_envelope_keeps_its_id() {
+        let line = encode(&request(Request::Freshen { budgeted: true }));
+        let back: Envelope<Request> = decode(&line).expect("round trip");
+        assert_eq!(back.id, 7);
+        assert_eq!(back.body, Request::Freshen { budgeted: true });
+    }
+
+    #[test]
+    fn a_malformed_line_is_an_error_not_a_panic() {
+        for line in ["{", "", "не json", "null"] {
+            let read: Result<Envelope<Request>, _> = decode(line);
+            assert!(matches!(read, Err(WireError::Malformed(_))), "line was {line:?}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_variant_is_malformed_not_silence() {
+        // A request shape we do not know must be refused rather than quietly
+        // deserialized into the nearest neighbour.
+        let read: Result<Envelope<Request>, _> = decode("{\"id\":1,\"body\":{\"kind\":\"demolish\"}}");
+        assert!(matches!(read, Err(WireError::Malformed(_))));
+    }
+
+    #[test]
+    fn a_response_round_trips_with_its_payload() {
+        let line = encode(&Envelope {
+            id: 3,
+            body: Response::Done(PassSummary {
+                documents: 12,
+                did_work: true,
+                unreadable: vec![(String::from("C:\\x"), String::from("отказано"))],
+            }),
+        });
+        let back: Envelope<Response> = decode(&line).expect("round trip");
+        assert_eq!(back.id, 3);
+        match back.body {
+            Response::Done(summary) => {
+                assert_eq!(summary.documents, 12);
+                assert!(summary.did_work);
+                assert_eq!(summary.unreadable.len(), 1);
+            }
+            other => panic!("expected Done, got {other:?}"),
+        }
+    }
+}
