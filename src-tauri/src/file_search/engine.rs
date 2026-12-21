@@ -14,6 +14,33 @@ pub use super::engine_impl::{
 
 #[cfg(test)]
 mod tests {
+    /// ⚠⚠ Доставка отдаёт ОРИГИНАЛ, а не PDF.
+    ///
+    /// glossa по умолчанию (`raw = false`) конвертирует `.docx` в PDF, а текстовый
+    /// слой того PDF испорчен: `neutral` выходит как `neutaal`, внутри content
+    /// controls текст пропадает целиком. Человек получал документ, читаемый
+    /// глазом и нечитаемый машиной. Заказчик 22.12: «доставлять надо оригинал».
+    ///
+    /// ⚠ Проверяется ЧТЕНИЕМ вызова, а не доставкой настоящего docx: собрать
+    /// действительный OOXML-пакет этому набору нечем (подделка с таким именем
+    /// не проходит экстрактор и в индекс не попадает — проверено). Тот же приём, что
+    /// у инварианта `within_budget` в `state.rs`, и по той же причине.
+    #[test]
+    fn delivery_asks_for_the_original_not_a_conversion() {
+        let source = include_str!("engine_impl.rs");
+        let at = source
+            .find("pub fn source_file(")
+            .expect("доставка живёт здесь");
+        let rest = &source[at..];
+        let body = &rest[..rest.find("
+    ///").unwrap_or(rest.len())];
+        assert!(
+            body.contains("max_bytes, true)"),
+            "последний довод `get_source_file` — это `raw`, и он обязан быть `true`:
+{body}"
+        );
+    }
+
     use super::*;
     use crate::file_search::config::FolderSpec;
 

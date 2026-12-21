@@ -318,7 +318,20 @@ impl Engine {
     /// graph tools, so a reference can only be a document path.
     pub fn source_file(&self, reference: &str, max_bytes: u64) -> anyhow::Result<SourceFile> {
         let reference = &self.enabled_key_for(reference)?;
-        let out = tools::get_source_file(&self.index, None, reference, None, max_bytes, false);
+        // ⚠⚠ `raw = true` — ОРИГИНАЛ, без конвертации. По умолчанию glossa отдаёт `.docx`
+        // как PDF, потому что «many clients render .docx inconsistently» (`source.rs:102`).
+        // Для нас этот довод не работает: файл уходит человеку на его машину, где Word
+        // открывает docx лучше любого конвертера.
+        //
+        // А цена конвертации измерена и велика: glossa нашла, что текстовый слой этого
+        // PDF ИСПОРЧЕН — `neutral` выходит как `neutaal`, `fixture` как `ixtuae`, каждая
+        // `r` отдаёт чужой глиф, `fi` съедается лигатурой, и зависит это от подстановки
+        // шрифта на платформе. Глазом документ правильный; скопировать из него текст,
+        // найти по нему или дать агенту перечитать — нельзя. Плюс внутри content controls
+        // текст пропадает целиком. Отдавать такое вместо целого документа мы не будем.
+        //
+        // Решение заказчика 22.12.2026: «доставлять надо оригинал, без конвертации в pdf».
+        let out = tools::get_source_file(&self.index, None, reference, None, max_bytes, true);
         let file = out.file.ok_or_else(|| anyhow::anyhow!("{}", out.text))?;
         Ok(SourceFile {
             note: out.text,
