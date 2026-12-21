@@ -162,6 +162,10 @@ const CORPUS_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(10)
 pub trait PassSource: Send + Sync {
     fn set_roots(&self, roots: Vec<FolderSpec>) -> Result<(), String>;
     fn freshen(&self, budgeted: bool) -> Result<crate::file_search::worker_wire::Response, String>;
+    /// Leave, releasing glossa's index lock. Called before the corpus is deleted, which
+    /// is the one operation that cannot share the directory with a pass. Restarting is
+    /// the implementation's business — the next `freshen` expects to work.
+    fn stop(&self);
 }
 
 /// The most text one retrieval may hand the model.
@@ -440,13 +444,33 @@ impl FileSearch {
         if !corpus.exists() {
             return Ok(());
         }
-        let _guard = self.take_index_lock();
+        // ⚠⚠ REFUSED without the lock, where it used to delete anyway.
+        //
+        // That was defensible while the pass ran in this process: `pass_running` already
+        // kept our own two apart, so the lock only guarded against a second application
+        // instance, and waiting forever for one was worse than a stale corpus. Moving the
+        // pass into its own process ended that. The worker holds this lock for a MINUTE
+        // on a first collection, and deleting under it does exactly what glossa's own
+        // comment warns of — "one process is removing the directory another is opening".
+        //
+        // Measured: a 59-second pass that added 3509 documents, two tantivy merges
+        // cancelled mid-flight on files that had vanished, and the next pass dead on a
+        // missing `.term`. From the outside that is indexing that never finishes.
+        //
+        // Leaving it is not for ever any more either: the generation is not advanced, so
+        // the next pass or toggle comes back for it.
+        // The holder is our OWN worker, so ask it to leave rather than waiting it out or
+        // deleting under it. It restarts on the next pass; a first collection can run a
+        // minute, and no wait a person will sit through outlasts that.
+        self.stop_pass_source();
+        let Some(_guard) = self.take_index_lock() else {
+            return Err(String::from("индекс занят другим процессом"));
+        };
         std::fs::remove_dir_all(&corpus).map_err(|error| error.to_string())
     }
 
-    /// glossa's index lock, waited for up to `CORPUS_LOCK_WAIT`. `None` when the wait
-    /// ran out: the delete is then attempted anyway, because the alternative is to leave
-    /// the corpus for ever and the failure is reported either way.
+    /// glossa's index lock, waited for up to `CORPUS_LOCK_WAIT`. `None` when the wait ran
+    /// out, and the caller must then NOT delete: the holder is the worker process, mid-pass.
     fn take_index_lock(&self) -> Option<glossa::index::lock::IndexLockGuard> {
         let deadline = std::time::Instant::now() + CORPUS_LOCK_WAIT;
         loop {
@@ -540,12 +564,31 @@ impl FileSearch {
     }
 
     /// Hand this state its worker. Called once at start-up; tests attach a fake.
+    ///
+    /// ⚠⚠ With no folders configured this attaches the source and tells it NOTHING,
+    /// which is what keeps the worker process from existing at all. The source spawns
+    /// lazily on its first message, so a start-up `set_roots` — even of an empty list —
+    /// starts a second process on every launch of an installation whose owner has never
+    /// opened file search, to hold an index that does not exist. The first folder added
+    /// sends the roots through `push_roots_if_changed` and the worker starts then.
     pub fn attach_pass_source(&self, source: Box<dyn PassSource>) {
-        if let Err(why) = source.set_roots(self.enabled_folders()) {
-            tracing::warn!(target: "volt_file_search", why = %why, "worker did not take the root set");
+        let roots = self.enabled_folders();
+        if !roots.is_empty() {
+            if let Err(why) = source.set_roots(roots.clone()) {
+                tracing::warn!(target: "volt_file_search", why = %why, "worker did not take the root set");
+            }
         }
-        *self.pushed_roots.lock().unwrap() = Some(self.enabled_folders());
+        *self.pushed_roots.lock().unwrap() = Some(roots);
         *self.pass_source.lock().unwrap() = Some(source);
+    }
+
+    /// Ask the worker to leave, so the index directory is nobody's.
+    fn stop_pass_source(&self) {
+        if let Some(source) = self.pass_source.lock().unwrap().as_ref() {
+            source.stop();
+        }
+        // The worker held the roots; a restarted one must be told again.
+        *self.pushed_roots.lock().unwrap() = None;
     }
 
     /// Ask the worker for one pass.
@@ -876,6 +919,7 @@ mod worker_routing_tests {
         budgeted: Arc<Mutex<usize>>,
         collecting: Arc<Mutex<usize>>,
         root_pushes: Arc<Mutex<usize>>,
+        stops: Arc<Mutex<usize>>,
         documents: usize,
     }
 
@@ -896,6 +940,10 @@ mod worker_routing_tests {
                 did_work: false,
                 unreadable: Vec::new(),
             }))
+        }
+
+        fn stop(&self) {
+            *self.stops.lock().unwrap() += 1;
         }
     }
 
@@ -1063,6 +1111,72 @@ mod worker_routing_tests {
         let outcome = search.refresh_now();
         assert!(outcome.is_err(), "a pass with no worker is refused, got {outcome:?}");
     }
+
+    #[test]
+    fn an_installation_with_no_folders_never_speaks_to_the_worker() {
+        // ⚠⚠ The spawn is LAZY — the source starts its process on the first message it
+        // is given — so a start-up `set_roots`, even of an empty list, is what decides
+        // whether an installation whose owner has never opened file search runs a second
+        // process for the life of every session, holding an index that does not exist.
+        let state = tempfile::tempdir().expect("state");
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        assert_eq!(
+            *fake.root_pushes.lock().unwrap(),
+            0,
+            "a fresh install must not start a worker"
+        );
+    }
+
+    #[test]
+    fn the_first_folder_is_what_starts_it() {
+        // The other half of the rule above: the gate must not be a mute.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("the first folder collects");
+        assert_eq!(
+            *fake.root_pushes.lock().unwrap(),
+            1,
+            "the first folder sends the roots, which is what spawns the worker"
+        );
+    }
+
+    #[test]
+    fn disabling_the_last_folder_stops_the_worker_before_deleting_the_index() {
+        // ⚠⚠ Ordering, not tidiness. The worker holds glossa's `index.lock` for a
+        // MINUTE during a first collection; deleting the directory under it cancelled
+        // two tantivy merges mid-flight and left the next pass dead on a missing
+        // `.term` — which from the outside is indexing that never finishes. Asking our
+        // own holder to leave is the only thing that makes the delete safe, and it is
+        // cheaper than waiting the lock out.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        let folder = search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("the first pass runs");
+        // A corpus directory is what makes the delete reachable; the fake runs no glossa.
+        std::fs::create_dir_all(state.path().join(".glossa")).expect("corpus directory");
+        search
+            .set_enabled(&folder.label, false)
+            .expect("the last folder is switched off");
+        assert_eq!(*fake.stops.lock().unwrap(), 1, "the worker is told to leave");
+        assert!(
+            !state.path().join(".glossa").exists(),
+            "and the index is deleted once it has"
+        );
+        assert_eq!(
+            *search.indexed.lock().unwrap(),
+            *search.generation.lock().unwrap(),
+            "with nothing left to index the state is caught up, not perpetually behind"
+        );
+    }
 }
 
 /// Runs glossa in the calling process. Tests only — see `FileSearch::for_tests`.
@@ -1100,4 +1214,8 @@ impl PassSource for LocalPassSource {
         use super::worker_main::PassRunner as _;
         Ok(self.runner.lock().unwrap().freshen(budgeted))
     }
+
+    /// Nothing to stop: this one runs in the caller's thread, so by the time anyone can
+    /// ask, the pass is already over.
+    fn stop(&self) {}
 }
