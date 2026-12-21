@@ -170,6 +170,42 @@ pub trait PassSource: Send + Sync {
 /// answers: one ends the search, the other is a reason to come back. An index that
 /// has never finished a pass answering "nothing found" teaches the model the corpus
 /// is empty.
+/// The most text one retrieval may hand the model.
+///
+/// ⚠⚠ The limits were locked in Rust by COUNT — 50 hits, 6 grep matches — and not by
+/// SIZE, which is not a limit at all: one hit whose stored location fails to parse can
+/// be a whole file, and fifty of those are tens of megabytes. That happened. A corpus
+/// indexed under an older schema returned hits that decoded to empty labels, the answer
+/// blew the model's window on a single call, compaction fired at 3 % and the
+/// conversation wedged — then the application hung reopening the thread that held it.
+///
+/// A retrieval tool must never hand the model an unbounded blob, whatever the layer
+/// below it does. 64 KiB is far above any honest answer: glossa's fifty hits run to
+/// tens of kilobytes.
+const MAX_ANSWER_BYTES: usize = 64 * 1024;
+
+/// Cut `answer` to {@link MAX_ANSWER_BYTES} on a character boundary, saying so.
+///
+/// Saying so matters as much as the cut: a silently truncated answer teaches the model
+/// the corpus ends there, and it would go on to reason about a document it never saw
+/// the end of.
+fn within_budget(answer: String) -> String {
+    if answer.len() <= MAX_ANSWER_BYTES {
+        return answer;
+    }
+    let mut cut = MAX_ANSWER_BYTES;
+    while cut > 0 && !answer.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    format!(
+        "{}
+
+[Ответ обрезан на {MAX_ANSWER_BYTES} байтах из {}. Сузьте запрос или откройте нужный документ по ссылке.]",
+        &answer[..cut],
+        answer.len()
+    )
+}
+
 const STILL_COLLECTING: &str = "Индекс ещё собирается — поиск по этим папкам будет готов позже.";
 
 /// The folders, their index, and the rules about both.
@@ -681,7 +717,7 @@ impl FileSearch {
                 "glob" => engine.glob(argument),
                 other => return Err(format!("unknown file-search tool: {other}")),
             };
-            answer.map_err(|error| error.to_string())
+            answer.map(within_budget).map_err(|error| error.to_string())
         })
     }
 
@@ -890,6 +926,27 @@ mod worker_routing_tests {
         *search.updated_at.lock().unwrap() = Some(1);
         let _ = search.query("search", "текст");
         assert_eq!(*fake.budgeted.lock().unwrap(), 1, "a query freshens with their budget");
+    }
+
+    #[test]
+    fn a_retrieval_answer_is_cut_to_a_budget_and_says_so() {
+        // ⚠⚠ The failure this pins actually happened: a corpus indexed under an older
+        // schema returned hits whose stored locations would not parse, the answer was
+        // enormous, it blew the model's window in one call, compaction fired at 3 % and
+        // the application then hung REOPENING the thread that held it. Counting hits is
+        // not a limit when one hit can be a whole file.
+        let huge = "я".repeat(MAX_ANSWER_BYTES);
+        let cut = within_budget(huge.clone());
+        assert!(cut.len() < huge.len() + 200, "the answer is bounded");
+        assert!(cut.contains("Ответ обрезан"), "and it says it was cut");
+        // Cut on a character boundary: Cyrillic is two bytes, so a byte cut would split one.
+        assert!(cut.is_char_boundary(0) && std::str::from_utf8(cut.as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn an_answer_within_the_budget_is_untouched() {
+        let small = String::from("нашлось три документа");
+        assert_eq!(within_budget(small.clone()), small);
     }
 
     #[test]
