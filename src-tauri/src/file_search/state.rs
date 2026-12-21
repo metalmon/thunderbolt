@@ -441,11 +441,23 @@ impl FileSearch {
         // `delete_corpus` missed the case that has no corpus to delete: a folder added
         // and switched off again before its first pass ever finished left a worker
         // running for the rest of the session with an empty root set.
-        let removed = if self.stop_pass_source() {
-            self.delete_corpus()
+        // ⚠⚠ УБОРКА НЕ ОТКАЗ ПОЛЬЗОВАТЕЛЮ. Список папок уже сохранён, а выдача
+        // замолчала через `label_filter` в тот же миг — то есть то, что просили, сделано.
+        // Осталось удалить извлечённый текст, и если им сейчас занят рабочий — это повод
+        // записать в журнал и собрать на старте (`discard_corpus_if_unused`), а не сообщать
+        // человеку об ошибке.
+        //
+        // ⚠ И это БЫЛА ошибка, найденная заказчиком на живом приложении:
+        // отказ долетал до `setEnabled`, тот не делал `reload()`, и переключатель
+        // возвращался обратно — при том что нативная сторона переключение УЖЕ СОХРАНИЛА.
+        // Приходилось кликать дважды. Одно измерение в руках против двух моих ревью.
+        if self.stop_pass_source() {
+            if let Err(why) = self.delete_corpus() {
+                tracing::warn!(target: "volt_file_search", why = %why, "индекс остался — будет удалён при следующем запуске");
+            }
         } else {
-            Err(String::from("идёт проход по папкам — индекс будет удалён при следующем запуске"))
-        };
+            tracing::info!(target: "volt_file_search", "идёт проход — индекс будет удалён при следующем запуске");
+        }
         self.documents.lock().unwrap().clear();
         *self.updated_at.lock().unwrap() = None;
         self.unreadable.lock().unwrap().clear();
@@ -455,7 +467,7 @@ impl FileSearch {
         // for ever: the indexing line stayed lit with nothing to index, and no later call
         // came back for it, because `forget` is reached only from `remove` and the switch.
         *self.indexed.lock().unwrap() = *self.generation.lock().unwrap();
-        removed
+        Ok(())
     }
 
     /// Delete the corpus, returning this installation to the state a fresh install is in.
@@ -1517,9 +1529,13 @@ mod worker_routing_tests {
         let answered = hear.recv_timeout(std::time::Duration::from_secs(10));
         drop(held);
         let outcome = answered.expect("the switch must not wait for the pass — it timed out");
+        // ⚠⚠ Первая редакция этого теста требовала здесь ОТКАЗА, и закрепляла
+        // дефект: отказ долетал до `setEnabled`, тот не делал `reload()`, и переключатель
+        // отскакивал обратно — при том что список папок уже сохранён. Заказчик
+        // увидел это как «надо кликать дважды». Уборка не есть отказ действию.
         assert!(
-            outcome.is_err_and(|why| why.contains("следующем запуске")),
-            "and it says the index goes at the next start-up rather than pretending it is gone"
+            outcome.is_ok(),
+            "переключение УДАЛОСЬ: список сохранён, выдача замолчала фильтром меток, получилось {outcome:?}"
         );
         assert!(
             state.path().join(".glossa").exists(),
