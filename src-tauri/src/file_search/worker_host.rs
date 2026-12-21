@@ -210,6 +210,14 @@ impl super::state::PassSource for WorkerPassSource {
     fn freshen(&self, budgeted: bool) -> Result<Response, String> {
         self.ask(Request::Freshen { budgeted })
     }
+
+    fn stop(&self) {
+        // Dropping the handle is the shutdown: it asks, waits out the grace period and
+        // only then kills, so a pass in flight releases glossa's index lock on its way
+        // out instead of dying under it. `ask` starts a new worker next time it is
+        // called, so nothing else has to know this happened.
+        *self.handle.lock().unwrap() = None;
+    }
 }
 
 #[cfg(test)]
