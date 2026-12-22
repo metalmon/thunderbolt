@@ -18,14 +18,14 @@ export type DeliveredSource = {
  * intake was built for MCP but is not tied to it, so this is reuse rather than a
  * second path into the attachment store.
  */
-export const asMcpResult = (delivered: DeliveredSource) => ({
+export const asMcpResult = (delivered: DeliveredSource, fileName = delivered.name) => ({
   content: [
     { type: 'text', text: delivered.note },
     {
       type: 'resource',
       resource: {
         // `filenameFromUri` takes the last segment, so the name rides here.
-        uri: `file-search:///${delivered.name}`,
+        uri: `file-search:///${fileName}`,
         mimeType: delivered.mime,
         blob: delivered.base64,
       },
@@ -74,10 +74,11 @@ export const noteFor = (outcome: { files: unknown[]; output: unknown }, delivere
 export const deliverSource = async (
   delivered: DeliveredSource,
   callId: string,
+  fileName?: string,
 ): Promise<{ text: string; deliveredFiles: unknown[] }> => {
   try {
     const { takeInMcpResult } = await import('@/fork/mcp/resource-intake')
-    const outcome = takeInMcpResult(asMcpResult(delivered), 'files_source', callId)
+    const outcome = takeInMcpResult(asMcpResult(delivered, fileName), 'files_source', callId)
     // The chip renders as soon as this output does, and the card that draws an
     // image reads the store once with no retry, so wait for the write.
     await outcome.written
