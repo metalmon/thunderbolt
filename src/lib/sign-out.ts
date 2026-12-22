@@ -4,6 +4,7 @@
 
 import type { AuthClient } from '@/contexts/auth-context'
 import { signOutWasRefused } from '@/fork/auth/sign-out-refusal'
+import { rememberSignedOutHere } from '@/fork/auth/unbound-without-credentials'
 import { isSsoMode } from '@/lib/auth-mode'
 
 /**
@@ -28,6 +29,11 @@ export const signOutAndLeave = async (authClient: AuthClient, clearLocal: () => 
       return false
     }
   }
+
+  // Fork: recorded here rather than in either caller, because both need it and the one that needs
+  // it most is reached only when the server is down. It is what lets the next boot know nobody is
+  // signed in on this device without asking a server that may never answer again.
+  rememberSignedOutHere()
 
   try {
     await clearLocal()
