@@ -1,23 +1,22 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+/* Copyright (c) 2026 Okta Plus. All rights reserved.
+ * Fork-owned module. Not part of the upstream MPL-2.0 work. */
 
 /**
  * Выход обязан оставлять след на устройстве.
  *
- * ⚠⚠ Тест именно на ШОВ, а не на предикат, и вот почему. Предикат был верен и
- * вчера — красным было место его вызова: условие написали как
+ * ⚠⚠ Тест именно на ШОВ, а не на предикат, и вот почему. Предикат был верен и в
+ * прошлой редакции — красным было место его вызова: условие написали как
  * `getAuthToken() || isSsoMode()`, и в контуре с Keycloak оно не выполнялось
  * никогда. Тест на предикат это пропустил, потому что предикату довод подавали
  * прямо. Заказчик нашёл дефект на собранном двоичном файле 22.12.2026.
  *
  * Поэтому проверяется цепочка целиком: `signOutAndLeave` → метка → решение
- * ворот. Сервер и переход подменены, потому что проверяется не они.
+ * ворот. Сервер и уход со страницы подменены, потому что проверяются не они.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 
 import { signOutAndLeave } from '@/lib/sign-out'
-import { forgetSignedOutHere, shouldReleaseUnboundSlot, signedOutHere } from './unbound-without-credentials'
+import { forgetSignedOutHere, shouldReleaseUnboundSlot, signedOutHere } from './signed-out-on-this-device'
 
 /** Как `AuthClient`, но ровно в той части, которую трогает `signOutAndLeave`. */
 const clientAnswering = (answer: unknown) =>
@@ -40,15 +39,15 @@ afterEach(() => restoreLocation?.())
 
 describe('выход с устройства', () => {
   it('⚠⚠ при МЁРТВОМ сервере всё равно метит устройство, и ворота его отпускают', async () => {
-    // Тот самый случай: `ai.metall.com` не отвечает, `/api/auth/get-session` даёт
+    // Тот самый случай: сервер стенда не отвечает, запрос сессии падает с
     // ERR_CONNECTION_TIMED_OUT. Недоступный сервер — не отказ (`signOutWasRefused`).
     const client = clientAnswering(Promise.reject(new TypeError('Failed to fetch')))
     const left = await signOutAndLeave(client, async () => {})
 
     expect(left).toBe(true)
     expect(signedOutHere()).toBe(true)
-    // Это и есть то, чего человек не дождался вчера: следующая загрузка не встанет
-    // на экране ожидания, а покажет вход.
+    // Это и есть то, чего человек не дождался: следующая загрузка не встанет на
+    // экране ожидания, а покажет вход.
     expect(shouldReleaseUnboundSlot('unbound')).toBe(true)
   })
 

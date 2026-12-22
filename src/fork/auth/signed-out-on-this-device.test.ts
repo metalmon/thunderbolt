@@ -1,6 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+/* Copyright (c) 2026 Okta Plus. All rights reserved.
+ * Fork-owned module. Not part of the upstream MPL-2.0 work. */
 
 import { beforeEach, describe, expect, it } from 'bun:test'
 
@@ -10,7 +9,7 @@ import {
   rememberSignedOutHere,
   shouldReleaseUnboundSlot,
   signedOutHere,
-} from './unbound-without-credentials'
+} from './signed-out-on-this-device'
 
 describe('mayReleaseUnboundSlot', () => {
   it('отпускает слот, когда с устройства вышли', () => {
@@ -20,11 +19,10 @@ describe('mayReleaseUnboundSlot', () => {
   })
 
   it('⚠⚠ НЕ отпускает, пока не выходили: это обычная офлайн-перезагрузка', () => {
-    // Граница с правилом апстрима «a failed request says nothing». Вторая редакция
-    // правила отпускала слот «когда нет токена» — и этим сняла экран ожидания у
-    // шести апстримных тестов «offline wait». Сессию держит не только токен: в
-    // режиме токена есть ещё кука Better Auth на том же источнике, так что
-    // «токена нет» не значит «войти нечем».
+    // Граница с правилом апстрима «a failed request says nothing». Прежняя редакция
+    // отпускала слот «когда нет токена» — и этим сняла экран ожидания у шести
+    // апстримных тестов «offline wait». Устройство не может судить о своих учётных
+    // данных: под SSO сессию держит кука, а она `httpOnly` и из JS не видна.
     expect(mayReleaseUnboundSlot('unbound', false)).toBe(false)
   })
 
@@ -44,11 +42,13 @@ describe('метка «отсюда вышли»', () => {
     expect(shouldReleaseUnboundSlot('unbound')).toBe(false)
   })
 
-  it('выход её ставит, и она переживает перезагрузку', () => {
-    // Хранилище то же самое, что читает следующая загрузка страницы, — в этом вся
-    // суть: выход заканчивается `location.replace('/signed-out')` или перезагрузкой.
+  it('выход её ставит, и живёт она в хранилище, а не в памяти', () => {
+    // ⚠ В этом вся суть: выход заканчивается уходом со страницы
+    // (`location.replace('/signed-out')` или перезагрузкой), и всё, что не в
+    // `localStorage`, следующая загрузка не увидит. Сам уход здесь не
+    // воспроизводится — проверяется хранилище, которое его переживёт.
     rememberSignedOutHere()
-    expect(signedOutHere()).toBe(true)
+    expect(localStorage.getItem('volt_signed_out_here')).not.toBeNull()
     expect(shouldReleaseUnboundSlot('unbound')).toBe(true)
   })
 
