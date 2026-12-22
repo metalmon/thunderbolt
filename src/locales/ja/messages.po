@@ -2329,6 +2329,7 @@ msgstr ""
 #: src/components/chat/chat-prompt-input.tsx
 #: src/fork/documents/local-html-viewer.tsx
 #: src/fork/documents/local-markdown-viewer.tsx
+#: src/fork/documents/local-plain-viewer.tsx
 msgid "Couldn't read \"{filename}\"."
 msgstr "「{filename}」を読み込めませんでした。"
 
@@ -5590,6 +5591,10 @@ msgstr ""
 #: src/components/otari-connection/otari-connection.tsx
 #: src/settings/models/add-provider-models.tsx
 msgid "Refresh models"
+msgstr ""
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Refresh the index"
 msgstr ""
 
 #: src/settings/devices.tsx

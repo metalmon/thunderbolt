@@ -2348,6 +2348,7 @@ msgstr "Couldn't reach Volt Cloud. Try again, or set up without a server for now
 #: src/components/chat/chat-prompt-input.tsx
 #: src/fork/documents/local-html-viewer.tsx
 #: src/fork/documents/local-markdown-viewer.tsx
+#: src/fork/documents/local-plain-viewer.tsx
 msgid "Couldn't read \"{filename}\"."
 msgstr "Couldn't read \"{filename}\"."
 
@@ -5610,6 +5611,10 @@ msgstr "Refresh keys and retry"
 #: src/settings/models/add-provider-models.tsx
 msgid "Refresh models"
 msgstr "Refresh models"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Refresh the index"
+msgstr "Refresh the index"
 
 #: src/settings/devices.tsx
 msgid "Refreshing keys…"

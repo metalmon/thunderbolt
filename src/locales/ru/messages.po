@@ -2194,6 +2194,7 @@ msgstr "Не удалось связаться с облаком Вольта. �
 #: src/components/chat/chat-prompt-input.tsx
 #: src/fork/documents/local-html-viewer.tsx
 #: src/fork/documents/local-markdown-viewer.tsx
+#: src/fork/documents/local-plain-viewer.tsx
 msgid "Couldn't read \"{filename}\"."
 msgstr "Не удалось прочитать «{filename}»."
 
@@ -5291,6 +5292,10 @@ msgstr "Обновить ключи и повторить"
 #: src/settings/models/add-provider-models.tsx
 msgid "Refresh models"
 msgstr "Обновить модели"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Refresh the index"
+msgstr "Обновляю индекс"
 
 #: src/settings/devices.tsx
 msgid "Refreshing keys…"
