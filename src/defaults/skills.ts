@@ -454,5 +454,13 @@ export const defaultSkills: ReadonlyArray<Skill> = [
  *
  * The paired snapshot test in `skills.test.ts` fails on any change to this
  * file's defaults without a matching version bump.
+ *
+ * ⚠⚠ Fork: the number itself lives in `@/fork/defaults/skills-version`, and this
+ * is a re-export. Two fork branches change the skills here — `fork/hooks` (the
+ * design skill) and `fork/file-search` (the file-search skill) — and with the
+ * literal in this file the assembled value was whichever branch applied LAST,
+ * silently discarding the other's bump. A version that depends on apply order
+ * rather than on intent is exactly the ordering break this constant exists to
+ * prevent. One file, one owner, and a second bump is now a visible conflict.
  */
-export const defaultSkillsVersion = 20
+export { defaultSkillsVersion } from '@/fork/defaults/skills-version'
