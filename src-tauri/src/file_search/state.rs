@@ -303,7 +303,12 @@ impl FileSearch {
 
     pub fn folders(&self) -> Vec<FolderView> {
         let documents = self.documents.lock().unwrap().clone();
-        let updated_at = *self.updated_at.lock().unwrap();
+        // ⚠⚠ Ни разу не «никогда», если индекс на диске есть. В памяти этот признак
+        // значит «проход завершился В ЭТОМ запуске», и при старте он пуст — отчего
+        // карточка готового индекса показывала «обновлено: никогда». Запасной ответ
+        // берётся у манифеста: время его последней записи и ЕСТЬ время, когда индекс
+        // последний раз менялся, и оно переживает перезапуск.
+        let updated_at = (*self.updated_at.lock().unwrap()).or_else(|| self.manifest_written_at());
         let unreadable = self.unreadable.lock().unwrap().clone();
         self.folders
             .lock()
@@ -545,12 +550,20 @@ impl FileSearch {
 
     pub fn status(&self) -> IndexingStatus {
         IndexingStatus {
-            // ⚠ The line goes out when the INDEX has caught up, not when a pass has
-            // run. Under the discovery budget one pass over a large folder leaves work
-            // behind, so «a pass for this generation happened» would blank the line
-            // over an unfinished index — silently, which is worse than the endless
+            // ⚠ The line goes out when the INDEX has caught up, not merely when a pass
+            // has run. Under the discovery budget one pass over a large folder leaves
+            // work behind, so «a pass for this generation happened» would blank the
+            // line over an unfinished index — silently, which is worse than the endless
             // indexing it replaced.
-            running: *self.generation.lock().unwrap() != *self.indexed.lock().unwrap(),
+            //
+            // ⚠⚠ ПЛЮС идущий проход. `pass_running` — единственный признак, который
+            // действительно значит «сейчас собирают», и он существовал, но наружу не
+            // отдавался вовсе. Из-за этого СТАРТОВЫЙ проход шёл при погашенной строке:
+            // счётчики на старте равны, собирать при этом может час, а человек видит
+            // тишину. Страница настроек вдобавок опрашивает состояние только пока
+            // `running`, то есть именно стартовый проход она и не дожидалась.
+            running: *self.pass_running.lock().unwrap()
+                || *self.generation.lock().unwrap() != *self.indexed.lock().unwrap(),
         }
     }
 
@@ -1021,10 +1034,16 @@ impl FileSearch {
         if self.enabled_folders().is_empty() {
             return Ok(String::from("File search has no enabled folders."));
         }
-        // ⚠⚠ Before anything is read: an index that has never finished a pass must
-        // not answer "nothing found". Checked ahead of the worker so the answer costs
-        // nothing on the one path where there is certainly nothing to find.
-        if self.updated_at.lock().unwrap().is_none() {
+        // ⚠⚠ Before anything is read: an index that holds nothing must not answer
+        // "nothing found". Checked ahead of the worker so the answer costs nothing on
+        // the one path where there is certainly nothing to find.
+        //
+        // ⚠⚠ The question is asked of the MANIFEST, not of `updated_at`. That field
+        // means "a pass finished in THIS process", and it is reset at every launch
+        // while the index on disk is not — so a ready index answered "still
+        // collecting" on every start, and forever whenever the one boot pass failed.
+        // See `index_has_documents`.
+        if !self.index_has_documents() {
             return Ok(String::from(STILL_COLLECTING));
         }
         // Freshness before serving, with THEIR budget: somebody is waiting on this
@@ -1132,6 +1151,12 @@ impl FileSearch {
     /// манифеста, так что кеш не может оказаться свежее индекса. У glossa такой же кеш есть
     /// в серверном лице, с тестом `baseline_sig_caches_until_manifest_mtime_moves`.
     fn recorded_sig(&self, key: &str) -> Option<glossa::index::manifest::FileSig> {
+        self.with_manifest(|manifest| manifest.files.get(key).copied())
+            .flatten()
+    }
+
+    /// Прочитать манифест через кеш. `None` — манифеста нет или он нечитаем.
+    fn with_manifest<T>(&self, read: impl FnOnce(&glossa::index::manifest::Manifest) -> T) -> Option<T> {
         let file = self.state_base.join(".glossa").join("manifest.json");
         let stamp = std::fs::metadata(&file)
             .and_then(|meta| Ok((meta.modified()?, meta.len())))
@@ -1140,7 +1165,34 @@ impl FileSearch {
         if cached.as_ref().map(|(seen, _)| *seen) != Some(stamp) {
             *cached = Some((stamp, glossa::index::manifest::Manifest::load(&self.state_base)));
         }
-        cached.as_ref()?.1.files.get(key).copied()
+        cached.as_ref().map(|(_, manifest)| read(manifest))
+    }
+
+    /// Когда индекс последний раз писали — по СОБСТВЕННОЙ записи манифеста.
+    ///
+    /// ⚠ Не время правки файла: манифест сам проставляет `written_at` при
+    /// сохранении, и это запись о событии, а не о файле. Секунды у него,
+    /// миллисекунды у нас — отсюда умножение.
+    fn manifest_written_at(&self) -> Option<u64> {
+        self.with_manifest(|manifest| manifest.written_at)
+            .filter(|written| *written > 0)
+            .map(|written| written * 1000)
+    }
+
+    /// Есть ли в индексе хоть что-нибудь — факт ДИСКА, а не этого запуска.
+    ///
+    /// ⚠⚠ Раньше на этот вопрос отвечал `updated_at`, то есть «проход завершился
+    /// В ЭТОМ запуске процесса». Он обнуляется при каждом старте, а индекс — нет.
+    /// Поэтому свежезапущенное приложение с полностью готовым индексом отвечало
+    /// человеку «документов: считаю…, обновлено: никогда», а модели — «индекс ещё
+    /// собирается», и это держалось до конца стартового прохода. Если же тот
+    /// падал (например, замок держал рабочий-сирота), то навсегда.
+    ///
+    /// Манифест переживает перезапуск, потому что он и есть запись о том, что
+    /// проиндексировано. Читается через тот же кеш, что и подписи документов.
+    pub fn index_has_documents(&self) -> bool {
+        self.with_manifest(|manifest| !manifest.files.is_empty())
+            .unwrap_or(false)
     }
 
     /// Если документ разошёлся с индексом — попросить рабочего его перечитать.
@@ -1347,9 +1399,72 @@ mod worker_routing_tests {
         // was rewritten to remove — the assumption was wrong, not the code.
         search.refresh_now().expect("the collecting pass runs");
         assert_eq!(*fake.collecting.lock().unwrap(), 1, "adding a folder collects");
-        *search.updated_at.lock().unwrap() = Some(1);
+        indexed_manifest(state.path());
         let _ = search.query("search", "текст");
         assert_eq!(*fake.budgeted.lock().unwrap(), 1, "a query freshens with their budget");
+    }
+
+    #[test]
+    fn a_fresh_start_over_a_ready_index_answers_at_once() {
+        // ⚠⚠ Ровно то, что видел заказчик: приложение перезапущено, индекс на диске
+        // готов, а поиск отвечает «ещё собираю», карточка — «обновлено: никогда».
+        // Признак жил в памяти процесса (`updated_at`) и обнулялся при старте, тогда
+        // как индекс — нет. Спрашивать надо у манифеста: он и есть запись о том, что
+        // проиндексировано, и он перезапуск переживает.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        indexed_manifest(state.path());
+
+        // Новый `FileSearch` — это и есть новый запуск процесса.
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        search.add(dir.path(), None).expect("folder added");
+
+        // ⚠⚠ Спрашивается САМ ЗАТВОР, а не метод рядом с ним. Первая редакция этого
+        // теста проверяла `index_has_documents()` — и оставалась зелёной с прежним
+        // затвором по `updated_at`, то есть закрепляла не то. Третий такой случай за
+        // сутки: проверять надо то, что видит человек, а не то, что удобно позвать.
+        assert_ne!(
+            search.query("search", "текст").expect("ответ"),
+            STILL_COLLECTING,
+            "готовый индекс обязан отвечать сразу, без единого прохода в этом запуске"
+        );
+        assert!(
+            search.folders()[0].updated_at.is_some(),
+            "«обновлено» берётся у манифеста, а не у прохода этого запуска"
+        );
+    }
+
+    #[test]
+    fn an_empty_index_still_says_it_is_collecting() {
+        // Обратная половина: отказ обязан остаться там, где он правдив.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        search.add(dir.path(), None).expect("folder added");
+
+        assert!(!search.index_has_documents(), "индекса нет — и сказать надо именно это");
+        assert_eq!(
+            search.query("search", "текст").expect("ответ"),
+            STILL_COLLECTING
+        );
+    }
+
+    /// Манифест с одним документом: «в индексе что-то есть».
+    ///
+    /// ⚠ Годность индекса спрашивается у МАНИФЕСТА, а не у `updated_at`: тот значит
+    /// «проход завершился в этом запуске» и обнуляется при старте, отчего готовый
+    /// индекс отвечал «ещё собираю». Поддельный рабочий манифеста не пишет, поэтому
+    /// тест кладёт его сам.
+    fn indexed_manifest(state_base: &std::path::Path) {
+        let mut manifest = glossa::index::manifest::Manifest::default();
+        manifest.files.insert(
+            String::from("label/doc.md"),
+            glossa::index::manifest::FileSig { mtime_secs: 1, size: 1 },
+        );
+        std::fs::create_dir_all(state_base.join(".glossa")).expect("corpus directory");
+        manifest.save(state_base).expect("manifest written");
     }
 
     #[test]
@@ -1416,7 +1531,7 @@ mod worker_routing_tests {
         search.add(dir.path(), None).expect("folder added");
         search.refresh_now().expect("first pass");
         let after_first = *fake.root_pushes.lock().unwrap();
-        *search.updated_at.lock().unwrap() = Some(1);
+        indexed_manifest(state.path());
         let _ = search.query("search", "текст");
         let _ = search.query("search", "текст");
         assert_eq!(
@@ -1438,7 +1553,7 @@ mod worker_routing_tests {
         let search = FileSearch::new(state.path().to_path_buf());
         search.attach_pass_source(Box::new(FakeWorker::default()));
         search.add(dir.path(), None).expect("folder added");
-        *search.updated_at.lock().unwrap() = Some(1);
+        indexed_manifest(state.path());
         // ⚠⚠ Run the query on another thread with a deadline. A regression here does
         // not FAIL, it HANGS — which is how this test was written the first time, and
         // it wedged the whole suite until the process was killed by hand. A test that

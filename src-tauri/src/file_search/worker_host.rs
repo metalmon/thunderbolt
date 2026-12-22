@@ -59,6 +59,10 @@ impl WorkerHandle {
             command.creation_flags(CREATE_NO_WINDOW);
         }
         let mut child = command.spawn().map_err(|why| format!("worker did not start: {why}"))?;
+        // ⚠⚠ Первым делом, до первого запроса: `Drop` ниже не выполняется никогда
+        // (`tao` завершает процесс `process::exit`), и только задание ОС уводит
+        // рабочего за хозяином. См. `worker_job`.
+        super::worker_job::adopt(&child);
         let stdout = child.stdout.take().ok_or("worker has no stdout")?;
         let stdin = child.stdin.take().ok_or("worker has no stdin")?;
         Ok(WorkerHandle {
