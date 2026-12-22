@@ -112,7 +112,11 @@ libc = "0.2"
 # non-destructive way to do this. Already in the lock as a transitive dep.
 [target.'cfg(target_os = "windows")'.dependencies]
 winreg = "0.55"
-windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
+# `Win32_System_JobObjects`: the indexing worker is put in a job that dies with this
+# process. `tao` ends the event loop with `process::exit`, so no destructor runs and
+# the worker would otherwise outlive a NORMAL window close, holding glossa's index
+# lock and breaking the next launch. The OS does what Drop cannot.
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_JobObjects"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2-ui-kit = { version = "0.3.2", features = ["UIApplication", "UIWindow", "UIView", "UIInterface", "UIScene", "UIWindowScene"] }
