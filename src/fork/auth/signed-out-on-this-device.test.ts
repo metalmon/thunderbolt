@@ -5,32 +5,28 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 
 import {
   forgetSignedOutHere,
-  mayReleaseUnboundSlot,
   rememberSignedOutHere,
-  shouldReleaseUnboundSlot,
+  shouldOpenFreshSlot,
   signedOutHere,
 } from './signed-out-on-this-device'
 
-describe('mayReleaseUnboundSlot', () => {
-  it('отпускает слот, когда с устройства вышли', () => {
-    // Ровно состояние ПОСЛЕ выхода при мёртвом сервере: слот с владельцем,
-    // сервер молчит. Без этого человек возвращался на тот же экран.
-    expect(mayReleaseUnboundSlot('unbound', true)).toBe(true)
+describe('shouldOpenFreshSlot', () => {
+  it('вышли, слот востребован — открыть ничейный', () => {
+    expect(shouldOpenFreshSlot(true, true)).toBe(true)
   })
 
-  it('⚠⚠ НЕ отпускает, пока не выходили: это обычная офлайн-перезагрузка', () => {
-    // Граница с правилом апстрима «a failed request says nothing». Прежняя редакция
-    // отпускала слот «когда нет токена» — и этим сняла экран ожидания у шести
-    // апстримных тестов «offline wait». Устройство не может судить о своих учётных
-    // данных: под SSO сессию держит кука, а она `httpOnly` и из JS не видна.
-    expect(mayReleaseUnboundSlot('unbound', false)).toBe(false)
+  it('⚠⚠ не выходили — не трогать ничего, это обычная офлайн-перезагрузка', () => {
+    // Граница с правилом апстрима «a failed request says nothing». Устройство не
+    // может судить о своих учётных данных: под SSO сессию держит кука, а она
+    // `httpOnly` и из JS не видна.
+    expect(shouldOpenFreshSlot(false, true)).toBe(false)
   })
 
-  it('и не трогает прочие состояния', () => {
-    // Свежая установка и обычная работа — `ready`; смена учётки — `switching`.
-    for (const status of ['ready', 'switching', 'failed'] as const) {
-      expect(mayReleaseUnboundSlot(status, true)).toBe(false)
-    }
+  it('слот и так ничейный — уходить некуда и незачем', () => {
+    // Свежая автономная установка: слот ничейный ПО ОПРЕДЕЛЕНИЮ. Если бы правило
+    // срабатывало и здесь, каждый её запуск заводил бы ещё один слот.
+    expect(shouldOpenFreshSlot(true, false)).toBe(false)
+    expect(shouldOpenFreshSlot(false, false)).toBe(false)
   })
 })
 
@@ -39,23 +35,23 @@ describe('метка «отсюда вышли»', () => {
 
   it('свежая установка метки не несёт', () => {
     expect(signedOutHere()).toBe(false)
-    expect(shouldReleaseUnboundSlot('unbound')).toBe(false)
   })
 
   it('выход её ставит, и живёт она в хранилище, а не в памяти', () => {
-    // ⚠ В этом вся суть: выход заканчивается уходом со страницы
-    // (`location.replace('/signed-out')` или перезагрузкой), и всё, что не в
-    // `localStorage`, следующая загрузка не увидит. Сам уход здесь не
-    // воспроизводится — проверяется хранилище, которое его переживёт.
+    // ⚠ В этом вся суть: выход заканчивается уходом со страницы, и всё, что не в
+    // `localStorage`, следующая загрузка не увидит.
     rememberSignedOutHere()
     expect(localStorage.getItem('volt_signed_out_here')).not.toBeNull()
-    expect(shouldReleaseUnboundSlot('unbound')).toBe(true)
   })
 
-  it('вход её снимает, и ожидание снова работает', () => {
+  it('⚠⚠ и снимается — иначе цикл перезагрузок', () => {
+    // Отказ первой редакции, найденный ревью: метку снимал только крючок, который
+    // эта правка убрала. Вошёл по уцелевшей куке → переключение на слот владельца →
+    // перезагрузка → метка на месте → снова уводит на ничейный → и так без конца.
     rememberSignedOutHere()
     forgetSignedOutHere()
-    expect(shouldReleaseUnboundSlot('unbound')).toBe(false)
+    expect(signedOutHere()).toBe(false)
+    expect(shouldOpenFreshSlot(signedOutHere(), true)).toBe(false)
   })
 
   it('повторный выход не ломается о уже стоящую метку', () => {

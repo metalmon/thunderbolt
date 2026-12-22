@@ -6,19 +6,8 @@ import { Trans } from '@lingui/react/macro'
 import { AppWordmark } from '@/components/app-wordmark'
 import { Button } from '@/components/ui/button'
 import { useAppName } from '@/lib/branding-selectors'
-import { clearAuthToken } from '@/lib/auth-token'
-import { clearCachedSession } from '@/lib/session-cache'
-import { setSyncEnabled } from '@/db/powersync/sync-state'
+import { leaveUnreachableServer } from '@/fork/local-mode/leave-unreachable-server'
 import { useLocalSettingsStore } from '@/stores/local-settings-store'
-
-/** Forget the unreachable server: an empty address is what autonomous means. */
-const forgetServer = async () => {
-  await setSyncEnabled(false)
-  clearAuthToken()
-  clearCachedSession()
-  useLocalSettingsStore.getState().setLocalSetting('cloudUrl', '')
-  window.location.reload()
-}
 
 type ServerUnavailableScreenProps = {
   /** Try the sign-in again. The gate owns the attempt; this only triggers it. */
@@ -80,7 +69,7 @@ export const ServerUnavailableScreen = ({ onRetry }: ServerUnavailableScreenProp
               by that server must not outlive it, and sync is read on every
               boot, so an install left with it set would keep trying to
               upload. */}
-          <Button variant="ghost" onClick={() => void forgetServer()}>
+          <Button variant="ghost" onClick={() => void leaveUnreachableServer()}>
             <Trans>Continue without a server</Trans>
           </Button>
           <p className="max-w-sm text-[length:var(--font-size-xs)] text-muted-foreground">
