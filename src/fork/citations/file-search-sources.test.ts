@@ -13,10 +13,8 @@ import {
   composeCitationPlaceholders,
   documentKeyOf,
   documentPathOf,
-  fileSearchCitationNote,
   foundDocumentDelivery,
   isLocalDocumentSource,
-  joinSystemNotes,
   labelReadAnswer,
   labelSearchAnswer,
   localDocumentCitation,
@@ -180,21 +178,5 @@ describe('состав разрешателей', () => {
   it('единственный разрешатель проходит насквозь', () => {
     const only = resolver([1], 'registry')
     expect(composeCitationPlaceholders([null, only, null])).toBe(only)
-  })
-})
-
-describe('строка в запросе', () => {
-  it('есть, когда набор предложен', () => {
-    expect(fileSearchCitationNote(true)).toContain('files_search')
-  })
-
-  it('и нет, когда папок нет — запрос прежний', () => {
-    expect(fileSearchCitationNote(false)).toBeNull()
-  })
-
-  it('две заметки хода делят один слот, и ни одной — это null', () => {
-    expect(joinSystemNotes([null, null])).toBeNull()
-    expect(joinSystemNotes(['одна', null])).toBe('одна')
-    expect(joinSystemNotes(['одна', 'вторая'])).toBe('одна\n\nвторая')
   })
 })
