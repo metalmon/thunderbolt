@@ -768,12 +768,32 @@ impl FileSearch {
         }
         self.bump_generation();
         self.documents.lock().unwrap().clear();
-        // Гасит рабочего и сносит корпус; отказом здесь не будет — уборка не отказ.
-        let _ = self.forget();
-        // И сам каталог состояния, чтобы установка вернулась к тому виду, в каком приехала.
+        // ⚠⚠ ЗДЕСЬ ОТКАЗ — ЭТО ОТКАЗ, и в этом вся разница с выключением папки.
+        // Там действие человека — «выключить» — удаётся сразу, а уборка откладывается;
+        // здесь действие и ЕСТЬ уборка, и молчаливое «готово» оставит чужой текст на диске.
+        //
+        // ⚠ И сносить каталог под идущим проходом НЕЛЬЗЯ — это отменённые
+        // слияния tantivy и мёртвый проход на пропавшем `.term`. Первая редакция
+        // этого метода игнорировала исход `forget` и делала ровно это; поймано ревью
+        // безопасности, а не тестом: поддельный рабочий никогда не занят.
+        //
+        // Ждать проход тоже нельзя: сбор идёт до часа, а человек стоит над выходом.
+        // Значит третий исход: сказать словами, что сейчас нельзя.
+        if !self.stop_pass_source() {
+            return Err(String::from(
+                "идёт индексация — данные поиска не удалены, повторите после её окончания",
+            ));
+        }
         if !self.state_base.exists() {
             return Ok(());
         }
+        // Замок glossa — второй затвор и единственный, что защищает от ВТОРОЙ
+        // установки, пишущей в тот же каталог.
+        let Some(_guard) = self.take_index_lock() else {
+            return Err(String::from(
+                "индекс занят другим процессом — данные поиска не удалены",
+            ));
+        };
         std::fs::remove_dir_all(&self.state_base).map_err(|error| error.to_string())
     }
 
@@ -1687,6 +1707,45 @@ mod worker_routing_tests {
             "рабочего гасят ДО удаления, иначе он останется держать снесённый каталог"
         );
         assert!(search.folders().is_empty(), "список папок пуст");
+    }
+
+    #[test]
+    fn forgetting_everything_during_a_pass_REFUSES_instead_of_deleting_under_it() {
+        // ⚠⚠ Найдено ревью безопасности, и это был заново внесённый вчерашний
+        // дефект: первая редакция `forget_everything` игнорировала исход `forget`
+        // и сносила каталог ПОД ЖИВЫМ рабочим. Соседний тест этого не ловил,
+        // потому что поддельный рабочий никогда не занят — идущий проход надо
+        // изобразить занятым мьютексом.
+        //
+        // Ждать нельзя (сбор идёт до часа), сносить нельзя — значит отказ словами.
+        // И именно отказ, а не тихое «готово»: здесь действие человека И ЕСТЬ уборка.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        search.add(dir.path(), None).expect("folder added");
+        std::fs::create_dir_all(state.path().join(".glossa")).expect("corpus directory");
+
+        let search = std::sync::Arc::new(search);
+        let held = search.pass_source.lock().unwrap();
+        let (tell, hear) = std::sync::mpsc::channel();
+        let erasing = std::sync::Arc::clone(&search);
+        std::thread::spawn(move || {
+            let _ = tell.send(erasing.forget_everything());
+        });
+        let outcome = hear
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("удаление не ждёт проход и не виснет");
+        drop(held);
+
+        assert!(
+            outcome.is_err_and(|why| why.contains("индексация")),
+            "обязан отказать словами, чтобы человек знал: данные НЕ удалены"
+        );
+        assert!(
+            state.path().join(".glossa").exists(),
+            "и НЕ сносить каталог под идущим проходом — это ломало индекс 21.12"
+        );
     }
 
     #[test]
