@@ -833,8 +833,16 @@ export const toHexColor = (color: string): string | undefined => {
 }
 
 // The default theme's off-white and ink (`--color-brand-foreground` and
-// `--color-destructive-foreground` in src/index.css); src/lib/branding.test.ts
-// fails when they drift.
+// `--color-foreground` in src/index.css); src/lib/branding.test.ts fails when
+// they drift.
+//
+// Fork: the ink was mirrored from `--color-destructive-foreground`, which held
+// the same value upstream only because upstream's destructive fill is a light
+// coral (`#ff5f5f`) wanting dark text. That is a property of that one palette,
+// not a definition of the ink — and the fork's warm palette fills destructive
+// with a dark brick (`#a8342a`), so its foreground is cream and the mirror
+// broke. `--color-foreground` is what the constant always meant, it is the same
+// `#262120` in both themes, and the value below does not change.
 const lightInk = '#faf8f5'
 const darkInk = '#262120'
 

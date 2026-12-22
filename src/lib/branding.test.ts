@@ -189,7 +189,10 @@ describe('parity with src/index.css', () => {
 
   it('picks the default theme inks for text on a branded fill', () => {
     expect(resolveBrandFill({ brand: '#000000' })?.foreground).toBe(lightValue('--color-brand-foreground'))
-    expect(resolveBrandFill({ brand: '#ffffff' })?.foreground).toBe(lightValue('--color-destructive-foreground'))
+    // Fork: `--color-foreground`, not `--color-destructive-foreground`. The two hold the same ink
+    // upstream, but only because its destructive fill is light; ours is dark, so its foreground is
+    // cream. The ink this asserts is the theme's text color, and that is the token for it.
+    expect(resolveBrandFill({ brand: '#ffffff' })?.foreground).toBe(lightValue('--color-foreground'))
   })
 
   it('overrides every shadow size the theme defines, and only those', () => {
