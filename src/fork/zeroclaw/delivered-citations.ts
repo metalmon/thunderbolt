@@ -28,6 +28,14 @@ const bareDeliverUriRegex = /(?:\[([^\]]*)\]\()?(attachment:\/\/deliver\/[^\s)\]
 /** Document citation that should open sideview `local-file` (ZC path). */
 export type LocalDocumentCitationSource = DocumentCitationSource & {
   localFileSideview: true
+  /**
+   * Fork: for a document found in the user's folders, the path its bytes can be read
+   * from. A delivered file and an attachment were both stored when they arrived; a
+   * found document was only ever CITED, so the click is the first time anyone asks for
+   * the bytes and it needs to know what to ask for. See
+   * `src/fork/citations/file-search-sources.ts`.
+   */
+  fileSearchReference?: string
 }
 
 export const isLocalDocumentCitation = (source: CitationSource): source is LocalDocumentCitationSource =>

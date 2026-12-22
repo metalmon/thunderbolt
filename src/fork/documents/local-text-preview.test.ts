@@ -16,9 +16,23 @@ describe('localTextPreviewFor', () => {
   })
 
   it('leaves every other file to the viewer that had it', () => {
-    for (const name of ['смета.pdf', 'письмо.docx', 'book.xlsx', 'notes.txt', 'data.json']) {
+    for (const name of ['смета.pdf', 'письмо.docx', 'book.xlsx', 'снимок.png']) {
       expect(localTextPreviewFor(name)).toBeNull()
     }
+  })
+
+  // ⚠ These used to open as a BROKEN PDF: the fallback hands anything unsupported to
+  // the PDF viewer. Tolerable while such a file arrived only as an attachment someone
+  // chose; not once a citation on a found document opens the preview, because `.txt` and
+  // `.json` are ordinary contents of the folders people open for search.
+  it('claims plain text, which the PDF fallback used to break', () => {
+    for (const name of ['notes.txt', 'data.json', 'app.LOG', 'выгрузка.csv', 'config.yml']) {
+      expect(localTextPreviewFor(name)).not.toBeNull()
+    }
+  })
+
+  it('and renders it as text, not as markdown', () => {
+    expect(localTextPreviewFor('a.txt')).not.toBe(localTextPreviewFor('a.md'))
   })
 
   // ⚠ The extension is the LAST one, not a substring: `а.html.exe` is an executable that

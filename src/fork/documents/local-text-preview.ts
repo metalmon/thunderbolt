@@ -13,6 +13,7 @@ export type LocalTextPreviewProps = { localFileId: string; fileName: string }
 
 const markdownModule = importWhenReachable(() => import('./local-markdown-viewer'))
 const htmlModule = importWhenReachable(() => import('./local-html-viewer'))
+const plainModule = importWhenReachable(() => import('./local-plain-viewer'))
 
 const markdownViewer = retryableLazy<LocalTextPreviewProps>(async () => ({
   default: (await markdownModule()).LocalMarkdownSidebarViewer,
@@ -21,6 +22,21 @@ const markdownViewer = retryableLazy<LocalTextPreviewProps>(async () => ({
 const htmlViewer = retryableLazy<LocalTextPreviewProps>(async () => ({
   default: (await htmlModule()).LocalHtmlSidebarViewer,
 }))
+
+const plainViewer = retryableLazy<LocalTextPreviewProps>(async () => ({
+  default: (await plainModule()).LocalPlainTextSidebarViewer,
+}))
+
+/**
+ * Extensions whose content is plain text and which upstream has no viewer for.
+ *
+ * ⚠ Every one of these used to open as a BROKEN PDF — the fallback hands anything
+ * unsupported to the PDF viewer. That was tolerable while such a file could only arrive
+ * as an attachment somebody chose; it stopped being tolerable when a citation on a found
+ * document started opening the preview, because `.txt` and `.json` are ordinary contents
+ * of the folders people open for search.
+ */
+const plainTextExtensions = new Set(['txt', 'log', 'csv', 'tsv', 'json', 'yaml', 'yml', 'toml', 'ini'])
 
 /**
  * The file's last extension, lower-cased, or `null` when it has none.
@@ -45,7 +61,8 @@ const extensionOf = (fileName: string): string | null => {
  * own viewers belongs to our own module.
  */
 export const localTextPreviewFor = (fileName: string): ComponentType<LocalTextPreviewProps> | null => {
-  switch (extensionOf(fileName)) {
+  const extension = extensionOf(fileName)
+  switch (extension) {
     case 'md':
     case 'markdown':
       return markdownViewer()
@@ -53,6 +70,6 @@ export const localTextPreviewFor = (fileName: string): ComponentType<LocalTextPr
     case 'htm':
       return htmlViewer()
     default:
-      return null
+      return extension && plainTextExtensions.has(extension) ? plainViewer() : null
   }
 }
