@@ -4,6 +4,7 @@
 
 import { type ContentPart, type ContentPartsState, parseContentPartsIncremental } from '@/ai/widget-parser'
 import { useSmoothText } from '@/hooks/use-smooth-text'
+import { composeCitationPlaceholders } from '@/fork/citations/file-search-sources'
 import { buildDeliveredCitationPlaceholders } from '@/fork/zeroclaw/delivered-citations'
 import { type DeliveredFileRef } from '@/fork/zeroclaw/outbound-resource-blob'
 import { findSourceByIndex, sourceToCitation } from '@/lib/source-utils'
@@ -231,15 +232,21 @@ export const TextPart = memo(
       const { parts, state } = parseContentPartsIncremental(text, parseStateRef.current)
       parseStateRef.current = state
 
-      // Pick the citation builder based on which source type is active.
-      // Document references take priority when both are present.
-      const buildPlaceholders = hasDocumentRefs
-        ? (text: string, offset: number) => buildDocumentCitationPlaceholders(text, haystackReferences!, offset)
-        : hasDeliveredRefs
+      // The citation builders, in priority order: a number an earlier one claims stays
+      // its, and one it does not know falls through to the next instead of being left
+      // as plain text. Fork: this was an either-or chain, which meant a turn that
+      // delivered a file resolved `[1]` to the delivery and nothing else at all.
+      const buildPlaceholders = composeCitationPlaceholders([
+        hasDocumentRefs
+          ? (text: string, offset: number) => buildDocumentCitationPlaceholders(text, haystackReferences!, offset)
+          : null,
+        hasDeliveredRefs
           ? (text: string, offset: number) => buildDeliveredCitationPlaceholders(text, deliveredFiles!, offset)
-          : hasNewSources
-            ? (text: string, offset: number) => buildSourceCitationPlaceholders(text, sources!, offset)
-            : null
+          : null,
+        hasNewSources
+          ? (text: string, offset: number) => buildSourceCitationPlaceholders(text, sources!, offset)
+          : null,
+      ])
 
       if (buildPlaceholders) {
         let keyOffset = 0
@@ -287,7 +294,7 @@ export const TextPart = memo(
             {renderParts.map((part, index) => {
               if (part.type === 'text') {
                 return (
-                  <div key={`text-${index}`} className="p-4 my-2">
+                  <div key={`text-${index}`} className="px-4 py-1.5">
                     <MemoizedMarkdown
                       key={`${messageId}-text-${index}`}
                       id={`${messageId}-${index}`}
@@ -351,7 +358,7 @@ export const TextPart = memo(
         {renderParts.map((contentPart, index) => {
           if (contentPart.type === 'text') {
             return (
-              <div key={`text-${index}`} className="p-4 my-2">
+              <div key={`text-${index}`} className="px-4 py-1.5">
                 <MemoizedMarkdown
                   key={`${messageId}-text`}
                   id={messageId}

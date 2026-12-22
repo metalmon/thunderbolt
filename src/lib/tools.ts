@@ -10,6 +10,7 @@ import type { AnyDrizzleDatabase } from '@/db/database-interface'
 import * as tasksTools from '@/extensions/tasks/tools'
 import { createConfigs as createGoogleConfigs } from '@/integrations/google/tools'
 import { createConfigs as createMicrosoftConfigs } from '@/integrations/microsoft/tools'
+import { search } from '@/integrations/thunderbolt-pro/api'
 import { createConfigs as createWebSearchTools } from '@/integrations/thunderbolt-pro/tools'
 import { proLaneDeclared } from '@/fork/integrations/pro-lane'
 import { hasProAccess } from '@/integrations/thunderbolt-pro/utils'
@@ -21,8 +22,12 @@ import { createOfficeScriptTool } from '@/office/office-script-tool'
 import type { ReadWorkspaceFile } from '@/office/script-inputs'
 import { loadThreadFiles } from '@/office/thread-files'
 import { useSearchProviderStore } from '@/stores/search-provider-store'
+import { directPageFetchDeps, fetchPageDirect } from '@/fork/local-mode/direct-page-fetch'
+import { isTauri } from '@/lib/platform'
 import { toolCallKey } from '@/lib/stable-stringify'
 import type { WebToolBudget } from '@/ai/web-tool-budget'
+import { hasSearchableFolder, readFileSearchFolders } from '@/fork/file-search/folders-store'
+import { createFileSearchTools } from '@/fork/file-search/tools'
 import type { ToolConfig } from '@/types'
 import type { SourceMetadata } from '@/types/source'
 import { tool, type Tool } from 'ai'
@@ -67,6 +72,11 @@ export type OfficeToolContext = {
   skills?: string[]
   /** Names of the skills the `skill` tool returned so far in this send. */
   loadedSkills?: ReadonlySet<string>
+  /** Fork: what the send knows and a tool cannot — whether the model reads
+   *  images, and the channel a rendered page rides to the following turn. A
+   *  FUNCTION, read when a tool runs: the channel it names is declared further
+   *  down the send, and only the assembled tree shows that order. */
+  intake?: () => { modelSeesImages?: string; pages?: unknown }
 }
 
 export const getAvailableTools = async (
@@ -74,7 +84,7 @@ export const getAvailableTools = async (
   sourceCollector?: SourceMetadata[],
   context?: ToolAvailabilityContext,
   priorSources?: readonly SourceMetadata[],
-  { chatThreadId, readWorkspaceFile, skills, loadedSkills }: OfficeToolContext = {},
+  { chatThreadId, readWorkspaceFile, skills, loadedSkills, intake }: OfficeToolContext = {},
 ): Promise<ToolConfig[]> => {
   const proEnabled = await hasProAccess()
   const {
@@ -129,6 +139,36 @@ export const getAvailableTools = async (
           return config.execute(params)
         },
       })),
+    )
+  } else if (isTauri()) {
+    // Fork: with no search provider selected the model loses the web entirely. Reading a
+    // URL needs no provider — a GET and a parse do it — so the lane comes back without
+    // the search, which does. `search` is passed only to satisfy `WebToolApi`; the entry
+    // is filtered out below and never runs. Link previews are a backend route, so the
+    // api omits `fetchLinkPreview` and the wrapper skips them on this path.
+    // See docs/development/autonomous-web-fetch.md.
+    baseTools.push(
+      ...createWebSearchTools(
+        httpClient,
+        sourceCollector,
+        { search, fetchContent: ({ url, max_length }) => fetchPageDirect(url, directPageFetchDeps, max_length) },
+        priorSources,
+      ).filter(({ name }) => name === 'fetch_content'),
+    )
+  }
+  // Fork: the folders the user opened for file search. No platform check here:
+  // the native command exists only in a desktop build carrying the `file-search`
+  // feature, and everywhere else the refused invoke answers with an empty list.
+  // (`isTauri` is also imported by fork/local-web-fetch in this same file, and a
+  // second import of it does not even parse on the assembled tree.)
+  if (hasSearchableFolder(await readFileSearchFolders())) {
+    // Fork: the same collector the web tools number into, so one `[N]` means one thing
+    // in a reply citing a page and a found document alike.
+    baseTools.push(
+      ...createFileSearchTools(
+        intake,
+        sourceCollector && { sources: sourceCollector, priorSources: priorSources ?? [] },
+      ),
     )
   }
   if (integrationStatus.googleEnabled) {
@@ -194,8 +234,10 @@ export const createTool = (config: ToolConfig, cache?: ToolCallCache, webToolBud
   return tool({
     description: config.description,
     inputSchema: config.parameters,
+    // Fork: a tool may bring its own projection (file-search delivery does).
     toModelOutput:
-      webToolBudget && webToolNames.has(config.name)
+      config.toModelOutput ??
+      (webToolBudget && webToolNames.has(config.name)
         ? ({ output }) => ({
             type: 'content',
             value: [
@@ -206,7 +248,7 @@ export const createTool = (config: ToolConfig, cache?: ToolCallCache, webToolBud
               },
             ],
           })
-        : undefined,
+        : undefined),
     execute:
       webToolBudget && webToolNames.has(config.name) ? budgetedWebExecute(config, webToolBudget, execute) : execute,
   })

@@ -30,9 +30,13 @@ export type SourceMetadata = {
   /** Which tool produced this source.
    *  Fork: `'attachment'` is not a tool — it is a file the user attached to the turn,
    *  registered in the same numbering so `[N]` means one thing in a reply that cites
-   *  both the web and an attachment. See docs/development/attachment-citations.md. */
-  toolName: 'search' | 'fetch_content' | 'attachment'
-  /** Fork: for `'attachment'` sources, the local file the citation opens in the
-   *  preview. Absent on web sources, which open their `url` instead. */
+   *  both the web and an attachment. See docs/development/attachment-citations.md.
+   *
+   *  Fork: `'file_search'` is a document found in the user's own folders, registered in
+   *  the same numbering for the same reason. See docs/superpowers/specs/
+   *  2026-12-22-citing-found-documents-design.md. */
+  toolName: 'search' | 'fetch_content' | 'attachment' | 'file_search'
+  /** Fork: for `'attachment'` and `'file_search'` sources, the local file the citation
+   *  opens in the preview. Absent on web sources, which open their `url` instead. */
   localFileId?: string
 }

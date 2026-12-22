@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { type MouseEvent, useState } from 'react'
+import { openLocalDocument } from '@/fork/citations/file-search-sources'
 import { isLocalDocumentCitation } from '@/fork/zeroclaw/delivered-citations'
 import { buildDocumentSideviewId, type CitationSource, isDocumentCitation } from '@/types/citation'
 import { useOpenExternalLink } from '@/components/chat/markdown-utils'
@@ -54,7 +55,7 @@ export const SourceCard = ({ source, className, onSelect }: SourceCardProps) => 
   const handleClick = (e: MouseEvent<HTMLElement>) => {
     e.preventDefault()
     if (isDocument && isLocalDocumentCitation(source)) {
-      showSideview?.('local-file', buildDocumentSideviewId(source.documentMeta))
+      void openLocalDocument(source, showSideview)
     } else if (isDocument) {
       showSideview?.('document', buildDocumentSideviewId(source.documentMeta))
     } else if (safeUrl !== '#') {
