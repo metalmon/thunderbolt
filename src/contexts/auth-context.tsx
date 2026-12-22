@@ -10,6 +10,7 @@ import { usePowerSyncCredentialsInvalidListener } from '@/hooks/use-powersync-cr
 import { appVersionHeader } from '@/lib/app-version'
 import { handleAppVersionUnsupported } from '@/lib/app-version-unsupported'
 import { isSsoMode } from '@/lib/auth-mode'
+import { mayReleaseUnboundSlot } from '@/fork/auth/unbound-without-credentials'
 import {
   captureAuthRequestLifetime,
   clearAuthToken,
@@ -449,6 +450,17 @@ const LocalDataGate = ({ children }: { children: ReactNode }) => {
   if (isWaitingForNetwork && !hasWaited) {
     setHasWaited(true)
   }
+
+  // Fork: a device holding no credentials has nothing that could resolve to an owner, so it must
+  // not sit waiting for a server. Without this the sign-out offered on that screen does nothing a
+  // person can see: it clears the token and reloads, the slot still has an owner, the request still
+  // fails, and the same screen comes back. See `mayReleaseUnboundSlot` for why this is not the
+  // "a failed request says nothing" case above.
+  useEffect(() => {
+    if (mayReleaseUnboundSlot(localDataStatus, Boolean(getAuthToken()) || isSsoMode())) {
+      releaseSignedOutLocalData()
+    }
+  }, [localDataStatus])
 
   // Better Auth refetches only on `online`, which never comes when the device is online and the server is down.
   const { refetch, isRefetching } = session
