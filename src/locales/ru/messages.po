@@ -2194,6 +2194,7 @@ msgstr "Не удалось связаться с облаком Вольта. �
 #: src/components/chat/chat-prompt-input.tsx
 #: src/fork/documents/local-html-viewer.tsx
 #: src/fork/documents/local-markdown-viewer.tsx
+#: src/fork/documents/local-plain-viewer.tsx
 msgid "Couldn't read \"{filename}\"."
 msgstr "Не удалось прочитать «{filename}»."
 
@@ -3637,8 +3638,8 @@ msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to popu
 msgstr "Укажите префикс версии (напр. /v1). Затем нажмите «Загрузить модели», чтобы заполнить списки ниже."
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "Indexing disabled"
-msgstr "Индексация отключена"
+#~ msgid "Indexing disabled"
+#~ msgstr "Индексация отключена"
 
 #: src/fork/file-search/settings/index.tsx
 msgid "Indexing your folders…"
@@ -4547,8 +4548,8 @@ msgid "Not now"
 msgstr "Не сейчас"
 
 #: src/fork/file-search/settings/folder-card.tsx
-#~ msgid "Not searched"
-#~ msgstr "Не ищется"
+msgid "Not searched"
+msgstr "Не ищется"
 
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"
@@ -5291,6 +5292,10 @@ msgstr "Обновить ключи и повторить"
 #: src/settings/models/add-provider-models.tsx
 msgid "Refresh models"
 msgstr "Обновить модели"
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Refresh the index"
+msgstr "Обновляю индекс"
 
 #: src/settings/devices.tsx
 msgid "Refreshing keys…"

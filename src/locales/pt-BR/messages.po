@@ -49,6 +49,14 @@ msgstr[0] "# planilha de gráfico"
 msgstr[1] "# planilhas de gráfico"
 msgstr[2] "# planilhas de gráfico"
 
+#. placeholder {0}: folder.stillIndexed
+#. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+document+still+in+the+index%7D+other+%7B%23+documents+still+in+the+index%7D%7D&pluralize_on=0
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "# document still in the index"
+msgid_plural "# documents still in the index"
+msgstr[0] ""
+msgstr[1] ""
+
 #. placeholder {0}: earlier.length
 #. js-lingui:icu=%7B0%2C+plural%2C+one+%7B%23+earlier+version%7D+other+%7B%23+earlier+versions%7D%7D&pluralize_on=0
 #: src/components/chat/created-file-version-group.tsx
@@ -2359,6 +2367,7 @@ msgstr ""
 #: src/components/chat/chat-prompt-input.tsx
 #: src/fork/documents/local-html-viewer.tsx
 #: src/fork/documents/local-markdown-viewer.tsx
+#: src/fork/documents/local-plain-viewer.tsx
 msgid "Couldn't read \"{filename}\"."
 msgstr "Não foi possível ler “{filename}”."
 
@@ -3842,8 +3851,8 @@ msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to popu
 msgstr "Inclua o prefixo da versão (ex.: /v1). Depois clique em “Carregar modelos” para preencher os seletores abaixo."
 
 #: src/fork/file-search/settings/folder-card.tsx
-msgid "Indexing disabled"
-msgstr ""
+#~ msgid "Indexing disabled"
+#~ msgstr ""
 
 #: src/fork/file-search/settings/index.tsx
 msgid "Indexing your folders…"
@@ -4804,8 +4813,8 @@ msgid "Not now"
 msgstr "Agora não"
 
 #: src/fork/file-search/settings/folder-card.tsx
-#~ msgid "Not searched"
-#~ msgstr ""
+msgid "Not searched"
+msgstr ""
 
 #: src/components/xlsx-preview/sheet-overlay.tsx
 msgid "Not shown in this preview"
@@ -5620,6 +5629,10 @@ msgstr ""
 #: src/components/otari-connection/otari-connection.tsx
 #: src/settings/models/add-provider-models.tsx
 msgid "Refresh models"
+msgstr ""
+
+#: src/fork/integrations/tool-display-descriptions.ts
+msgid "Refresh the index"
 msgstr ""
 
 #: src/settings/devices.tsx
@@ -7372,6 +7385,10 @@ msgstr "Este arquivo não parece ser uma exportação do {appName}."
 #: src/components/onboarding/onboarding-location-step.tsx
 msgid "This helps us personalize your experience with local settings and features."
 msgstr "Isso nos ajuda a personalizar sua experiência com configurações e recursos locais."
+
+#: src/lib/mcp-url-validation.ts
+msgid "This is not an address, and not a bridge ticket. Paste the server's http(s) address, or the ticket the bridge issues for agents."
+msgstr ""
 
 #: src/components/sync-setup/sync-setup-modal.tsx
 msgid "This is the first device on your account. We'll create an encryption key to protect your data and give you a recovery key to keep safe."
