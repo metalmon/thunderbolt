@@ -5,6 +5,12 @@
 import { invoke } from '@tauri-apps/api/core'
 import { z } from 'zod'
 
+import {
+  foundDocumentDelivery,
+  labelReadAnswer,
+  labelSearchAnswer,
+  type SourceRegistry,
+} from '@/fork/citations/file-search-sources'
 import type { ToolConfig } from '@/types'
 import type { DeliveredSource } from './source-delivery'
 import { deliverSource, handOverPages, type PageImage } from './source-delivery'
@@ -37,15 +43,25 @@ const call = async (kind: string, argument: string): Promise<string> => {
 /**
  * @param context - What the send knows and a tool cannot: whether the model
  *   reads images, and the channel a page rides to the following turn.
+ * @param registry - The turn's source registry, shared with the web tools. Documents
+ *   are registered into it from inside `execute`, because that is the first moment an
+ *   answer exists to register. Absent on a path that collects no sources, and then the
+ *   answers simply carry no citation numbers.
  */
-export const createFileSearchTools = (context?: () => { modelSeesImages?: string; pages?: unknown }): ToolConfig[] => [
+export const createFileSearchTools = (
+  context?: () => { modelSeesImages?: string; pages?: unknown },
+  registry?: SourceRegistry,
+): ToolConfig[] => [
   {
     name: 'files_search',
     description: 'Смысловой поиск по файлам в папках, открытых для поиска. Возвращает куски с рефами вида путь#номер.',
     verb: 'Searching files',
     parameters: z.object({ query: z.string().describe('вопрос или набор слов целиком') }),
     cacheable: true,
-    execute: async ({ query }: { query: string }) => call('search', query),
+    execute: async ({ query }: { query: string }) => {
+      const out = await call('search', query)
+      return registry ? labelSearchAnswer(out, registry) : out
+    },
   },
   {
     name: 'files_read',
@@ -77,10 +93,11 @@ export const createFileSearchTools = (context?: () => { modelSeesImages?: string
         // A model that cannot see pictures gains nothing from the bytes.
         pageImage: pageImage === true && seesImages,
       })
+      const text = registry ? labelReadAnswer(out.text, path, registry) : out.text
       if (!seesImages || out.images.length === 0) {
-        return out.text
+        return text
       }
-      return handOverPages(out.text, out.images, options?.toolCallId ?? `files_read:${path}`, intake?.pages)
+      return handOverPages(text, out.images, options?.toolCallId ?? `files_read:${path}`, intake?.pages)
     },
   },
   {
@@ -135,10 +152,7 @@ export const createFileSearchTools = (context?: () => { modelSeesImages?: string
       'Пересмотреть файлы и обновить индекс, чтобы поиск находил свежие правки. Звать, когда из разговора известно, что документ меняли. Возвращается сразу, работа идёт фоном — повтори поиск через несколько секунд.',
     verb: 'Indexing files',
     parameters: z.object({
-      path: z
-        .string()
-        .optional()
-        .describe('реф или путь одного документа; без него — все папки'),
+      path: z.string().optional().describe('реф или путь одного документа; без него — все папки'),
     }),
     // Не кэшируется: это действие, а не выдача.
     execute: async ({ path }: { path?: string }) => {
@@ -162,8 +176,13 @@ export const createFileSearchTools = (context?: () => { modelSeesImages?: string
       value: typeof output === 'object' && output !== null && 'text' in output ? String(output.text) : String(output),
     }),
     // Not cacheable: it writes a file into the user's store on every call.
-    execute: async ({ path }: { path: string }, options?: { toolCallId?: string }) => {
-      const callId = options?.toolCallId
+    execute: async ({ path }: { path: string }) => {
+      // ⚠⚠ The call id is DERIVED from the document, not the live `toolCallId`. The
+      // store key is a hash of `mcp://<callId>/<index>/<name>`, so a uuid made it new
+      // every time: a citation could not name the blob before it existed, and a second
+      // delivery of the same document wrote a second copy of the same bytes. One
+      // derivation serves both sides — see `foundDocumentDelivery`.
+      const { callId, fileName } = foundDocumentDelivery(path)
       let delivered: DeliveredSource
       try {
         delivered = await invoke<DeliveredSource>('file_search_source', { reference: path })
@@ -172,7 +191,7 @@ export const createFileSearchTools = (context?: () => { modelSeesImages?: string
       }
       // The document goes to the person; the model gets the note and never the
       // bytes — a base64 document in the context window is the whole budget.
-      return deliverSource(delivered, callId ?? `files_source:${path}`)
+      return deliverSource(delivered, callId, fileName)
     },
   },
 ]
