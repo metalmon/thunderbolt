@@ -101,7 +101,9 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
             file_search::commands::file_search_rename,
             #[cfg(desktop)]
             file_search::commands::file_search_find,
+            #[cfg(desktop)]
             file_search::commands::file_search_index,
+            #[cfg(desktop)]
             file_search::commands::file_search_forget_everything,
             #[cfg(desktop)]
             file_search::commands::file_search_source,
@@ -251,6 +253,34 @@ mod tests {
             source.matches(concat!(".setup", "(")).count(),
             1,
             "a second Builder::setup would overwrite the first"
+        );
+    }
+
+    /// Every file-search command is reachable only where the module exists.
+    ///
+    /// The module is `#[cfg(desktop)]`, so an entry without the same attribute does
+    /// not merely ship a dead command — it fails to COMPILE for Android with
+    /// `E0433: cannot find module or crate file_search`. Nothing on a desktop machine
+    /// sees it: the cfg is true there, so `cargo check`, the test suite and the
+    /// Windows and Linux builds are all green while the mobile leg is broken. That is
+    /// exactly how `file_search_index` and `file_search_forget_everything` reached CI
+    /// without theirs on 22.12.2026, and the Android job is the only thing that said
+    /// so.
+    #[test]
+    fn every_file_search_command_is_gated_to_desktop() {
+        let source = include_str!("lib.rs");
+        let ungated: Vec<&str> = source
+            .lines()
+            .zip(std::iter::once("").chain(source.lines()))
+            .filter(|(line, previous)| {
+                line.trim_start().starts_with("file_search::commands::")
+                    && previous.trim() != "#[cfg(desktop)]"
+            })
+            .map(|(line, _)| line.trim())
+            .collect();
+        assert!(
+            ungated.is_empty(),
+            "these commands would break the Android build: {ungated:?}"
         );
     }
 }
