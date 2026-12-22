@@ -10,7 +10,7 @@ import { usePowerSyncCredentialsInvalidListener } from '@/hooks/use-powersync-cr
 import { appVersionHeader } from '@/lib/app-version'
 import { handleAppVersionUnsupported } from '@/lib/app-version-unsupported'
 import { isSsoMode } from '@/lib/auth-mode'
-import { forgetSignedOutHere, shouldReleaseUnboundSlot } from '@/fork/auth/unbound-without-credentials'
+import { useSignedOutRelease } from '@/fork/auth/signed-out-on-this-device'
 import {
   captureAuthRequestLifetime,
   clearAuthToken,
@@ -451,19 +451,10 @@ const LocalDataGate = ({ children }: { children: ReactNode }) => {
     setHasWaited(true)
   }
 
-  // Fork: a device the person signed out of must not sit waiting for a server. Without this the
-  // sign-out offered on that screen does nothing they can see: it clears the token and reloads, the
-  // slot still has an owner, the request still fails, and the same screen comes back. This is NOT
-  // the "a failed request says nothing" case above — see `shouldReleaseUnboundSlot`, which is keyed
-  // on a deliberate sign-out here, never on a guess about what credentials the device holds.
-  const signedInUserId = session.data?.user?.id
-  useEffect(() => {
-    if (signedInUserId) {
-      forgetSignedOutHere()
-    } else if (shouldReleaseUnboundSlot(localDataStatus)) {
-      releaseSignedOutLocalData()
-    }
-  }, [localDataStatus, signedInUserId])
+  // Fork: a device the person signed out of must not sit waiting for a server. This is NOT the
+  // "a failed request says nothing" case above — see `useSignedOutRelease`, which is keyed on a
+  // deliberate sign-out here, never on a guess about what credentials the device holds.
+  useSignedOutRelease(localDataStatus, session.data?.user?.id)
 
   // Better Auth refetches only on `online`, which never comes when the device is online and the server is down.
   const { refetch, isRefetching } = session

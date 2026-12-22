@@ -4,7 +4,7 @@
 
 import type { AuthClient } from '@/contexts/auth-context'
 import { signOutWasRefused } from '@/fork/auth/sign-out-refusal'
-import { rememberSignedOutHere } from '@/fork/auth/unbound-without-credentials'
+import { rememberSignedOutHere } from '@/fork/auth/signed-out-on-this-device'
 import { isSsoMode } from '@/lib/auth-mode'
 
 /**
