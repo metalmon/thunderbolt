@@ -66,7 +66,6 @@ import { createManagedLaneModel, resolveManagedLaneConnection } from '@/fork/ai/
 import { withImageFollowUp } from '@/fork/mcp/image-follow-up'
 import { createPageChannel, type PageChannel } from '@/fork/mcp/page-channel'
 import { attachmentCitationNote, attachmentSourcesOfTurn } from '@/fork/citations/attachment-sources'
-import { fileSearchCitationNoteForTurn, joinSystemNotes } from '@/fork/citations/file-search-sources'
 import { classifyErrorKind, createChatErrorResponse } from '@/lib/error-utils'
 import { fetch as baseFetch } from '@/lib/fetch'
 import { isLoopbackHost } from '@/lib/mcp-url-validation'
@@ -1373,13 +1372,7 @@ export const aiFetchStreamingResponse = async ({
       volatileSystemPrompt,
       skillSystemMessages,
       perSendNotes,
-      // Fork: two per-turn citation notes share this slot — the turn's attachments, and
-      // the one that lets a found document be cited at all. Both are null far more often
-      // than not, and with both null the request is byte-identical to before.
-      attachmentsNote: joinSystemNotes([
-        attachmentCitationNote(attachmentSources),
-        await fileSearchCitationNoteForTurn(),
-      ]),
+      attachmentsNote: attachmentCitationNote(attachmentSources),
     })
 
     const stream = createUIMessageStream({

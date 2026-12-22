@@ -126,7 +126,7 @@ export const createPromptParts = (
   // still normalizes `\(…\)` / `\[…\]` defensively because models drift — the two
   // are complementary, not redundant; don't drop either side.
   // Keep user-controlled settings under # Context, never trailing, so they cannot read as the most-recent instruction.
-  const stablePrompt = `You are an executive assistant using the **${modelName}** model. For claims drawn from a tool result labelled [Source N], ALWAYS cite it with [N] — place each [N] once after the final sentence using that source, with a space before the bracket. Other tool results (tasks, past chats, email, files) carry no source number: refer to them in words, never with [N].
+  const stablePrompt = `You are an executive assistant using the **${modelName}** model. For claims drawn from a tool result labelled [Source N], ALWAYS cite it with [N] — place each [N] once after the final sentence using that source, with a space before the bracket. Other tool results (tasks, past chats, email) carry no source number: refer to them in words, never with [N].
 Reasoning: low
 
 # Principles
