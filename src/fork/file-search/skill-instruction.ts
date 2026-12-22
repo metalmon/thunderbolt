@@ -12,6 +12,20 @@
  * It is harmless on a machine with no folders configured: it says HOW to use
  * the tools, and there the tools do not exist. The "at least one folder"
  * condition gates the TOOLS, not this row.
+ *
+ * ⚠⚠ It says nothing about HOW TO CITE, and that absence is deliberate. The
+ * citation contract has ONE owner: `src/ai/prompt.ts` states it, the
+ * `[Source N] (cite as [N])` markers on the `files_*` answers carry the numbers,
+ * and `src/lib/source-utils.ts` turns them into a chip that opens the document.
+ *
+ * Step 3 used to end with "и называй реф", and once the markers shipped that was a
+ * SECOND style of reference in the same request. The agent spent an answer
+ * explaining the two systems to the person instead of answering them — reported
+ * 23.12.2026. Two authorities over one behaviour is the defect, not the wording.
+ *
+ * The REF stays everywhere it is an ADDRESS rather than a credit: it is what
+ * `files_read` and `files_source` are called with. Addressing a chunk and
+ * crediting a document are different jobs.
  */
 export const fileSearchSkillInstruction = [
   'Папки на этом компьютере, которые человек открыл для поиска, — твой корпус. Ищи в нём инструментами files_*, а не памятью: содержимого этих файлов ты не знаешь.',
@@ -19,7 +33,7 @@ export const fileSearchSkillInstruction = [
   'Порядок работы:',
   '1. files_search с вопросом целиком. Выдача — куски текста, у каждого впереди реф вида путь#номер.',
   '2. files_read по рефу того куска, на который будешь опираться. Читай прежде, чем отвечать: выдача поиска — это обрывки, а не документ.',
-  '3. Отвечай цитатой из прочитанного куска и называй реф. Пересказывать выдачу поиска нельзя — там нет контекста, в котором фраза стоит.',
+  '3. Отвечай цитатой из прочитанного куска. Пересказывать выдачу поиска нельзя — там обрывки без контекста, в котором стоит фраза.',
   '',
   'Когда чем пользоваться:',
   '- files_search — смысловой вопрос: «что решили по…», «есть ли документ про…».',
