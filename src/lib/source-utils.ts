@@ -4,7 +4,7 @@
 
 import type { ThunderboltUIMessage } from '@/types'
 import type { CitationSource } from '@/types/citation'
-import { attachmentCitation, isAttachmentSource } from '@/fork/citations/attachment-sources'
+import { isLocalDocumentSource, localDocumentCitation } from '@/fork/citations/file-search-sources'
 import type { SourceMetadata } from '@/types/source'
 
 /**
@@ -31,11 +31,17 @@ export const collectThreadSources = (messages: readonly ThunderboltUIMessage[]):
  * @param isPrimary - Whether this is the primary (displayed) source in a group. Defaults to true.
  */
 export const sourceToCitation = (source: SourceMetadata, isPrimary = true): CitationSource =>
-  // Fork: an attached file is in this registry too, so `[N]` means one thing across a
-  // reply that cites both the web and a document. It has no address to navigate, so it
-  // renders as a document citation and opens the preview instead.
-  isAttachmentSource(source)
-    ? attachmentCitation(source, isPrimary)
+  // Fork: a file the user attached and a document the folder search found are in this
+  // registry too, so `[N]` means one thing across a reply that cites the web and a
+  // document alike. Neither has an address to navigate, so both render as a document
+  // citation and open the preview instead.
+  //
+  // ⚠⚠ For a found document this branch is not cosmetic. Left on the web branch,
+  // `deriveFaviconUrl` would fire an <img> at the `file-search://…` key the registry
+  // carries for deduplication — putting a document's PATH into the DNS of a closed
+  // perimeter. The document citation carries no url at all.
+  isLocalDocumentSource(source)
+    ? localDocumentCitation(source, isPrimary)
     : {
         id: String(source.index),
         title: source.title,

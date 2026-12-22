@@ -162,7 +162,14 @@ export const getAvailableTools = async (
   // (`isTauri` is also imported by fork/local-web-fetch in this same file, and a
   // second import of it does not even parse on the assembled tree.)
   if (hasSearchableFolder(await readFileSearchFolders())) {
-    baseTools.push(...createFileSearchTools(intake))
+    // Fork: the same collector the web tools number into, so one `[N]` means one thing
+    // in a reply citing a page and a found document alike.
+    baseTools.push(
+      ...createFileSearchTools(
+        intake,
+        sourceCollector && { sources: sourceCollector, priorSources: priorSources ?? [] },
+      ),
+    )
   }
   if (integrationStatus.googleEnabled) {
     baseTools.push(...createGoogleConfigs(httpClient))

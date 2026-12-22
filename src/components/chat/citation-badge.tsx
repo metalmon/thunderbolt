@@ -9,9 +9,9 @@ import { memo, useState } from 'react'
 import { CitationSourcesDrawer } from './citation-sources-drawer'
 import { useCitationPopover } from './citation-popover'
 import { SourceList } from './source-list'
+import { openLocalDocument } from '@/fork/citations/file-search-sources'
 import { isLocalDocumentCitation, type LocalDocumentCitationSource } from '@/fork/zeroclaw/delivered-citations'
 import { useShowSideview } from '@/content-view/context'
-import { buildDocumentSideviewId } from '@/types/citation'
 
 type CitationBadgeProps = {
   sources: CitationSource[]
@@ -95,13 +95,7 @@ const BadgeButton = ({ sources, isOpen, onToggle }: BadgeButtonProps) => {
 /** Fork: a single local document — the badge IS the action, no list in between. */
 const LocalDocumentBadge = memo(({ source }: { source: LocalDocumentCitationSource }) => {
   const showSideview = useShowSideview()
-  return (
-    <BadgeButton
-      sources={[source]}
-      isOpen={false}
-      onToggle={() => showSideview?.('local-file', buildDocumentSideviewId(source.documentMeta))}
-    />
-  )
+  return <BadgeButton sources={[source]} isOpen={false} onToggle={() => void openLocalDocument(source, showSideview)} />
 })
 
 LocalDocumentBadge.displayName = 'LocalDocumentBadge'
