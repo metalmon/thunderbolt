@@ -218,7 +218,13 @@ const extensionFor = (mimeType: string) =>
  * instead — a uuid the server never sees — and the server's own name survives only as the
  * basename, sanitised, so the chip still reads sensibly.
  */
-const intakeUri = (callId: string, index: number, basename: string) =>
+/**
+ * ⚠ Exported for `src/fork/citations/file-search-sources.ts`: a citation for a found
+ * document has to name the blob BEFORE the blob exists, and recomputing this template
+ * there would be a second copy of the storage key — the one divergence that shows up
+ * only as a citation opening nothing.
+ */
+export const intakeUri = (callId: string, index: number, basename: string) =>
   `mcp://${callId}/${index}/${safeFileNameString(basename)}`
 
 /** The only parts the materializer ever sees: built here, addressed here. */
