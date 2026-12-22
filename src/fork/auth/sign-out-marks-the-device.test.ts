@@ -16,7 +16,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 
 import { signOutAndLeave } from '@/lib/sign-out'
-import { forgetSignedOutHere, shouldReleaseUnboundSlot, signedOutHere } from './signed-out-on-this-device'
+import { forgetSignedOutHere, shouldOpenFreshSlot, signedOutHere } from './signed-out-on-this-device'
 
 /** Как `AuthClient`, но ровно в той части, которую трогает `signOutAndLeave`. */
 const clientAnswering = (answer: unknown) =>
@@ -46,9 +46,9 @@ describe('выход с устройства', () => {
 
     expect(left).toBe(true)
     expect(signedOutHere()).toBe(true)
-    // Это и есть то, чего человек не дождался: следующая загрузка не встанет на
-    // экране ожидания, а покажет вход.
-    expect(shouldReleaseUnboundSlot('unbound')).toBe(true)
+    // Это и есть то, чего человек не дождался: следующая загрузка откроет ничейный
+    // слот, а не встанет на экране ожидания и не покажет чужие переписки.
+    expect(shouldOpenFreshSlot(signedOutHere(), true)).toBe(true)
   })
 
   it('при живом сервере — так же', async () => {
@@ -61,10 +61,10 @@ describe('выход с устройства', () => {
     const client = clientAnswering({ data: null, error: { status: 403, code: 'SIGN_OUT_FORBIDDEN' } })
     expect(await signOutAndLeave(client, async () => {})).toBe(false)
     expect(signedOutHere()).toBe(false)
-    expect(shouldReleaseUnboundSlot('unbound')).toBe(false)
+    expect(shouldOpenFreshSlot(signedOutHere(), true)).toBe(false)
   })
 
-  it('и до выхода ворота держат ожидание, как хочет апстрим', () => {
-    expect(shouldReleaseUnboundSlot('unbound')).toBe(false)
+  it('и до выхода правило молчит, то есть слот владельца открывается как прежде', () => {
+    expect(shouldOpenFreshSlot(signedOutHere(), true)).toBe(false)
   })
 })
