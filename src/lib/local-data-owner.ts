@@ -37,6 +37,7 @@
  * `/get-session` names that account, the tab switches.
  */
 
+import { forgetSignedOutHere, shouldOpenFreshSlot, signedOutHere } from '@/fork/auth/signed-out-on-this-device'
 import { getAuthToken } from '@/lib/auth-token'
 import { isSsoMode } from '@/lib/auth-mode'
 import {
@@ -263,8 +264,15 @@ export const openLocalData = (): Promise<string> =>
     // An unreadable record cannot say which account owns which slot, so start an empty slot.
     const state = stored ?? (raw === null ? await initialState(isStandaloneUpgrade) : freshSlotState())
     await deleteAbandonedSlots(state)
+    // Fork: the person signed out on this device, so the slot they were in is not opened again.
+    // Here, before the filename is chosen, because by the time anything else could react the
+    // database is already open. See `shouldOpenFreshSlot`.
+    if (shouldOpenFreshSlot(signedOutHere(), !isOwnerlessSlot(state.slots[state.active]))) {
+      leaveClaimedSlot(state)
+      forgetSignedOutHere()
+    }
     const slot = state.slots[state.active]
-    const isOwnerless = slot !== undefined && slot.owner === undefined && slot.claimTokenHash === undefined
+    const isOwnerless = isOwnerlessSlot(slot)
     if (!stored && isOwnerless && !isStandaloneUpgrade) {
       // No one can prove they own the new slot, so the live account settings may be anyone's.
       setLiveAccountSettings(defaultAccountSettings)
@@ -431,6 +439,39 @@ const finishSwitch = (fromSlot: string, target: string) => {
   delete state.switchingTo
   writeState(state)
 }
+
+/**
+ * Fork: leave a claimed slot behind and open an ownerless one, because the person signed out
+ * on this device and nothing here can prove the slot is theirs any more.
+ *
+ * ⚠⚠ The account settings are handed over exactly as `finishSwitch` does it, and that is the
+ * whole reason this lives here rather than in the fork: they are the one thing a slot carries
+ * OUTSIDE its database. Without the handover the previous owner's `voiceProvider` — their voice
+ * API keys — stays live for whoever sits down next, AND is lost to the owner, because on return
+ * there would be nothing staged to give back. Found by review, not by me.
+ *
+ * ⚠ An existing ownerless slot is reused rather than a new one made each time, or every sign-out
+ * would leave another empty slot and another empty database behind. The consequence is named in
+ * the spec: on a shared machine one autonomous workspace serves everyone who signs out.
+ *
+ * Mutates `state`; the caller writes it.
+ */
+const leaveClaimedSlot = (state: LocalDataState): void => {
+  const outgoing = state.slots[state.active]
+  if (outgoing) {
+    outgoing.settings = accountSettingsOf(useLocalSettingsStore.getState())
+  }
+  const free = Object.keys(state.slots).find((id) => isOwnerlessSlot(state.slots[id]))
+  const target = free ?? crypto.randomUUID()
+  state.slots[target] ??= {}
+  setLiveAccountSettings(state.slots[target].settings ?? defaultAccountSettings)
+  delete state.slots[target].settings
+  state.active = target
+}
+
+/** No owner and no claim token: nobody can prove this slot is theirs, so anyone may use it. */
+const isOwnerlessSlot = (slot: Slot | undefined): boolean =>
+  slot !== undefined && slot.owner === undefined && slot.claimTokenHash === undefined
 
 /**
  * Bind the open slot to the signed-in account. Call before any authenticated use of local data.
