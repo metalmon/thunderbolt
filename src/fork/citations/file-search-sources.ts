@@ -134,7 +134,7 @@ export const foundDocumentPathFromUri = (uri: string): string | null => {
  * рисуются — и адрес обязан найтись в обоих случаях. Для чужого ref'а это
  * пустое действие.
  */
-export const rememberDeliveredRef = (ref: { localFileId: string; uri: string }): void => {
+export const rememberDeliveredRef = (ref: { localFileId: string; uri: string; filename: string }): void => {
   const documentPath = foundDocumentPathFromUri(ref.uri)
   if (!documentPath) {
     return
@@ -146,7 +146,7 @@ export const rememberDeliveredRef = (ref: { localFileId: string; uri: string }):
   // `localFileId` к адресу и расхождения двух выводов ключа, которое в этом файле
   // уже было дефектом.
   const expected = foundDocumentDelivery(documentPath)
-  if (expected.uri !== ref.uri || expected.localFileId !== ref.localFileId) {
+  if (expected.uri !== ref.uri || expected.localFileId !== ref.localFileId || expected.fileName !== ref.filename) {
     return
   }
   rememberFoundDocument(ref.localFileId, documentPath)

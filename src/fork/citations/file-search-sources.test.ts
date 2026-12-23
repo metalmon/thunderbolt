@@ -133,9 +133,9 @@ describe('адрес документа обратно из uri доставки
   })
 
   it('ref доставки кладёт адрес в соответствие, и ключ сходится', () => {
-    const { uri, localFileId } = foundDocumentDelivery('Договоры/акт.docx')
+    const { uri, localFileId, fileName } = foundDocumentDelivery('Договоры/акт.docx')
 
-    rememberDeliveredRef({ localFileId, uri })
+    rememberDeliveredRef({ localFileId, uri, filename: fileName })
 
     expect(foundDocumentPath(localFileId)).toBe('Договоры/акт.docx')
   })
@@ -146,7 +146,7 @@ describe('адрес документа обратно из uri доставки
     // ключа — дефект, который в этом файле уже был.
     const { uri } = foundDocumentDelivery('Договоры/акт.docx')
 
-    rememberDeliveredRef({ localFileId: 'zc-deadbeef', uri })
+    rememberDeliveredRef({ localFileId: 'zc-deadbeef', uri, filename: 'акт.docx' })
 
     expect(foundDocumentPath('zc-deadbeef')).toBeUndefined()
   })
@@ -154,7 +154,7 @@ describe('адрес документа обратно из uri доставки
   it('ref не из files_source соответствие не засоряет', () => {
     const uri = intakeUri('deliver_file-7f3a', 0, 'акт.docx')
 
-    rememberDeliveredRef({ localFileId: 'zc-deadbeef', uri })
+    rememberDeliveredRef({ localFileId: 'zc-deadbeef', uri, filename: 'акт.docx' })
 
     expect(foundDocumentPath('zc-deadbeef')).toBeUndefined()
   })
@@ -183,8 +183,8 @@ describe('какой адрес открывает цитата', () => {
     // ⚠⚠ Приёмка 6. `sourceFromRef` (delivered-citations.ts) не кладёт
     // `fileSearchReference`, поэтому «писать адрес только на щелчке» оставляло бы
     // такую цитату без пути ровно там, где спецификация обещает его найти.
-    const { uri, localFileId } = foundDocumentDelivery('Договоры/акт.docx')
-    rememberDeliveredRef({ localFileId, uri })
+    const { uri, localFileId, fileName } = foundDocumentDelivery('Договоры/акт.docx')
+    rememberDeliveredRef({ localFileId, uri, filename: fileName })
 
     expect(documentAddressOf(citation(localFileId))).toBe('Договоры/акт.docx')
   })
