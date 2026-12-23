@@ -56,8 +56,13 @@ export const useFileSearchSettingsState = () => {
     folders,
     status,
     available,
-    // The refusal the user just caused, or the one the native side last gave.
-    refusal: refusal ?? failure,
+    // ⚠ Два разных отказа, и у каждого своё место. Одно значение на двоих
+    // рисовалось СРАЗУ И В ФОРМЕ, И НА СТРАНИЦЕ за ней — наблюдение
+    // заказчика 23.12.2026.
+    /** Что ответила нативная сторона на действие в форме. Только форме. */
+    refusal,
+    /** Отказ, не связанный с формой (чтение списка, проход). Только странице. */
+    failure,
     selected,
     form,
     busy,

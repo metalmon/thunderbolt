@@ -38,6 +38,29 @@ afterEach(() => {
 })
 
 describe('the file-search settings page', () => {
+  it('⚠ отказ формы показан ОДИН раз, а не и в форме, и на странице', async () => {
+    // Одно значение на двоих рисовало отказ дважды — снимок заказчика 23.12.2026.
+    const refusal = 'Папка не добавлена'
+    spyOn(core, 'invoke').mockImplementation(async (command: string) => {
+      if (command === 'file_search_add') {
+        throw new Error(refusal)
+      }
+      if (command === 'file_search_folders') {
+        return []
+      }
+      return { running: false }
+    })
+    show([])
+
+    fireEvent.click(screen.getByLabelText('Add folder'))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'glossa' } })
+    fireEvent.change(screen.getByLabelText('Path'), { target: { value: 'E:\glossa' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await screen.findAllByText(refusal)
+
+    expect(screen.getAllByText(refusal)).toHaveLength(1)
+  })
+
   it('показывает путь подписью строки, а не число документов', () => {
     show([folder()])
 
