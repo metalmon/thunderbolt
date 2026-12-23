@@ -46,6 +46,16 @@
 #     tighten the vertical rhythm of a turn (the 24px above every reasoning/tool
 #     row, and the 16px between message blocks). Upstream files, removable: drop
 #     the branch to get upstream's spacing back.
+#   - fork/a11y-craft after fork/chat-density — six accessibility/craft repairs a
+#     design critique found in upstream components: the pinned-skill chip truncates
+#     a long Russian name instead of pushing its neighbours out of the scroller;
+#     the confidential-model badge sets "Private" solid instead of transparent text
+#     clipped out of a gradient; a file card separates hover from keyboard focus;
+#     two thumbnail labels take a named radius; the attachment's remove control
+#     gets a real touch target; and a /skill token's state is told by a mark rather
+#     than by colour alone. All upstream files and all removable — drop the branch
+#     to get upstream's behaviour back. It shares src/index.css with fork/perf and
+#     fork/dev but touches only the .skill-token rules, so its position is free.
 #   - fork/miniapp-chrome after fork/chat-scroll — the host's own floating
 #     controls over a mini app (Select / Chat) reduced to icons, so they stop
 #     covering whatever the customer's page puts in its bottom-right corner.
@@ -80,6 +90,7 @@ $ForkBranches = @(
     "fork/perf",
     "fork/chat-scroll",
     "fork/chat-density",
+    "fork/a11y-craft",
     "fork/miniapp-chrome",
     "fork/hide-integrations",
     "fork/perm-title-interim",
