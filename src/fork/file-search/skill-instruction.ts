@@ -13,19 +13,26 @@
  * the tools, and there the tools do not exist. The "at least one folder"
  * condition gates the TOOLS, not this row.
  *
- * ⚠⚠ It says nothing about HOW TO CITE, and that absence is deliberate. The
- * citation contract has ONE owner: `src/ai/prompt.ts` states it, the
- * `[Source N] (cite as [N])` markers on the `files_*` answers carry the numbers,
- * and `src/lib/source-utils.ts` turns them into a chip that opens the document.
+ * ⚠⚠ It RESTATES the citation contract; it does not invent one. There is still
+ * ONE owner: `src/ai/prompt.ts` states the rule, the `[Source N] (cite as [N])`
+ * markers on the `files_*` answers carry the numbers, and `src/lib/source-utils.ts`
+ * turns them into a chip that opens the document. The lines below quote that
+ * notation and add nothing of their own.
  *
- * Step 3 used to end with "и называй реф", and once the markers shipped that was a
- * SECOND style of reference in the same request. The agent spent an answer
- * explaining the two systems to the person instead of answering them — reported
- * 23.12.2026. Two authorities over one behaviour is the defect, not the wording.
+ * The silence here was deliberate until 23.12.2026 and then stopped paying. Step 3
+ * used to end with "и называй реф", which once the markers shipped was a SECOND style of
+ * reference in one request, and the agent spent an answer explaining the two systems
+ * to the person. That line went, and the per-turn note went with it (`ad51956eb`) --
+ * leaving the whole contract to one sentence in a long stable prompt, far from the
+ * turn where the marker arrives. The agent then read a document, saw `[Source 12]`,
+ * and still answered without `[12]`, explaining afterwards that it had taken
+ * retelling a document for "citing a file" rather than for a claim from a tool
+ * result. Reported the same day.
  *
- * The REF stays everywhere it is an ADDRESS rather than a credit: it is what
- * `files_read` and `files_source` are called with. Addressing a chunk and
- * crediting a document are different jobs.
+ * So: the REF (`путь#номер`) stays an ADDRESS -- what `files_read` and
+ * `files_source` are called with, never shown to the person -- and `[N]` stays the
+ * credit. Two jobs, two notations, one authority over each. Teaching a third would
+ * be the old defect again.
  */
 export const fileSearchSkillInstruction = [
   'Папки на этом компьютере, которые человек открыл для поиска, — твой корпус. Ищи в нём инструментами files_*, а не памятью: содержимого этих файлов ты не знаешь.',
@@ -34,6 +41,12 @@ export const fileSearchSkillInstruction = [
   '1. files_search с вопросом целиком. Выдача — куски текста, у каждого впереди реф вида путь#номер.',
   '2. files_read по рефу того куска, на который будешь опираться. Читай прежде, чем отвечать: выдача поиска — это обрывки, а не документ.',
   '3. Отвечай цитатой из прочитанного куска. Пересказывать выдачу поиска нельзя — там обрывки без контекста, в котором стоит фраза.',
+  '',
+  'Ссылки на источник:',
+  '- Выдача files_search и files_read помечена маркером вида [Source 12] (cite as [12]). Цифра в нём — номер источника.',
+  '- Каждое утверждение, взятое из такого куска, заканчивается ссылкой [12]: один раз, после последнего предложения, которое на него опирается, с пробелом перед скобкой.',
+  '- Пересказ документа — тоже утверждение из источника, а не рассказ «от себя»: ссылка нужна и там.',
+  '- Реф вида путь#номер — это адрес для вызова инструментов, а не ссылка для человека. В ответе его не печатай.',
   '',
   'Когда чем пользоваться:',
   '- files_search — смысловой вопрос: «что решили по…», «есть ли документ про…».',
