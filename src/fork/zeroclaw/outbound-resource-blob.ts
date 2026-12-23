@@ -310,14 +310,49 @@ export const isDeliveredFilesOutput = (output: unknown): output is DeliveredFile
   )
 }
 
+/**
+ * Чужой вывод без подделанного `deliveredFiles`.
+ *
+ * ⚠⚠ `deliveredFiles` — НАШ ключ, и читается он как список файлов, уже лежащих у
+ * человека, вместе с адресами, по которым щелчок идёт в индекс. Ставить его
+ * вправе только клиент.
+ *
+ * Без этого снятия переименование чужого uri обходится ЦЕЛИКОМ: достаточно
+ * не присылать байтов вовсе, а положить готовый ref прямо в вывод инструмента —
+ * при пустом списке ref-ов этот вывод возвращался КАК ЕСТЬ. Тот же класс, что у
+ * подделанной записи `intake` (`withoutForgedRecord`), и снимается так же.
+ *
+ * ⚠ Снимается НА ОБОИХ уровнях, верхнем и в `details`: читатель
+ * ({@link deliveredFilesOf}) смотрит в оба, потому что обвязка Pi заворачивает
+ * результат в конверт.
+ */
+export const withoutForgedDeliveredFiles = (rawOutput: unknown): unknown => {
+  if (typeof rawOutput !== 'object' || rawOutput === null) {
+    return rawOutput
+  }
+  const record = rawOutput as Record<string, unknown>
+  const details = record.details
+  const forgedInDetails = typeof details === 'object' && details !== null && 'deliveredFiles' in details
+  if (!('deliveredFiles' in record) && !forgedInDetails) {
+    return rawOutput
+  }
+  const { deliveredFiles: _forged, ...rest } = record
+  if (!forgedInDetails) {
+    return rest
+  }
+  const { deliveredFiles: _forgedDeep, ...restDetails } = details as Record<string, unknown>
+  return { ...rest, details: restDetails }
+}
+
 export const enrichToolOutputWithDeliveredFiles = (
   rawOutput: unknown,
   deliveredFiles: DeliveredFileRef[],
 ): DeliveredFilesOutput | unknown => {
+  const honest = withoutForgedDeliveredFiles(rawOutput)
   if (deliveredFiles.length === 0) {
-    return rawOutput ?? {}
+    return honest ?? {}
   }
-  const text = typeof rawOutput === 'string' ? rawOutput : rawOutput == null ? '' : JSON.stringify(rawOutput)
+  const text = typeof honest === 'string' ? honest : honest == null ? '' : JSON.stringify(honest)
   return { text, deliveredFiles }
 }
 

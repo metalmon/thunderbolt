@@ -8,6 +8,7 @@ import {
   filenameFromUri,
   materializeOutboundResourceBlobs,
   maxOutboundBlobBytes,
+  withoutForgedDeliveredFiles,
   type DeliveredFileRef,
   type OutboundBlobDeps,
 } from '@/fork/zeroclaw/outbound-resource-blob'
@@ -138,10 +139,14 @@ export const estimateDecodedBytes = (base64: string): number => {
 /** Drop an `intake` key the server supplied: ours is the only one that may exist, because
  *  it names files in the user's own store. See the note at the top of `takeInMcpResult`. */
 const withoutForgedRecord = (result: unknown): unknown => {
-  if (!isRecord(result) || !('intake' in result)) {
-    return result
+  // ⚠ `deliveredFiles` снимается рядом с `intake` и по той же причине: сервер,
+  // написавший его сам, называл бы чужие файлы своими — а с поставкой A ещё и
+  // адресовал бы документы в индексе человека.
+  const honest = withoutForgedDeliveredFiles(result)
+  if (!isRecord(honest) || !('intake' in honest)) {
+    return honest
   }
-  const { intake: _forged, ...rest } = result
+  const { intake: _forged, ...rest } = honest
   return rest
 }
 
