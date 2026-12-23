@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "web/src/components/marketing/spark/spark.css"
+        ],
+        "createdAt": "2026-12-16T03:02:02.425Z",
+        "reason": "Публичный маркетинговый сайт апстрима (режим Persuade), код не наш: форк добавил в файл только радиальные градиенты фона, сама .spark-heading-accent принадлежит апстриму. Решение осознанное, а не рефлекс: рядом стоит запасной color и блок @media (forced-colors: active), снимающий градиент. Форк этот сайт заказчику не поставляет — в контуре нет интернета."
+      }
+    ]
+  }
+}

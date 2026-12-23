@@ -1,0 +1,5 @@
+# Runtime state of the Impeccable skill — regenerated on demand, never shared.
+# The durable artifacts next to it (config.json, design.json, surfaces/,
+# critique/ignore.md) ARE tracked: they are the design system's record.
+hook.cache.json
+config.local.json
