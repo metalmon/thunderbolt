@@ -840,13 +840,31 @@
    disabled / unknown) recolors the pill with its own text color class.
    Translucent so the textarea's caret stays visible through the badge. */
 .skill-token {
-  --skill-token-bg: color-mix(in oklab, currentColor 11%, transparent);
+  --skill-token-bg: color-mix(in oklab, currentColor 16%, transparent);
   border-radius: 0.45em;
   background-color: var(--skill-token-bg);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   padding: 2px 3px 2px 0;
   margin-inline: 0 -3px;
+}
+
+/* State by SIGN, not by shade alone. The three states used to differ only in text
+   colour — the pills themselves measured 1.16:1, 1.19:1 and 1.24:1 against the
+   composer, i.e. indistinguishable, and identical under deuteranopia. "Unknown" is
+   the state that makes the turn fail, so it is the one that must not rely on red.
+
+   Both marks are drawn with text-decoration, which paints inside the line box: the
+   overlay has to mirror the textarea's metrics exactly, so anything that could grow
+   a line (a border, a ring, a shadow with spread) is out — the same constraint the
+   pill itself is built around. */
+.skill-token-unknown {
+  text-decoration: underline wavy currentColor;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+.skill-token-disabled {
+  text-decoration: line-through currentColor;
 }
 
 /* Composite the macOS sidebar tint over an opaque backing so alerts tucked

@@ -7,17 +7,25 @@ import { cn } from '@/lib/utils'
 import { Trans } from '@lingui/react/macro'
 
 /**
- * Confidential-model indicator: gradient lock + "Private" in one continuous
- * amber→raspberry sweep. The wrapper carries the gradient and clips it to the text
- * (which sits on the right, so the glyphs sample the pink end), while the
- * lock's SVG gradient is stretched to the same total width (~52px = 89
- * viewBox units at the 14px icon size) so it samples only the gold lead-in.
- * Used in the model selector dropdown and the models settings page.
+ * Confidential-model indicator: the gradient lock keeps the brand sweep, the word
+ * is set solid.
+ *
+ * ⚠ The word used to be transparent text clipped out of the same gradient. Inside a
+ * closed perimeter this is the single most consequential label in the product — it
+ * is how a person knows the conversation is going through a confidential model — and
+ * it was drawn with the weakest typographic device available: `text-transparent`
+ * over `bg-clip-text`, which fringes at subpixel sizes, degrades under screen
+ * magnification, and leaves nothing at all if the background image fails to paint.
+ * A status indicator does not get to be decorative.
+ *
+ * The lock's own SVG gradient still spans the badge's total width (~52px = 89 viewBox
+ * units at the 14px icon size), so it samples the gold lead-in. Used in the model
+ * selector dropdown and the models settings page.
  */
 export const PrivateBadge = ({ className }: { className?: string }) => (
-  <span className={cn('flex items-center gap-1 bg-clip-text [background-image:var(--gradient-brand)]', className)}>
+  <span className={cn('flex items-center gap-1', className)}>
     <GradientLock className="size-3.5" gradientEndX={89} />
-    <span className="text-transparent text-[length:var(--font-size-xs)] font-medium">
+    <span className="text-[length:var(--font-size-sm)] font-medium text-brand">
       <Trans>Private</Trans>
     </span>
   </span>

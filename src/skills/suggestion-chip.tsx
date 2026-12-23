@@ -119,10 +119,15 @@ export const SuggestionChip = ({
         clearLongPress()
         setOpen(true)
       }}
+      // A skill name is user-written and Russian names run long: one 40-character
+      // name measured 217px and pushed the rest of the pinned skills — and the `+`
+      // button — past the right edge of the scroller. The ceiling is on the LABEL
+      // rather than the button so the chip's padding and height are untouched.
       className={cn(chipSurfaceClass, 'h-[var(--touch-height-sm)] px-3 text-sm font-normal')}
       aria-label={t`Pinned skill ${label}`}
+      title={label}
     >
-      {label}
+      <span className="max-w-[14rem] truncate max-md:max-w-[9rem]">{label}</span>
     </Button>
   )
 

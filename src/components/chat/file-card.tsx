@@ -104,12 +104,12 @@ export const FileCard = ({
       {isDocx && <DocxThumbnail localFileId={localFileId} title={filename} />}
       {isPlainText && <TextSnippet localFileId={localFileId} />}
       {deliverAs && (
-        <span className="absolute left-1.5 top-1.5 rounded bg-black/65 px-1.5 py-px text-[length:var(--font-size-xs)] font-medium text-white">
+        <span className="absolute left-1.5 top-1.5 rounded-md bg-black/65 px-1.5 py-px text-[length:var(--font-size-xs)] font-medium text-white">
           {i18n._(deliverAsLabel[deliverAs])}
         </span>
       )}
       <div className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/65 to-transparent px-2 pb-1.5 pt-5">
-        <span className="shrink-0 rounded bg-white/90 px-1 py-px text-[length:var(--font-size-xs)] font-semibold text-black">
+        <span className="shrink-0 rounded-md bg-white/90 px-1 py-px text-[length:var(--font-size-xs)] font-semibold text-black">
           {typeBadge(filename, mimeType)}
         </span>
         <span className="min-w-0 truncate text-[length:var(--font-size-xs)] text-white">{filename}</span>
@@ -124,7 +124,11 @@ export const FileCard = ({
           type="button"
           onClick={onOpen}
           title={filename}
-          className="cursor-pointer rounded-xl outline-none transition hover:ring-2 hover:ring-ring focus-visible:ring-2 focus-visible:ring-ring"
+          // Hover moves the BORDER, focus draws the ring. They used to draw the same
+          // ring, so a person arriving by Tab could not tell where they were from
+          // where the mouse happened to be — and `ring` is reserved for focus by the
+          // design system.
+          className="cursor-pointer rounded-xl outline-none transition hover:[&>div]:border-border-strong focus-visible:ring-2 focus-visible:ring-ring"
         >
           {preview}
         </button>
@@ -136,9 +140,16 @@ export const FileCard = ({
           type="button"
           onClick={onRemove}
           aria-label={t`Remove ${filename}`}
-          className="absolute -right-1.5 -top-1.5 cursor-pointer rounded-full border bg-background p-0.5 text-muted-foreground shadow-sm hover:text-foreground"
+          // The touch target is the whole button; the visible circle inside stays
+          // small enough for the card's corner — the same arrangement the download
+          // control uses in created-file-card.tsx. It used to be a bare 20x20 target
+          // hanging off the corner, with "open the file" as its neighbour: a miss on
+          // remove opened the document, a miss on open deleted the attachment.
+          className="group/remove absolute -right-4 -top-4 flex size-[var(--touch-height-default)] cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <X className="size-3.5" />
+          <span className="rounded-full border bg-background p-0.5 text-muted-foreground shadow-sm group-hover/remove:text-foreground">
+            <X className="size-3.5" />
+          </span>
         </button>
       )}
       {action && <div className="absolute right-0 top-0">{action}</div>}

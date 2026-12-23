@@ -134,16 +134,16 @@ const colorClassFor = (committed: boolean, status: SkillTokenStatus): string => 
     // committed states below.
     return ''
   }
-  // `.skill-token` draws the pill from currentColor, so each status only
-  // needs a text color. Enabled uses the theme's warm beige-gray
-  // (muted-foreground) — the resting "this will resolve" state should read
-  // as a quiet chip in the theme's neutral palette, not an accent. Disabled
-  // is amber (attention), unknown is red.
+  // `.skill-token` draws the pill from currentColor, so each status needs a text
+  // colour — and, for the two that mean something is wrong, a MARK. Colour alone
+  // put the three states within 1.16–1.24:1 of each other and made them identical
+  // to anyone who cannot separate red from amber; "unknown" is what stops the turn
+  // from running, so it must be legible without colour at all.
   if (status === 'enabled') {
     return 'skill-token text-muted-foreground'
   }
   if (status === 'disabled') {
-    return 'skill-token text-warning'
+    return 'skill-token skill-token-disabled text-warning'
   }
-  return 'skill-token text-destructive'
+  return 'skill-token skill-token-unknown text-destructive'
 }
