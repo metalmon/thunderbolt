@@ -6,6 +6,7 @@
 
 import { FileCard } from '@/components/chat/file-card'
 import { FileChip } from '@/fork/documents/file-chip'
+import { rememberDeliveredRef } from '@/fork/citations/file-search-sources'
 import { Button } from '@/components/ui/button'
 import { useSideview } from '@/content-view/context'
 import { getAttachment } from '@/lib/file-blob-storage'
@@ -73,6 +74,11 @@ type ListProps = {
 
 const DeliveredFilesList = ({ files, showLabel, showSideview }: ListProps) => {
   const { t } = useLingui()
+  // ⚠ Адрес найденного документа — в отрисовке, и повесить его больше не на что:
+  // «Скачать» в меню чипа читает соответствие ДО всякого щелчка, а после
+  // перезагрузки страницы доставка заново не исполняется. Запись идемпотентна и
+  // кладёт только адрес, без содержимого и без состояния; для чужого ref-а — ничего.
+  files.forEach(rememberDeliveredRef)
   const open = useCallback(
     (ref: DeliveredFileRef) => {
       showSideview('local-file', buildDocumentSideviewId({ fileId: ref.localFileId, fileName: ref.filename }))

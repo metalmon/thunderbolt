@@ -2,24 +2,30 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { describe, expect, it } from 'bun:test'
+import { beforeEach, describe, expect, it } from 'bun:test'
 
 import { deliveredLocalFileId, filenameFromUri } from '@/fork/zeroclaw/outbound-resource-blob'
 import { intakeUri } from '@/fork/mcp/resource-intake'
-import { asMcpResult } from '@/fork/file-search/source-delivery'
+import { forgetFoundDocuments, foundDocumentPath } from '@/fork/documents/found-document-paths'
+import type { LocalDocumentCitationSource } from '@/fork/zeroclaw/delivered-citations'
 import { safeFileNameString } from '@/lib/safe-file-name'
 import type { SourceMetadata } from '@/types/source'
 import {
   composeCitationPlaceholders,
+  documentAddressOf,
   documentKeyOf,
   documentPathOf,
   foundDocumentDelivery,
+  foundDocumentPathFromUri,
   isLocalDocumentSource,
   labelReadAnswer,
   labelSearchAnswer,
   localDocumentCitation,
+  rememberDeliveredRef,
   type SourceRegistry,
 } from './file-search-sources'
+
+beforeEach(forgetFoundDocuments)
 
 const registry = (priorSources: SourceMetadata[] = []): SourceRegistry => ({ sources: [], priorSources })
 
@@ -91,18 +97,103 @@ describe('нумера в выдаче поиска', () => {
 describe('ключ доставки', () => {
   it('запись указывает туда же, куда ляжет блоб', () => {
     // ⚠ Антицель «пометка есть, а `localFileId` указывает в пустоту». Ключ считается
-    // через ТУ ЖЕ цепочку, которой его считает доставка: uri из `asMcpResult`, имя из
-    // него же, и хеш.
-    const { callId, fileName, localFileId } = foundDocumentDelivery('Папка/отчёт.docx#2')
-    const delivered = { note: '', name: 'что-угодно.docx', mime: '', base64: '' }
-    const { resource } = asMcpResult(delivered, fileName).content[1] as { resource: { uri: string } }
-    const uri = resource.uri
-    expect(deliveredLocalFileId(intakeUri(callId, 0, safeFileNameString(filenameFromUri(uri))))).toBe(localFileId)
+    // через ТУ ЖЕ цепочку, которой его считает доставка: uri, построенный здесь же,
+    // имя из него, и хеш.
+    const { uri, localFileId } = foundDocumentDelivery('Папка/отчёт.docx#2')
+
+    expect(deliveredLocalFileId(uri)).toBe(localFileId)
+    expect(safeFileNameString(filenameFromUri(uri))).toBe('отчёт.docx')
     expect(localFileId).not.toBe('')
   })
 
   it('кусок и документ дают один ключ', () => {
     expect(foundDocumentDelivery('а/док.pdf#3').localFileId).toBe(foundDocumentDelivery('а/док.pdf').localFileId)
+  })
+})
+
+describe('адрес документа обратно из uri доставки', () => {
+  // ⚠⚠ Это ОБРАТНАЯ сторона `foundDocumentDelivery`, и обе обязаны жить рядом:
+  // вторая копия вывода ключа уже стоила дефекта. Тест идёт по кругу — путь в uri
+  // и обратно, — чтобы расхождение между ними было видно сразу.
+  it('выводит путь, в котором сам есть слэши', () => {
+    const { uri } = foundDocumentDelivery('Договоры/2026/акт № 7.docx#4')
+
+    expect(foundDocumentPathFromUri(uri)).toBe('Договоры/2026/акт № 7.docx')
+  })
+
+  it('выводит путь без единого слэша', () => {
+    const { uri } = foundDocumentDelivery('записка.docx')
+
+    expect(foundDocumentPathFromUri(uri)).toBe('записка.docx')
+  })
+
+  it('чужой uri адресом не притворяется', () => {
+    expect(foundDocumentPathFromUri(intakeUri('deliver_file-7f3a', 0, 'акт.docx'))).toBeNull()
+    expect(foundDocumentPathFromUri('')).toBeNull()
+  })
+
+  it('ref доставки кладёт адрес в соответствие, и ключ сходится', () => {
+    const { uri, localFileId } = foundDocumentDelivery('Договоры/акт.docx')
+
+    rememberDeliveredRef({ localFileId, uri })
+
+    expect(foundDocumentPath(localFileId)).toBe('Договоры/акт.docx')
+  })
+
+  it('ref не из files_source соответствие не засоряет', () => {
+    const uri = intakeUri('deliver_file-7f3a', 0, 'акт.docx')
+
+    rememberDeliveredRef({ localFileId: 'zc-deadbeef', uri })
+
+    expect(foundDocumentPath('zc-deadbeef')).toBeUndefined()
+  })
+})
+
+describe('какой адрес открывает цитата', () => {
+  const metaOf = (fileId: string) => ({ fileId, fileName: 'акт.docx' })
+  const citation = (fileId: string, fileSearchReference?: string): LocalDocumentCitationSource => ({
+    id: `${fileId}:акт.docx`,
+    title: 'акт.docx',
+    url: '',
+    siteName: 'DOCX',
+    isPrimary: true,
+    documentMeta: metaOf(fileId),
+    localFileSideview: true,
+    fileSearchReference,
+  })
+
+  it('цитата из реестра несёт путь сама, и порядковый номер куска отброшен', () => {
+    // Приёмка 2: после перезапуска соответствие пусто, а `fileSearchReference`
+    // сохранён вместе с сообщением — этого и довольно.
+    expect(documentAddressOf(citation('zc-00000001', 'Договоры/акт.docx#9'))).toBe('Договоры/акт.docx')
+  })
+
+  it('цитата через deliveredFiles пути не несёт — его даёт соответствие', () => {
+    // ⚠⚠ Приёмка 6. `sourceFromRef` (delivered-citations.ts) не кладёт
+    // `fileSearchReference`, поэтому «писать адрес только на щелчке» оставляло бы
+    // такую цитату без пути ровно там, где спецификация обещает его найти.
+    const { uri, localFileId } = foundDocumentDelivery('Договоры/акт.docx')
+    rememberDeliveredRef({ localFileId, uri })
+
+    expect(documentAddressOf(citation(localFileId))).toBe('Договоры/акт.docx')
+  })
+
+  it('вложение адреса не имеет — за ним идут в хранилище', () => {
+    expect(documentAddressOf(citation('att-1'))).toBeNull()
+  })
+})
+
+describe('регистрация в реестре цитат', () => {
+  // Третий из трёх писателей соответствия. Щелчок по `[N]` уходит в просмотр, а
+  // просмотр знает только `localFileId` — путь ему взять больше неоткуда.
+  it('записывает адрес документа в тот же момент, когда выдаёт ему номер', () => {
+    const collector = registry()
+
+    labelSearchAnswer(hit('Договоры/акт.docx#1', 'предмет договора'), collector)
+
+    const { localFileId } = collector.sources[0]
+    expect(localFileId).toBeTruthy()
+    expect(foundDocumentPath(localFileId!)).toBe('Договоры/акт.docx')
   })
 })
 
