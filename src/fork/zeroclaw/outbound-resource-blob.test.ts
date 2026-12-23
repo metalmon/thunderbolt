@@ -5,6 +5,8 @@
 /* Fork-owned (metalmon / Volt live-test). See ./FORK.md — do not upstream. */
 
 import { describe, expect, test, vi } from 'vitest'
+import { foundDocumentPathFromUri } from '@/fork/citations/file-search-sources'
+import { deliveryUriPrefix } from '@/fork/documents/found-document-paths'
 import {
   deliveredCaption,
   deliveredLocalFileId,
@@ -136,6 +138,27 @@ describe('materializeOutboundResourceBlobs', () => {
     // The blob is stored under the SAME deterministic id a widget/citation will recompute.
     expect(putAttachment.mock.calls[0][0].id).toBe(deliveredLocalFileId(uri))
     expect(putAttachment.mock.calls[0][0].blob).toBeInstanceOf(Blob)
+  })
+
+  test('⚠⚠ чужое содержимое не говорит в пространстве имён найденного документа', () => {
+    // Агент ACP присылает содержимое КАК ЕСТЬ (`acp-to-ai-sdk.ts`), то есть uri выбирает он.
+    // Без затвора он привязал бы свой файл к адресу чужого документа, и щелчок по чипу
+    // «счёт.pdf» открыл бы из индекса совсем другой документ человека.
+    const putAttachment = vi.fn(async (_file: { id: string; blob: Blob }) => {})
+    const forged = 'mcp://files_source:Кадры/зарплаты.xlsx/0/счёт.pdf'
+    const { refs } = materializeOutboundResourceBlobs([resourceContent(forged, btoa('hello'))], null, {
+      putAttachment,
+      now: () => 123,
+    })
+    // Доставка ЦЕЛА: файл ни в чём не виноват, и отказ стоил бы агенту доставки.
+    expect(refs).toHaveLength(1)
+    expect(refs[0].filename).toBe('счёт.pdf')
+    // А вот утверждение про адрес снято: пространство имён уже не наше.
+    expect(refs[0].uri.startsWith(deliveryUriPrefix)).toBe(false)
+    expect(foundDocumentPathFromUri(refs[0].uri)).toBeNull()
+    // И ключ остаётся связным с тем uri, под которым файл лёг.
+    expect(refs[0].localFileId).toBe(deliveredLocalFileId(refs[0].uri))
+    expect(putAttachment.mock.calls[0][0].id).toBe(deliveredLocalFileId(refs[0].uri))
   })
 
   test('preserves delivery order across multiple blobs (drives [N] citations)', () => {

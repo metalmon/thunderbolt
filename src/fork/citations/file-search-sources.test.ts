@@ -140,6 +140,17 @@ describe('адрес документа обратно из uri доставки
     expect(foundDocumentPath(localFileId)).toBe('Договоры/акт.docx')
   })
 
+  it('⚠ чужой ключ к адресу не привязывается', () => {
+    // Страховка вторым слоём. uri тут настоящий, а ключ — нет: так выглядит и
+    // попытка перевесить чужой файл на адрес документа, и расхождение двух выводов
+    // ключа — дефект, который в этом файле уже был.
+    const { uri } = foundDocumentDelivery('Договоры/акт.docx')
+
+    rememberDeliveredRef({ localFileId: 'zc-deadbeef', uri })
+
+    expect(foundDocumentPath('zc-deadbeef')).toBeUndefined()
+  })
+
   it('ref не из files_source соответствие не засоряет', () => {
     const uri = intakeUri('deliver_file-7f3a', 0, 'акт.docx')
 

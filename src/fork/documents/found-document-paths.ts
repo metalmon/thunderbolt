@@ -10,6 +10,19 @@ import { getAttachment } from '@/lib/file-blob-storage'
 import { isTauriDesktop } from '@/lib/platform'
 
 /**
+ * Пространство имён доставки найденного документа.
+ *
+ * ⚠⚠ Живёт здесь, в листе, потому что читать его обязаны ДВЕ стороны: та, что
+ * адрес строит и разбирает (`file-search-sources`), и та, что обязана не пустить сюда
+ * чужой uri (`outbound-resource-blob`). Две копии этой строки были бы тем же дефектом,
+ * что уже стоил двух выводов ключа доставки, разошедшихся между собой.
+ */
+export const deliveryCallIdPrefix = 'files_source:'
+
+/** Префикс, с которого uri доставки неизбежно начинается. */
+export const deliveryUriPrefix = `mcp://${deliveryCallIdPrefix}`
+
+/**
  * Адреса найденных документов: `localFileId` → путь документа на диске.
  *
  * ⚠ В карте лежит АДРЕС, а не содержимое. У документа, найденного в папках

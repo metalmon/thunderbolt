@@ -9,6 +9,7 @@ import { deliveredLocalFileId } from '@/fork/zeroclaw/outbound-resource-blob'
 import type { LocalDocumentCitationSource } from '@/fork/zeroclaw/delivered-citations'
 import { intakeUri } from '@/fork/mcp/resource-intake'
 import { foundDocumentPath, rememberFoundDocument } from '@/fork/documents/found-document-paths'
+import { deliveryCallIdPrefix, deliveryUriPrefix } from '@/fork/documents/found-document-paths'
 import { getAttachment } from '@/lib/file-blob-storage'
 import { safeFileNameString } from '@/lib/safe-file-name'
 import { buildDocumentSideviewId, type CitationMap } from '@/types/citation'
@@ -101,10 +102,6 @@ export const foundDocumentDelivery = (reference: string): { fileName: string; lo
 }
 
 /** The call id every `files_source` delivery is addressed under, derived from the path. */
-const deliveryCallIdPrefix = 'files_source:'
-
-/** The prefix `foundDocumentDelivery`'s uri necessarily starts with. */
-const deliveryUriPrefix = `mcp://${deliveryCallIdPrefix}`
 
 /**
  * Путь документа обратно из uri его доставки (`mcp://files_source:<путь>/0/<имя>`).
@@ -139,9 +136,20 @@ export const foundDocumentPathFromUri = (uri: string): string | null => {
  */
 export const rememberDeliveredRef = (ref: { localFileId: string; uri: string }): void => {
   const documentPath = foundDocumentPathFromUri(ref.uri)
-  if (documentPath) {
-    rememberFoundDocument(ref.localFileId, documentPath)
+  if (!documentPath) {
+    return
   }
+  // ⚠ Страховка вторым слоём: адрес принимается, только если вывод доставки
+  // воспроизводит ОБА поля ref-а. Граница (`ownNamespaceStripped` в
+  // `outbound-resource-blob`) уже не пускает сюда чужой uri в нашем
+  // пространстве имён — эта проверка стоит против ДРУГОГО: привязки чужого
+  // `localFileId` к адресу и расхождения двух выводов ключа, которое в этом файле
+  // уже было дефектом.
+  const expected = foundDocumentDelivery(documentPath)
+  if (expected.uri !== ref.uri || expected.localFileId !== ref.localFileId) {
+    return
+  }
+  rememberFoundDocument(ref.localFileId, documentPath)
 }
 
 /**
