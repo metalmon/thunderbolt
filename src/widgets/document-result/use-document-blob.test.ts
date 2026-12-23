@@ -36,6 +36,14 @@ const flush = async () => {
   })
 }
 
+/**
+ * Fork: a DOCX fixture now has to start like the archive a DOCX is. The preview
+ * refuses to hand non-archive bytes to the OOXML unpacker — the parser is chosen by
+ * file NAME, and bytes arrive from outside — so a fixture of the literal text "docx"
+ * is refused before any renderer runs. See `src/fork/documents/bytes-match-the-name.ts`.
+ */
+const docxBytes = (marker: string) => new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04]), marker])
+
 describe('useDocumentBlob', () => {
   let revokeSpy: ReturnType<typeof spyOn>
 
@@ -105,7 +113,7 @@ describe('useDocumentBlob', () => {
     const convert = spyOn(docxSnapshot, 'renderDocxSnapshot').mockReturnValue(pending.promise)
     const create = spyOn(URL, 'createObjectURL')
     try {
-      const httpClient = makeHttpClient({ blob: new Blob(['docx']) })
+      const httpClient = makeHttpClient({ blob: docxBytes('docx') })
       const { result, unmount } = renderHook(() => useDocumentBlob('docx-success', 'docx', httpClient))
       await flush()
       expect(result.current.status).toBe('loading')
@@ -132,7 +140,7 @@ describe('useDocumentBlob', () => {
     const convert = spyOn(docxSnapshot, 'renderDocxSnapshot').mockRejectedValue(new Error('Invalid DOCX archive'))
     const create = spyOn(URL, 'createObjectURL')
     try {
-      const httpClient = makeHttpClient({ blob: new Blob(['invalid-docx']) })
+      const httpClient = makeHttpClient({ blob: docxBytes('invalid-docx') })
       const { result } = renderHook(() => useDocumentBlob('docx-failure', 'docx', httpClient))
       await flush()
       expect(result.current).toEqual({ status: 'error', message: 'Invalid DOCX archive' })
@@ -148,7 +156,7 @@ describe('useDocumentBlob', () => {
     const convert = spyOn(docxSnapshot, 'renderDocxSnapshot').mockReturnValue(pending.promise)
     const create = spyOn(URL, 'createObjectURL')
     try {
-      const httpClient = makeHttpClient({ blob: new Blob(['docx']) })
+      const httpClient = makeHttpClient({ blob: docxBytes('docx') })
       const { unmount } = renderHook(() => useDocumentBlob('docx-cancelled', 'docx', httpClient))
       await flush()
       unmount()
@@ -167,7 +175,7 @@ describe('useDocumentBlob', () => {
     const convert = spyOn(docxSnapshot, 'renderDocxSnapshot').mockReturnValue(pending.promise)
     const create = spyOn(URL, 'createObjectURL')
     try {
-      const httpClient = makeHttpClient({ blob: new Blob(['document']) })
+      const httpClient = makeHttpClient({ blob: docxBytes('document') })
       const { result, rerender, unmount } = renderHook(
         ({ id, type }: { id: string; type: 'pdf' | 'docx' }) => useDocumentBlob(id, type, httpClient),
         { initialProps: { id: 'old-document', type: 'docx' } },
@@ -197,7 +205,7 @@ describe('useDocumentBlob', () => {
     try {
       const { unmount } = renderHook(() => useDocumentBlob('cancelled-download', 'docx', httpClient))
       unmount()
-      await act(async () => pending.resolve(new Response(new Blob(['docx']))))
+      await act(async () => pending.resolve(new Response(docxBytes('docx'))))
       await flush()
       expect(convert).not.toHaveBeenCalled()
       expect(create).not.toHaveBeenCalled()

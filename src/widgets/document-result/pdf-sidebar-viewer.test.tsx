@@ -98,6 +98,19 @@ describe('Image preview in the side panel', () => {
   })
 })
 
+/**
+ * Fork: an OOXML fixture starts like the archive it claims to be. The preview refuses
+ * to hand non-archive bytes to the unpacker — the parser is chosen by file NAME and
+ * the bytes come from outside — so a fixture of zeros is refused as `unreadable`
+ * before the size check it was written for can run. Stamping the header keeps SIZE the
+ * thing under test. See `src/fork/documents/bytes-match-the-name.ts`.
+ */
+const ooxmlOf = (size: number) => {
+  const bytes = new Uint8Array(size)
+  bytes.set([0x50, 0x4b, 0x03, 0x04])
+  return bytes
+}
+
 describe('DOCX preview in the side panel', () => {
   parseXmlWithXmlDom()
   let docx: Blob
@@ -146,7 +159,7 @@ describe('DOCX preview in the side panel', () => {
   })
 
   test('refuses a document past the size limit, and Download still saves it', async () => {
-    const bytes = new Uint8Array(docxPreviewLimits.fileBytes + 1)
+    const bytes = ooxmlOf(docxPreviewLimits.fileBytes + 1)
     const save = spyOn(download, 'downloadFile').mockResolvedValue('report.docx')
     render(
       <HttpClientProvider httpClient={haystackClient(new Blob([bytes], { type: docxMime }))}>
@@ -194,7 +207,7 @@ describe('PPTX preview in the side panel', () => {
   afterAll(() => mock.restore())
 
   test('refuses a deck past the size limit, and Download still saves it', async () => {
-    const bytes = new Uint8Array(pptxPreviewLimits.fileBytes + 1)
+    const bytes = ooxmlOf(pptxPreviewLimits.fileBytes + 1)
     const save = spyOn(download, 'downloadFile').mockResolvedValue('review.pptx')
     try {
       render(
@@ -246,7 +259,7 @@ describe('PPTX preview in the side panel', () => {
     )
     const save = spyOn(download, 'downloadFile').mockResolvedValue('review.pptx')
     try {
-      const bytes = new Uint8Array([1, 2, 3])
+      const bytes = ooxmlOf(16)
       render(
         <HttpClientProvider httpClient={haystackClient(new Blob([bytes], { type: pptxMime }))}>
           <ContentViewProvider trackEvent={mock()}>
