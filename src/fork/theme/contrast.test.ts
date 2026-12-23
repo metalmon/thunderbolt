@@ -107,12 +107,25 @@ describe.each(['light', 'dark', 'paper'] as const)('%s theme holds up with shado
   )
 
   it.each(['background', 'card'] as const)('gives a structural border an edge on %s', (surface) => {
-    // WCAG 1.4.11: a non-text element that carries meaning needs 3:1. An input's
-    // contour is the element that says where the field ends and the page begins.
+    // WCAG 1.4.11: a non-text element that carries meaning needs 3:1. This token is
+    // the RESTING border of the checkbox and the onboarding radio — the whole of an
+    // unchecked box is its outline — and the focus border of Input, Textarea, Select
+    // and Combobox.
+    //
+    // ⚠ It is NOT what Input draws at rest: that is `border-border`, at 1.08:1, and
+    // the owner's decision is that it stays that way. An earlier revision of this
+    // comment claimed the opposite ("an input's contour is the element that says
+    // where the field ends"), which made the gate look like it was guarding
+    // something it never touched.
     expect(ratio(scope, 'border-strong', surface)).toBeGreaterThanOrEqual(3)
   })
 
-  it('gives an input a contour of its own', () => {
+  it('keeps the --color-input element readable against a card', () => {
+    // What this token actually paints in the light and paper themes: the OFF track
+    // of the Switch (switch.tsx), and the border of AutosizeTextarea, the onboarding
+    // choice card and the recovery-key entry. All of them are non-text elements that
+    // carry meaning, so 3:1 holds for the same WCAG 1.4.11 reason.
+    //
     // Only where --color-input IS a contour. The dark theme spends it on a
     // translucent FILL instead (`rgb(255 255 255 / 7%)`, so a field lifts off
     // whatever surface it sits on), and an edge is not what it draws there.
