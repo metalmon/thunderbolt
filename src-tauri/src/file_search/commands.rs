@@ -249,15 +249,23 @@ pub async fn file_search_find(
 }
 
 /// One cited document, for the chip the human opens. Separate from
-/// `file_search_query` because this answer carries bytes, and they never reach
+/// `file_search_query` because this answer MAY carry bytes, and they never reach
 /// the model: only the note does.
+///
+/// ⚠⚠ Признак, а не вторая команда: `src-tauri/src/lib.rs` правят все патч-ветви
+/// форка, и новая строка в `invoke_handler!` даёт конфликт на каждой пересборке.
+///
+/// `with_bytes` обязателен и не имеет умолчания: забытый признак должен падать
+/// вызовом, а не отдавать пустой документ в просмотр.
 #[tauri::command]
 pub async fn file_search_source(
     search: State<'_, FileSearchState>,
     reference: String,
+    // Tauri maps the webview's camelCase `withBytes` onto this.
+    with_bytes: bool,
 ) -> Result<DeliveredSource, String> {
     let state = search.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || state.source_for_delivery(&reference))
+    tauri::async_runtime::spawn_blocking(move || state.source_for_delivery(&reference, with_bytes))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -565,7 +573,7 @@ mod tests {
 
         // The reference is the document key the search prints, `<label>/<path>`.
         let delivered = search
-            .source_for_delivery(&format!("{}/note.txt", view.label))
+            .source_for_delivery(&format!("{}/note.txt", view.label), true)
             .unwrap();
 
         assert!(!delivered.base64.is_empty(), "байты документа не доехали");
@@ -577,6 +585,53 @@ mod tests {
             delivered.name.contains("note"),
             "имя файла потеряно: {}",
             delivered.name
+        );
+    }
+
+    /// ⚠⚠ Обычная доставка идёт БЕЗ байтов, и это должно быть именно так.
+    ///
+    /// Цена байтов не в чтении — glossa читает файл в любом случае, — а в том,
+    /// что base64 подлинника едет через IPC на каждую доставку и ложится копией
+    /// в хранилище вложений рядом с файлом, который уже лежит на диске. Ни чипу,
+    /// ни модели байты не нужны: им довольно заметки, имени, типа и размера.
+    #[test]
+    fn a_delivery_without_bytes_carries_the_size_and_no_base64() {
+        let corpus = corpus_with("note.txt", "перпендикулярности");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::for_tests(state.path().to_path_buf());
+        let view = search.add(corpus.path(), None).unwrap();
+        search.refresh_now().unwrap();
+        let reference = format!("{}/note.txt", view.label);
+
+        let lean = search.source_for_delivery(&reference, false).unwrap();
+
+        assert_eq!(lean.base64, "", "байты уехали, хотя их не просили");
+        // ⚠ Размер обязан остаться: без него нечем заполнить `DeliveredFileRef`,
+        // а вебвью больше неоткуда его взять — байтов у него нет.
+        assert!(lean.size > 0, "размер потерялся вместе с байтами");
+        assert!(!lean.note.is_empty(), "заметка glossa потеряна");
+        assert!(lean.name.contains("note"), "имя потеряно: {}", lean.name);
+    }
+
+    /// Размер — это размер ДОСТАВЛЕННОГО, и он один и тот же с байтами и без них.
+    #[test]
+    fn the_size_is_the_same_whether_the_bytes_ride_along_or_not() {
+        let corpus = corpus_with("note.txt", "перпендикулярности");
+        let state = tempfile::tempdir().unwrap();
+        let search = FileSearch::for_tests(state.path().to_path_buf());
+        let view = search.add(corpus.path(), None).unwrap();
+        search.refresh_now().unwrap();
+        let reference = format!("{}/note.txt", view.label);
+
+        let lean = search.source_for_delivery(&reference, false).unwrap();
+        let full = search.source_for_delivery(&reference, true).unwrap();
+
+        use base64::engine::{general_purpose::STANDARD as BASE64, Engine as _};
+        assert_eq!(lean.size, full.size);
+        assert_eq!(
+            full.size as usize,
+            BASE64.decode(&full.base64).unwrap().len(),
+            "размер разошёлся с тем, что реально доставлено"
         );
     }
 

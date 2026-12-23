@@ -133,8 +133,35 @@ pub struct DeliveredSource {
     pub note: String,
     pub name: String,
     pub mime: String,
-    /// The document's bytes, base64. Never shown to the model.
+    /// Сколько весит документ. Нужен записи о доставке и чипу, и он честен даже
+    /// когда байтов в ответе нет: glossa прочитала файл целиком в любом случае.
+    pub size: u64,
+    /// The document's bytes, base64. Never shown to the model. Пусто, когда
+    /// доставку попросили без байтов.
     pub base64: String,
+}
+
+impl DeliveredSource {
+    /// Прочитанный документ в том виде, в каком его получает вебвью.
+    ///
+    /// ⚠ `with_bytes = false` НЕ экономит чтение с диска: glossa читает файл
+    /// целиком в любом случае (`tools::get_source_file` → `fs::read`), обойти это
+    /// нельзя и не нужно. Экономятся base64 через IPC и запись копии подлинника
+    /// в хранилище вложений — то есть дубликат файла, который уже лежит на диске.
+    /// Искать тут оптимизацию ЧТЕНИЯ незачем, её здесь нет и не предполагалось.
+    pub fn from_file(file: SourceFile, with_bytes: bool) -> Self {
+        Self {
+            note: file.note,
+            name: file.name,
+            mime: file.mime,
+            size: file.bytes.len() as u64,
+            base64: if with_bytes {
+                BASE64.encode(&file.bytes)
+            } else {
+                String::new()
+            },
+        }
+    }
 }
 
 /// As much of one document as the attachment store will take. It must not
@@ -1121,17 +1148,20 @@ impl FileSearch {
         })
     }
 
-    /// The cited document itself, for the chip the human can open. Base64 is the
-    /// webview's only way to receive bytes over the IPC, and the limit is the
-    /// client's: a document the attachment store would refuse is cut here.
-    pub fn source_for_delivery(&self, reference: &str) -> Result<DeliveredSource, String> {
+    /// The cited document itself. Base64 is the webview's only way to receive
+    /// bytes over the IPC, and the limit is the client's: a document the
+    /// attachment store would refuse is cut here.
+    ///
+    /// ⚠ `with_bytes = false` — обычный путь доставки: чипу и модели байты не
+    /// нужны вовсе, им довольно заметки, имени, типа и размера. Байты просит
+    /// только просмотр и «Скачать», и просит их тогда, когда человек нажал.
+    pub fn source_for_delivery(
+        &self,
+        reference: &str,
+        with_bytes: bool,
+    ) -> Result<DeliveredSource, String> {
         let file = self.source(reference, MAX_SOURCE_BYTES)?;
-        Ok(DeliveredSource {
-            note: file.note,
-            name: file.name,
-            mime: file.mime,
-            base64: BASE64.encode(&file.bytes),
-        })
+        Ok(DeliveredSource::from_file(file, with_bytes))
     }
 
     /// Find documents by name, extension or recency. Separate from `query`

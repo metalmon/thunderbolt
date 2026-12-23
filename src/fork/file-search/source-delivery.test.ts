@@ -2,76 +2,87 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { describe, expect, it } from 'bun:test'
-import { asMcpResult, deliverSource, noteFor } from './source-delivery'
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { foundDocumentDelivery } from '@/fork/citations/file-search-sources'
+import { forgetFoundDocuments, foundDocumentPath } from '@/fork/documents/found-document-paths'
+import { deliverSource } from './source-delivery'
 
+/**
+ * Как доставка выглядит теперь: заметка, имя, тип и РАЗМЕР — и ни одного байта.
+ * `base64` пуст не случайно, а потому что `file_search_source` его больше не шлёт:
+ * у найденного документа подлинник один, файл на диске, и чипу с моделью байты не
+ * нужны вовсе.
+ */
 const delivered = {
   note: 'отдан целиком: записка.docx',
   name: 'записка.docx',
-  mime: 'application/msword',
-  base64: 'UEsDBA==',
+  mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  size: 41237,
+  base64: '',
 }
 
-describe('asMcpResult', () => {
-  it('кладёт байты ресурсной частью, как их берёт приём вложений', () => {
-    const part = asMcpResult(delivered).content[1] as {
-      type: string
-      resource: { blob: string; mimeType: string; uri: string }
-    }
-
-    expect(part.type).toBe('resource')
-    expect(part.resource.blob).toBe(delivered.base64)
-    expect(part.resource.mimeType).toBe(delivered.mime)
-  })
-
-  it('имя документа доезжает последним куском uri — из него приём берёт имя файла', () => {
-    const part = asMcpResult(delivered).content[1] as { resource: { uri: string } }
-
-    expect(part.resource.uri.split('/').pop()).toBe('записка.docx')
-  })
-
-  it('строка о выдаче идёт текстом, чтобы модель её прочитала', () => {
-    expect(asMcpResult(delivered).content[0]).toEqual({ type: 'text', text: delivered.note })
-  })
-})
-
-describe('noteFor', () => {
-  it('когда файл дошёл, модель читает строку glossa', () => {
-    expect(noteFor({ files: [{}], output: {} }, delivered)).toBe(delivered.note)
-  })
-
-  it('когда хранилище отказало, модель НЕ говорит, что документ отдан', () => {
-    const refusal = 'files_source: the file is larger than 10 MiB and was not stored'
-    const answer = noteFor({ files: [], output: { intake: { notes: [refusal] } } }, delivered)
-
-    expect(answer).toBe(refusal)
-    expect(answer).not.toBe(delivered.note)
-  })
-
-  it('отказ без объяснения всё равно называет документ недоставленным', () => {
-    const answer = noteFor({ files: [], output: {} }, delivered)
-
-    expect(answer).toContain(delivered.name)
-    expect(answer).not.toBe(delivered.note)
-  })
-})
+beforeEach(forgetFoundDocuments)
 
 describe('deliverSource', () => {
-  it('отдаёт вывод, из которого рисуется чип, а не голую строку', async () => {
-    const out = (await deliverSource(delivered, 'call-1')) as { text: string; deliveredFiles: unknown[] }
+  it('собирает ref доставки сам, без байтов и без записи в хранилище', async () => {
+    // ⚠⚠ Приёмка 1 и 5: чип рисуется, а в базе вложений записи под его
+    // `localFileId` нет. Раньше ref приходил из `takeInMcpResult`, который этой
+    // записью и занимался; с пустым `base64` он вернул бы ПУСТОЙ список — то есть
+    // этот тест красен ровно тогда, когда доставка снова ходит через приём вложений.
+    const delivery = foundDocumentDelivery('Договоры/записка.docx#2')
 
-    // Чип в сообщении рисуется по `deliveredFiles` у вывода инструмента
-    // (`isDeliveredToolPart`, src/components/chat/assistant-message.tsx).
-    expect(Array.isArray(out.deliveredFiles)).toBe(true)
-    expect(typeof out.text).toBe('string')
+    const out = await deliverSource(delivered, delivery)
+
+    expect(out.deliveredFiles).toHaveLength(1)
+    const [ref] = out.deliveredFiles as Array<Record<string, unknown>>
+    expect(ref.localFileId).toBe(delivery.localFileId)
+    expect(ref.filename).toBe('записка.docx')
+    expect(ref.mimeType).toBe(delivered.mime)
+    expect(ref.uri).toBe(delivery.uri)
   })
 
-  it('когда ничего не доставлено, текст НЕ выдаёт файл за отправленный', async () => {
-    const out = (await deliverSource(delivered, 'call-2')) as { text: string; deliveredFiles: unknown[] }
+  it('размер берётся у нативной стороны, а не считается по байтам', async () => {
+    // ⚠ Байтов нет, значит размер больше неоткуда взять — его отдаёт Rust. Ноль
+    // здесь означал бы чип, который обещает пустой файл.
+    const delivery = foundDocumentDelivery('Договоры/записка.docx')
 
-    if (out.deliveredFiles.length === 0) {
-      expect(out.text).not.toBe(delivered.note)
-      expect(out.text).toContain(delivered.name)
-    }
+    const out = await deliverSource(delivered, delivery)
+
+    expect((out.deliveredFiles as Array<Record<string, unknown>>)[0].size).toBe(41237)
+  })
+
+  it('модель читает заметку glossa, и только её', async () => {
+    const out = await deliverSource(delivered, foundDocumentDelivery('Договоры/записка.docx'))
+
+    expect(out.text).toBe(delivered.note)
+    expect(JSON.stringify(out)).not.toContain('base64')
+  })
+
+  // ⚠⚠ Приёмка 1, вторая половина: записи под `localFileId` в базе вложений НЕТ.
+  // Проверено по исходнику, а не через подменённое хранилище: писатель был ровно
+  // один — `takeInMcpResult` внутри `deliverSource`, — и инвариант состоит в том,
+  // что его там больше нет. `handOverPages` в том же файле приём вложений по-прежнему
+  // зовёт (страницы — это картинки, у них локальная копия единственная), поэтому
+  // смотрим тело именно доставки документа, а не весь файл.
+  it('доставка документа не ходит в хранилище вложений', () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'source-delivery.ts'), 'utf-8')
+    const at = source.indexOf('export const deliverSource')
+    const body = source.slice(at, source.indexOf('export const handOverPages'))
+
+    expect(at).toBeGreaterThan(0)
+    expect(body).not.toContain('takeInMcpResult')
+    expect(body).not.toContain('putAttachment')
+  })
+
+  it('сборка ref-а записывает адрес документа — второй из трёх писателей', async () => {
+    // ⚠⚠ Без этого цитата, разрешённая через `deliveredFiles` (она не несёт
+    // `fileSearchReference`), осталась бы без пути — приёмка 6.
+    const delivery = foundDocumentDelivery('Договоры/записка.docx#2')
+
+    await deliverSource(delivered, delivery)
+
+    expect(foundDocumentPath(delivery.localFileId)).toBe('Договоры/записка.docx')
   })
 })

@@ -8,7 +8,7 @@ import { attachmentCitation, isAttachmentSource } from '@/fork/citations/attachm
 import { deliveredLocalFileId } from '@/fork/zeroclaw/outbound-resource-blob'
 import type { LocalDocumentCitationSource } from '@/fork/zeroclaw/delivered-citations'
 import { intakeUri } from '@/fork/mcp/resource-intake'
-import { bytesMatchTheName } from '@/fork/documents/bytes-match-the-name'
+import { foundDocumentPath, rememberFoundDocument } from '@/fork/documents/found-document-paths'
 import { getAttachment } from '@/lib/file-blob-storage'
 import { safeFileNameString } from '@/lib/safe-file-name'
 import { buildDocumentSideviewId, type CitationMap } from '@/types/citation'
@@ -85,7 +85,7 @@ export const localDocumentCitation = (source: SourceMetadata, isPrimary: boolean
  * at registration time, and stops a second delivery writing a second blob of the same
  * bytes.
  *
- * `index` is 0 because the delivery carries exactly one byte part (`asMcpResult`).
+ * `index` is 0 because a delivery carries exactly one document part.
  *
  * ponytail: the key is derived from the reference the caller holds, not from the
  * canonical key glossa resolves it to. A citation always carries the canonical path
@@ -93,17 +93,82 @@ export const localDocumentCitation = (source: SourceMetadata, isPrimary: boolean
  * `files_source` with a sloppier path writes a separate blob. Pass the canonical path
  * down from Rust if that ever matters.
  */
-export const foundDocumentDelivery = (reference: string): { callId: string; fileName: string; localFileId: string } => {
+export const foundDocumentDelivery = (reference: string): { fileName: string; localFileId: string; uri: string } => {
   const documentPath = documentPathOf(reference)
   const fileName = documentPath.split('/').pop() || documentPath
-  const callId = `files_source:${documentPath}`
-  return { callId, fileName, localFileId: deliveredLocalFileId(intakeUri(callId, 0, safeFileNameString(fileName))) }
+  const uri = intakeUri(`${deliveryCallIdPrefix}${documentPath}`, 0, safeFileNameString(fileName))
+  return { fileName, localFileId: deliveredLocalFileId(uri), uri }
+}
+
+/** The call id every `files_source` delivery is addressed under, derived from the path. */
+const deliveryCallIdPrefix = 'files_source:'
+
+/** The prefix `foundDocumentDelivery`'s uri necessarily starts with. */
+const deliveryUriPrefix = `mcp://${deliveryCallIdPrefix}`
+
+/**
+ * Путь документа обратно из uri его доставки (`mcp://files_source:<путь>/0/<имя>`).
+ *
+ * ⚠⚠ Обратная сторона {@link foundDocumentDelivery}, и живёт она рядом с ней
+ * намеренно: вывод ключа доставки уже один раз существовал в двух копиях, и это
+ * стоило дефекта. Хвост всегда ровно `/<индекс>/<имя>`, а в самом пути слэшей
+ * сколько угодно — поэтому отрезаются два последних сегмента, а не разбирается
+ * весь uri.
+ *
+ * @returns null для любого другого uri — ref доставки ZeroClaw или MCP адресом
+ *   найденного документа не является.
+ */
+export const foundDocumentPathFromUri = (uri: string): string | null => {
+  if (!uri.startsWith(deliveryUriPrefix)) {
+    return null
+  }
+  const rest = uri.slice(deliveryUriPrefix.length)
+  const lastSlash = rest.lastIndexOf('/')
+  const cut = lastSlash > 0 ? rest.lastIndexOf('/', lastSlash - 1) : -1
+  return cut > 0 ? rest.slice(0, cut) : null
+}
+
+/**
+ * Запомнить адрес документа, который несёт ref доставки.
+ *
+ * ⚠⚠ Зовётся и там, где ref СОБИРАЮТ (`deliverSource`), и там, где его
+ * перечитывают из сохранённого сообщения (`sourceFromRef`, `DeliveredFilesList`):
+ * после перезагрузки страницы доставка заново не исполняется, а чип и цитата
+ * рисуются — и адрес обязан найтись в обоих случаях. Для чужого ref'а это
+ * пустое действие.
+ */
+export const rememberDeliveredRef = (ref: { localFileId: string; uri: string }): void => {
+  const documentPath = foundDocumentPathFromUri(ref.uri)
+  if (documentPath) {
+    rememberFoundDocument(ref.localFileId, documentPath)
+  }
+}
+
+/**
+ * Адрес документа, который открывает эта цитата, или null — тогда читать хранилище.
+ *
+ * Путь приходит двумя путями, и оба обязательны. Цитата из реестра несёт
+ * `fileSearchReference` сама, и переживает перезагрузку вместе с сообщением.
+ * Цитата, разрешённая через `deliveredFiles`, его НЕ несёт (`sourceFromRef` его
+ * не кладёт) — за неё отвечает соответствие, записанное при сборке ref'а.
+ * Вложение не даёт ни того, ни другого, и это правильный ответ: его байты
+ * положили при получении, других взять неоткуда.
+ */
+export const documentAddressOf = (source: LocalDocumentCitationSource): string | null => {
+  const { fileId } = source.documentMeta
+  if (!fileId) {
+    return null
+  }
+  return source.fileSearchReference ? documentPathOf(source.fileSearchReference) : (foundDocumentPath(fileId) ?? null)
 }
 
 /** The registry entry for one found document. */
 const foundDocumentSource = (reference: string, index: number): SourceMetadata => {
   const documentPath = documentPathOf(reference)
   const { fileName, localFileId } = foundDocumentDelivery(documentPath)
+  // Первый из трёх писателей соответствия: щелчок по `[N]` уходит в просмотр, а
+  // просмотр знает только `localFileId` — путь ему взять больше неоткуда.
+  rememberFoundDocument(localFileId, documentPath)
   return {
     index,
     url: documentKeyOf(documentPath),
@@ -182,59 +247,43 @@ export const labelReadAnswer = (text: string, reference: string, registry: Sourc
   `${sourceLabel(registerDocument(reference, registry))}\n${text}`
 
 /**
- * Open a cited local document, delivering its bytes first when this device has not got
- * them yet.
+ * Open a cited local document: write down where it lives and raise the preview.
  *
  * Nothing is added to the conversation: the blob store has no enumeration and the chip
  * is decided by `isDeliveredToolPart`, so a write on its own renders nothing — which is
  * goal 2, "доставку в чат не надо, сразу в просмотр".
  *
- * ⚠ Delivery is desktop-only; the message itself syncs. On a device with no native side
- * the invoke is refused, and the honest outcome is to open nothing rather than an empty
- * preview (goal 6).
+ * ⚠⚠ Байты здесь больше НЕ доставляются и НЕ сверяются. У найденного документа
+ * подлинник один — файл на диске; за ним сходит сам просмотр (`localFileBlob`), и
+ * сходит каждый раз заново. Самовосстановление и сверка `bytesMatchTheName`,
+ * стоявшие здесь, были лекарством от дубликата в хранилище, которого больше нет:
+ * копия не делается ни на одном пути, значит и расходиться с именем нечему.
+ * (`bytesMatchTheName` остаётся — её держит просмотрщик.)
+ *
+ * ⚠ Отказ говорит словами, и говорит его просмотр: нативной стороны нет (веб или
+ * телефон, а сообщение синхронизируется), документ переехал, папку отключили. Для
+ * этого адрес и пишется ДО открытия — пустой просмотр вместо слов это антицель.
  */
 export const openLocalDocument = async (
   source: LocalDocumentCitationSource,
   showSideview: ((kind: 'local-file', id: string) => void) | undefined,
 ): Promise<void> => {
   const { fileId, fileName } = source.documentMeta
-  const open = () => showSideview?.('local-file', buildDocumentSideviewId({ fileId, fileName }))
   if (!fileId) {
     return
   }
-  const reference = source.fileSearchReference
-  // ⚠⚠ Хранимые байты принимаются, только если они похожи на то, чем документ
-  // назвался. Ключ у нас намеренно стабильный — он выводится из пути, в этом вся
-  // польза, — а значит блоб, записанный ПРЕЖНЕЙ сборкой, живёт под ним вечно.
-  // Именно это и случилось: пока доставка конвертировала `.docx` в PDF, под именем
-  // документа легли байты PDF, и после починки доставки они никуда не делись.
-  // Открывать их заново нечего — лучше сходить за документом ещё раз.
-  //
-  // ⚠ Без рефа переделать нечего: это вложение или отданный файл, его байты
-  // положили при получении, и других взять неоткуда.
-  const stored = await getAttachment(fileId)
-  if (stored && (!reference || (await bytesMatchTheName(stored.blob, fileName)))) {
+  const open = () => showSideview?.('local-file', buildDocumentSideviewId({ fileId, fileName }))
+  const documentPath = documentAddressOf(source)
+  if (documentPath) {
+    // Третий из трёх писателей соответствия: цитата из реестра несёт путь сама, и
+    // просмотр узнаёт его только отсюда.
+    rememberFoundDocument(fileId, documentPath)
     open()
     return
   }
-  if (!reference) {
-    // An attachment or a delivered file: its bytes were stored when it arrived, so a
-    // miss here means this device never had them. Nothing to fetch, nothing to open.
-    return
-  }
-  const { invoke } = await import('@tauri-apps/api/core')
-  const { deliverSource } = await import('@/fork/file-search/source-delivery')
-  const { callId } = foundDocumentDelivery(reference)
-  try {
-    const delivered = await invoke<Parameters<typeof deliverSource>[0]>('file_search_source', { reference })
-    const outcome = await deliverSource(delivered, callId, fileName)
-    if (outcome.deliveredFiles.length === 0) {
-      return
-    }
-  } catch {
-    // Refused invoke (no native side), a document that moved, or a blob over the store's
-    // limit. All three mean there is nothing to show, and a citation that opens an empty
-    // preview is the anti-goal.
+  // An attachment or a delivered file: its bytes were stored when it arrived, so a
+  // miss here means this device never had them. Nothing to fetch, nothing to open.
+  if (!(await getAttachment(fileId))) {
     return
   }
   open()
@@ -284,4 +333,3 @@ export const composeCitationPlaceholders = (
     return { fullText, citations }
   }
 }
-

@@ -10,6 +10,9 @@ import {
   type CitationSource,
   type DocumentCitationSource,
 } from '@/types/citation'
+// ⚠ Односторонне: `file-search-sources` берёт отсюда только ТИП (он стирается), так
+// что цикла во время исполнения нет.
+import { rememberDeliveredRef } from '@/fork/citations/file-search-sources'
 import { deliveredCaption, type DeliveredFileRef } from './outbound-resource-blob'
 
 const groupedCitationRegex = /\[\d+\](?!\()(?:\s*\[\d+\](?!\())*/g
@@ -43,6 +46,11 @@ export const isLocalDocumentCitation = (source: CitationSource): source is Local
 
 const sourceFromRef = (ref: DeliveredFileRef, isPrimary: boolean): LocalDocumentCitationSource => {
   const ext = ref.filename.split('.').pop()?.toLowerCase() ?? ''
+  // ⚠⚠ Fork: эта цитата НЕ несёт `fileSearchReference` (см. поле ниже — его тут нет),
+  // поэтому адрес найденного документа ей даёт только соответствие. После перезагрузки
+  // доставка заново не исполняется, а цитата рисуется из сохранённого ref-а — значит
+  // адрес надо записать здесь же. Для чужого ref-а это пустое действие.
+  rememberDeliveredRef(ref)
   return {
     id: buildDocumentSideviewId({ fileId: ref.localFileId, fileName: ref.filename }),
     // Citation label = Volt title (prose). The stable sideviewId + documentMeta stay

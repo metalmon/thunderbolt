@@ -5,15 +5,22 @@
 /* Fork-owned (metalmon). New file — do not upstream. */
 
 import { invoke } from '@tauri-apps/api/core'
-import { getAttachment } from '@/lib/file-blob-storage'
 import { isTauriDesktop } from '@/lib/platform'
+import { localFileBlob } from './found-document-paths'
 import { saveBlobUrl } from './save-file'
 
-/** Read a stored local file's blob, or null when it isn't in blob storage. */
-const loadBlob = async (localFileId: string): Promise<Blob | null> => {
-  const stored = await getAttachment(localFileId)
-  return stored?.blob ?? null
-}
+/**
+ * Read a local file's blob, or null when it is nowhere to be found.
+ *
+ * ⚠ У найденного документа это НЕ хранилище вложений, а файл на диске через
+ * индекс — копии там больше нет. См. {@link localFileBlob}: порядок решается там,
+ * в одном месте на всех читателей, и для документа с известным адресом чтение идёт
+ * в индекс ВМЕСТО хранилища.
+ *
+ * ⚠ «Скачать» перестало быть мгновенным: для найденного документа это вызов IPC
+ * с base64. Отказ приходит исключением и попадает в `run` у чипа (консоль).
+ */
+const loadBlob = async (localFileId: string): Promise<Blob | null> => await localFileBlob(localFileId)
 
 /**
  * Save a stored local file to disk, prompting for a location where possible
