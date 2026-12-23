@@ -82,3 +82,22 @@ export const bytesMatchTheName = async (blob: Blob, fileName: string): Promise<b
   const expected = expectedKind(fileName)
   return expected ? looksLike(blob, expected) : true
 }
+
+/**
+ * Чем содержимое оказалось — для журнала, когда проверка отказала.
+ *
+ * ⚠ Отказ, который говорит только «не то», заставляет гадать о чужих байтах, а
+ * это уже дважды стоило дня: «похоже на PDF» ведёт в доставку, «похоже ни на
+ * что» — в кодировку, а размер в ноль — в то, что доставки не было вовсе.
+ * Первые байты печатаются шестнадцатеричными: по ним узнаётся формат, но из них
+ * не собрать содержимого документа.
+ */
+export const describeBytes = async (blob: Blob): Promise<Record<string, unknown>> => {
+  const head = new Uint8Array(await blob.slice(0, peekBytes).arrayBuffer())
+  return {
+    size: blob.size,
+    type: blob.type,
+    looksLike: sniff(head) ?? 'unrecognised',
+    head: [...head].map((byte) => byte.toString(16).padStart(2, '0')).join(' '),
+  }
+}
