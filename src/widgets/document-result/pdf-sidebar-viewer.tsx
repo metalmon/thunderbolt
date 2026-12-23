@@ -7,13 +7,14 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { PreviewNotice } from '@/components/preview-notice'
 import { useHttpClient } from '@/contexts'
+import { foreignPreviewFor } from '@/fork/documents/foreign-preview'
 import { FileText, type LucideIcon, Presentation } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
 import { DocumentPreviewFrame } from './document-preview-frame'
-import { type FileType, getFileType } from './file-type'
+import { getFileType } from './file-type'
 import type { DocumentSnapshot } from './snapshot'
 import { SnapshotPages } from './snapshot-pages'
 import { useDocumentBlob, useLocalDocumentBlob, type DocumentBlobState } from './use-document-blob'
@@ -63,7 +64,6 @@ const refusals = {
 
 type DocumentPreviewProps = {
   fileName: string
-  fileType: FileType
   state: DocumentBlobState
   initialPage?: number
 }
@@ -75,7 +75,7 @@ type DocumentPreviewProps = {
  * blob lifecycle is resolved by the caller (Haystack-backed or local IndexedDB)
  * and passed in as `state`.
  */
-const DocumentPreview = ({ fileName, fileType, state, initialPage }: DocumentPreviewProps) => {
+const DocumentPreview = ({ fileName, state, initialPage }: DocumentPreviewProps) => {
   const { i18n } = useLingui()
   const [numPages, setNumPages] = useState<number | null>(null)
   // Render each PDF page at the live width of the scroll container so the
@@ -123,11 +123,18 @@ const DocumentPreview = ({ fileName, fileType, state, initialPage }: DocumentPre
   return (
     <DocumentPreviewFrame fileName={fileName} state={state}>
       {(ready) => {
+        // Fork: тип решили байты доставки, и он назвал то, чего апстримный просмотр не
+        // умеет, — текст или документ под паролем (не «повреждён»: он исправен).
+        // См. `src/fork/documents/sniffed-preview-kind.ts`.
+        const foreign = foreignPreviewFor(ready.previewKind, ready.blob, fileName)
+        if (foreign) {
+          return foreign
+        }
         if (ready.snapshot?.kind === 'pages') {
           return <SnapshotPages title={fileName} snapshot={ready.snapshot} />
         }
         if (ready.snapshot) {
-          const refusal = refusals[fileType === 'pptx' ? 'pptx' : 'docx']
+          const refusal = refusals[ready.previewKind === 'pptx' ? 'pptx' : 'docx']
           const { title, body } = refusal[ready.snapshot.kind]
           return (
             <PreviewNotice icon={refusal.icon} title={i18n._(title)}>
@@ -145,7 +152,7 @@ const DocumentPreview = ({ fileName, fileType, state, initialPage }: DocumentPre
         }
         return (
           <div ref={measureRef} className="flex-1 overflow-auto p-4">
-            {fileType === 'pdf' ? (
+            {ready.previewKind === 'pdf' ? (
               <Document file={ready.blobUrl} onLoadSuccess={onDocumentLoadSuccess} loading={null}>
                 {numPages &&
                   Array.from({ length: numPages }, (_, i) => (
@@ -180,7 +187,7 @@ export const PdfSidebarViewer = ({ fileId, fileName, initialPage }: PdfSidebarVi
   const httpClient = useHttpClient()
   const fileType = getFileType(fileName)
   const state = useDocumentBlob(fileId, fileType, httpClient)
-  return <DocumentPreview fileName={fileName} fileType={fileType} state={state} initialPage={initialPage} />
+  return <DocumentPreview fileName={fileName} state={state} initialPage={initialPage} />
 }
 
 type LocalPdfSidebarViewerProps = {
@@ -193,5 +200,5 @@ type LocalPdfSidebarViewerProps = {
 export const LocalPdfSidebarViewer = ({ localFileId, fileName, initialPage }: LocalPdfSidebarViewerProps) => {
   const fileType = getFileType(fileName)
   const state = useLocalDocumentBlob(localFileId, fileType)
-  return <DocumentPreview fileName={fileName} fileType={fileType} state={state} initialPage={initialPage} />
+  return <DocumentPreview fileName={fileName} state={state} initialPage={initialPage} />
 }

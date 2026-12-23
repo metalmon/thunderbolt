@@ -5,6 +5,7 @@
 import { useLingui } from '@lingui/react/macro'
 import { describeBytes, looksLike } from '@/fork/documents/bytes-match-the-name'
 import { localFileBlob } from '@/fork/documents/found-document-paths'
+import { previewKindFromBytes, type PreviewKind } from '@/fork/documents/sniffed-preview-kind'
 import { importWhenReachable } from '@/lib/import-when-reachable'
 import type { HttpClient } from '@/contexts'
 import { useEffect, useReducer, useRef } from 'react'
@@ -15,12 +16,12 @@ import type { FileType } from './file-type'
  *  so impossible combinations (e.g. "done but no url and no error") can't exist. */
 export type DocumentBlobState =
   | { status: 'loading' }
-  | { status: 'ready'; blob: Blob; blobUrl: string; snapshot: DocumentSnapshot | null }
+  | { status: 'ready'; blob: Blob; blobUrl: string; snapshot: DocumentSnapshot | null; previewKind: PreviewKind }
   | { status: 'error'; message: string }
 
 type DocumentBlobAction =
   | { type: 'reset' }
-  | { type: 'loaded'; blob: Blob; blobUrl: string; snapshot: DocumentSnapshot | null }
+  | { type: 'loaded'; blob: Blob; blobUrl: string; snapshot: DocumentSnapshot | null; previewKind: PreviewKind }
   | { type: 'failed'; message: string }
 
 const reducer = (_state: DocumentBlobState, action: DocumentBlobAction): DocumentBlobState => {
@@ -28,7 +29,13 @@ const reducer = (_state: DocumentBlobState, action: DocumentBlobAction): Documen
     case 'reset':
       return { status: 'loading' }
     case 'loaded':
-      return { status: 'ready', blob: action.blob, blobUrl: action.blobUrl, snapshot: action.snapshot }
+      return {
+        status: 'ready',
+        blob: action.blob,
+        blobUrl: action.blobUrl,
+        snapshot: action.snapshot,
+        previewKind: action.previewKind,
+      }
     case 'failed':
       return { status: 'error', message: action.message }
   }
@@ -58,7 +65,7 @@ const loadRenderer = async (fileType: keyof typeof snapshotRenderers) => {
  * Renders a DOCX's pages or a PPTX's slides for its preview; other types skip conversion. A renderer that does not
  * load gives `notLoaded`, so the file stays ready and Download still saves it.
  */
-const renderSnapshotIfNeeded = async (blob: Blob, fileType: FileType): Promise<DocumentSnapshot | null> => {
+const renderSnapshotIfNeeded = async (blob: Blob, fileType: PreviewKind): Promise<DocumentSnapshot | null> => {
   if (fileType !== 'docx' && fileType !== 'pptx') {
     return null
   }
@@ -101,12 +108,18 @@ const useBlobDocument = (cacheKey: string, fileType: FileType, loadBlob: () => P
       if (cancelled) {
         return
       }
-      const snapshot = await renderSnapshotIfNeeded(blob, fileType)
+      // Fork: просмотрщик выбирает ТИП, снифнутый по байтам доставки, а не расширение
+      // в имени — имя остаётся тем, что видит человек. Решение принимается здесь, уже
+      // после загрузки: снифнутый тип известен только вместе с байтами, а заводить
+      // второй путь их получения ради раннего ответа нельзя.
+      // См. `src/fork/documents/sniffed-preview-kind.ts`.
+      const previewKind = previewKindFromBytes(blob.type, fileType)
+      const snapshot = await renderSnapshotIfNeeded(blob, previewKind)
       if (cancelled) {
         return
       }
       objectUrl = URL.createObjectURL(blob)
-      dispatch({ type: 'loaded', blob, blobUrl: objectUrl, snapshot })
+      dispatch({ type: 'loaded', blob, blobUrl: objectUrl, snapshot, previewKind })
     }
 
     load().catch((err) => {

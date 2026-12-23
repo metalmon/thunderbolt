@@ -126,6 +126,9 @@ describe('useDocumentBlob', () => {
         blob: expect.any(Blob),
         blobUrl: expect.stringMatching(/^blob:/),
         snapshot: pages,
+        // Fork: ready несёт тип, снифнутый по байтам доставки; у фикстуры без типа
+        // решает имя. См. `src/fork/documents/sniffed-preview-kind.ts`.
+        previewKind: 'docx',
       })
       expect(create).toHaveBeenCalledTimes(1)
       unmount()
