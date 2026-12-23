@@ -21,7 +21,13 @@ export const themeTokenNames = [
   '--color-muted',
   '--color-muted-foreground',
   '--color-border',
-  '--color-input',
+  // ⚠ `--color-input` is deliberately NOT exported. Its meaning flips between
+  // themes: in light it is an opaque mid-tone (#8d8375 — the Switch's OFF track and
+  // a few component borders), in dark a translucent white film. An artifact that
+  // reasonably wrote `background: var(--color-input)` therefore looked right in the
+  // dark theme and turned into a dark grey-brown slab in the light one — reported
+  // from the field, and reproduced. A token whose semantics invert is a trap, not a
+  // contract; artifacts get the form-control defaults below instead.
   '--color-ring',
   '--color-primary',
   '--color-primary-foreground',
@@ -86,6 +92,24 @@ export const resolveArtifactColorScheme = (resolvedTheme: 'light' | 'dark' | 'pa
  * couldn't resolve a given property (e.g. a token renamed upstream) degrades to
  * "not overridden" rather than injecting `--x: ;`.
  */
+/**
+ * Theme-matched defaults for the native form controls, so an artifact that just
+ * writes `<input>` gets the app's field rather than the browser's.
+ *
+ * Element selectors on purpose: this tag is the FIRST style in `<head>`, so an
+ * artifact's own rules win at equal specificity and nothing here is `!important`.
+ * Checkboxes, radios, ranges and colour wells are excluded — they are drawn by the
+ * platform, and padding or a border mangles them; `accent-color` on `:root` is what
+ * themes those, and it is set alongside `color-scheme`.
+ */
+const formControlCss =
+  'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea { ' +
+  'background-color: var(--color-card); color: var(--color-foreground); ' +
+  'border: 1px solid var(--color-border); border-radius: var(--radius-lg); ' +
+  'padding: 0.375rem 0.625rem; font: inherit; } ' +
+  'input:not([type=checkbox]):not([type=radio]):focus-visible, select:focus-visible, textarea:focus-visible { ' +
+  'outline: 2px solid var(--color-ring); outline-offset: 1px; }'
+
 export const buildThemeStyleTag = (tokenValues: Record<string, string>, colorScheme: ArtifactColorScheme): string => {
   const declarations = themeTokenNames
     .map((name) => tokenValues[name])
@@ -99,7 +123,7 @@ export const buildThemeStyleTag = (tokenValues: Record<string, string>, colorSch
   // The snapshot is handed over rather than left to `var()`: Chromium does not inherit
   // custom properties into the scrollbar pseudo-elements, so those rules have to carry
   // resolved colours or the browser paints its own thumb.
-  return `<style>:root { ${declarations.join(' ')} color-scheme: ${colorScheme}; } ${buildCanvasThemeExtrasCss(tokenValues, colorScheme)}</style>`
+  return `<style>:root { ${declarations.join(' ')} color-scheme: ${colorScheme}; accent-color: var(--color-brand); } ${formControlCss} ${buildCanvasThemeExtrasCss(tokenValues, colorScheme)}</style>`
 }
 
 /**
