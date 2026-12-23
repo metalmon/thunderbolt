@@ -4,11 +4,18 @@
 /**
  * The palette must hold the interface together on its own.
  *
- * Agreed with the owner as the acceptance criterion for the perimeter's screens:
- * **the interface stays legible with every shadow switched off.** Elevation here is
+ * The screens must stay legible with every shadow switched off. Elevation here is
  * 3–6% opacity, which survives a designer's monitor and not a workshop's — an
  * uncalibrated panel at full brightness, daylight on the glass, often a KVM hop. So
- * separation has to come from lightness and borders, and this pins both.
+ * separation has to come from lightness and borders.
+ *
+ * ⚠ What this file asserts is WCAG, not taste. An earlier revision also pinned a
+ * 1.12:1 floor between adjacent surfaces and described it as a criterion agreed
+ * with the owner. It was not: the number was invented while working, and the owner
+ * said so plainly when asked. It is gone. The light theme now sits on the okta-ui
+ * house values, where surfaces are ~1.05 apart and the 1px line carries the rest —
+ * and above a #f5f2ee page a 1.12 step is unreachable anyway, since even pure white
+ * clears it by only 1.116 and pure white is banned here.
  *
  * Read straight out of `src/index.css`, because a token the stylesheet does not
  * actually carry proves nothing.
@@ -50,13 +57,12 @@ const ratio = (scope: keyof typeof scopes, fg: string, bg: string): number =>
 const surfaces = ['card', 'sidebar', 'muted', 'accent'] as const
 
 describe.each(['light', 'dark'] as const)('%s theme holds up with shadows off', (scope) => {
-  it.each(surfaces)('separates %s from the page background', (surface) => {
-    // 1.12:1 is a real step, not the 1.03-1.10 the surfaces used to share — at which
-    // the card, the sidebar and the hover state were one flat field. The floor is not
-    // higher because near-white surfaces cannot be 1.25:1 apart without dragging the
-    // page into a visibly brown tone, which changes the look rather than fixing the
-    // structure. The border below carries the rest of the weight.
-    expect(ratio(scope, surface, 'background')).toBeGreaterThanOrEqual(1.12)
+  it.each(surfaces)('keeps %s from collapsing into the page background', (surface) => {
+    // Not a legibility threshold — the house's own measured step (~1.05 in its light
+    // half). It only catches a surface being set to the page colour outright, which
+    // would leave the layer existing on a shadow alone. Real separation is the job of
+    // --color-border and --color-border-strong, asserted below.
+    expect(ratio(scope, surface, 'background')).toBeGreaterThanOrEqual(1.03)
   })
 
   it.each(['background', 'card', 'sidebar', 'muted', 'accent'] as const)(
