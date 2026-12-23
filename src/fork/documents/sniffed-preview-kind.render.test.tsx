@@ -51,7 +51,9 @@ const openDelivered = async (blob: Blob) => {
   }
 }
 
-beforeEach(stubAppServer)
+beforeEach(() => {
+  stubAppServer()
+})
 
 afterEach(() => {
   cleanup()

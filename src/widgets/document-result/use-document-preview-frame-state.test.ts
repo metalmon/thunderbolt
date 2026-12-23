@@ -18,6 +18,8 @@ const ready: DocumentBlobState = {
   blob: new Blob([bytes], { type: 'application/pdf' }),
   blobUrl: 'blob:preview',
   snapshot: null,
+  // Форк: готовое состояние несёт снифнутый вид предпросмотра (поставка B).
+  previewKind: 'pdf' as const,
 }
 
 const wrapper = ({ children }: { children: ReactNode }) =>
