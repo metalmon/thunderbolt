@@ -1,0 +1,518 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T00:00:00.000Z",
+  "title": "Design System: Вольт",
+  "extensions": {
+    "house": {
+      "name": "okta-ui",
+      "designMd": "../okta-ui/DESIGN.md",
+      "sharedTokens": [
+        "fg",
+        "line",
+        "primary",
+        "primary-fg",
+        "accent-rail"
+      ],
+      "divergences": [
+        {
+          "token": "brand",
+          "verdict": "allowed",
+          "why": "Дом оставляет марку приложению; обе точки притемнены до AA."
+        },
+        {
+          "token": "typography.chat",
+          "verdict": "justified",
+          "why": "В доме нет чата; здесь читают абзацами."
+        },
+        {
+          "token": "rounded",
+          "verdict": "partly-justified",
+          "why": "Вложенность глубже окна установщика; sm и 3xl — кандидаты на сведение."
+        },
+        {
+          "token": "shadows",
+          "verdict": "divergent",
+          "why": "Дом запрещает тени и свечение; структура здесь от них уже не зависит."
+        },
+        {
+          "token": "button-outline-hover",
+          "verdict": "divergent",
+          "why": "Дом меняет рамку, здесь меняется подложка."
+        },
+        {
+          "token": "ok/warn",
+          "verdict": "divergent",
+          "why": "Значения от апстрима в oklch, не мерены на тёплой бумаге; у дома измерены на шести подложках."
+        },
+        {
+          "token": "bg",
+          "verdict": "divergent",
+          "why": "#ece7dd на ступень темнее домового #f5f2ee."
+        }
+      ]
+    },
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Бумага окна",
+        "canonical": "#ece7dd",
+        "dark": "#131313",
+        "paper": "#f0e9dd",
+        "tonalRamp": [
+          "#131313",
+          "#2a2723",
+          "#45403a",
+          "#625b52",
+          "#8a8075",
+          "#b5ab9d",
+          "#d6cfc3",
+          "#f4f1ec"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Карточка",
+        "canonical": "#f9f7f3",
+        "dark": "#222123",
+        "paper": "#faf6ee",
+        "tonalRamp": [
+          "#1b1a18",
+          "#302e2a",
+          "#4b4842",
+          "#6a665e",
+          "#928d83",
+          "#bdb8ae",
+          "#dedad3",
+          "#f9f7f3"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Панель и рейка",
+        "canonical": "#fdfcfa",
+        "dark": "#222123",
+        "paper": "#ece3d4"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Приглушённая подложка",
+        "canonical": "#e1dbce",
+        "dark": "#232323"
+      },
+      "accent": {
+        "role": "neutral",
+        "displayName": "Подложка выбранного",
+        "canonical": "#e0dacd",
+        "dark": "#373636"
+      },
+      "accent-rail": {
+        "role": "neutral",
+        "displayName": "Выбранное в рейке (домовое)",
+        "canonical": "#eeebe6",
+        "dark": "#373636"
+      },
+      "fg": {
+        "role": "neutral",
+        "displayName": "Чернила",
+        "canonical": "#262120",
+        "dark": "#dddddd",
+        "tonalRamp": [
+          "#120f0f",
+          "#262120",
+          "#3d3634",
+          "#564d4a",
+          "#746a66",
+          "#9b918c",
+          "#c4bcb7",
+          "#ece7e4"
+        ]
+      },
+      "muted-fg": {
+        "role": "neutral",
+        "displayName": "Второй слой текста",
+        "canonical": "#645d53",
+        "dark": "#9e9e9e",
+        "note": "Притемнён с #7f7870 по замеру: прежний не проходил AA ни на одной поверхности."
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Волосяная линия (домовое)",
+        "canonical": "#e5dfd5",
+        "dark": "#404040"
+      },
+      "strong": {
+        "role": "neutral",
+        "displayName": "Структурная граница",
+        "canonical": "#857b6e",
+        "dark": "#8a8a8a",
+        "note": "Притемнена с #bfb4a3: 1,83 → 3,37 к бумаге окна, 3,88 к карточке."
+      },
+      "input-line": {
+        "role": "neutral",
+        "displayName": "Контур поля",
+        "canonical": "#8d8375",
+        "dark": "rgb(255 255 255 / 7%)"
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Главное действие (домовое)",
+        "canonical": "#393530",
+        "dark": "#dddddd"
+      },
+      "primary-fg": {
+        "role": "primary",
+        "displayName": "Надпись на главном действии (домовое)",
+        "canonical": "#faf8f5",
+        "dark": "#131313"
+      },
+      "brand": {
+        "role": "brand",
+        "displayName": "Малина",
+        "canonical": "#c12d6c",
+        "dark": "#c12d6c",
+        "paper": "#c96442",
+        "note": "Магентовые грани знака, притемнены до 5,13:1 под светлой надписью.",
+        "tonalRamp": [
+          "#2b0a18",
+          "#4a1129",
+          "#6b183a",
+          "#8d204d",
+          "#c12d6c",
+          "#d4588a",
+          "#e394b4",
+          "#f6d6e3"
+        ]
+      },
+      "brand-2": {
+        "role": "brand",
+        "displayName": "Янтарь",
+        "canonical": "#ab5e17",
+        "dark": "#ab5e17",
+        "paper": "#cf8a3f",
+        "note": "Золото знака, притемнено до 4,56:1 — потолок светлоты всей пары.",
+        "tonalRamp": [
+          "#241206",
+          "#3e200a",
+          "#5c300f",
+          "#7d4312",
+          "#ab5e17",
+          "#c9833c",
+          "#dcae78",
+          "#f4e2cc"
+        ]
+      },
+      "brand-muted": {
+        "role": "brand",
+        "displayName": "Малина приглушённая",
+        "canonical": "#bd3778"
+      },
+      "brand-2-muted": {
+        "role": "brand",
+        "displayName": "Янтарь приглушённый",
+        "canonical": "#ad681f"
+      },
+      "brand-fg": {
+        "role": "brand",
+        "displayName": "Надпись на марке",
+        "canonical": "#faf8f5"
+      },
+      "bad": {
+        "role": "status",
+        "displayName": "Необратимое и ошибка",
+        "canonical": "#a8342a",
+        "dark": "#ff7b7b",
+        "note": "Притемнён с #ff5f5f: 2,42:1 был нечитаем как ТЕКСТ, а не только как заливка.",
+        "tonalRamp": [
+          "#2a0d0a",
+          "#471511",
+          "#681e18",
+          "#8a2820",
+          "#a8342a",
+          "#c56055",
+          "#dc9b93",
+          "#f6dcd9"
+        ]
+      },
+      "bad-fg": {
+        "role": "status",
+        "displayName": "Надпись на необратимом",
+        "canonical": "#faf6ee"
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Готово",
+        "canonical": "oklch(0.627 0.17 149.214)",
+        "dark": "oklch(0.696 0.17 162.48)",
+        "note": "Наследие апстрима. На тёплой бумаге не мерено; у дома измеренное значение #23783e."
+      },
+      "warn": {
+        "role": "status",
+        "displayName": "Предупреждение",
+        "canonical": "oklch(0.769 0.171 70.67)",
+        "dark": "oklch(0.828 0.189 84.429)",
+        "note": "Наследие апстрима. На тёплой бумаге не мерено; у дома измеренное значение #8d6010."
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Заголовок",
+        "purpose": "Приветствие пустого чата и крупные заголовки. Марочная гарнитура латинская, кириллица падает на привезённый Plantin."
+      },
+      "body": {
+        "displayName": "Текст интерфейса",
+        "purpose": "Органы, строки, описания. Системный стек с привезённым Plantin впереди; оператор подменяет гарнитуру через брендирование."
+      },
+      "chat": {
+        "displayName": "Текст чата",
+        "purpose": "Единственная роль гарнитуры Plantin Cyr MT. Кегль = интерфейс × 1,18 × 1,08; серифная надбавка снимается при переключении на системный шрифт."
+      },
+      "label": {
+        "displayName": "Подпись",
+        "purpose": "Подписи разделов и второй слой текста."
+      },
+      "mono": {
+        "displayName": "Моноширинный",
+        "purpose": "Код, пути, числа. Системный — своего не везём, monospace есть везде."
+      }
+    },
+    "shadows": [
+      {
+        "name": "elevation-faint",
+        "value": "rgb(0 0 0 / 0.03)",
+        "purpose": "Самые лёгкие кромки; тёмная половина поднимает до 0.1."
+      },
+      {
+        "name": "elevation-medium",
+        "value": "rgb(0 0 0 / 0.06)",
+        "purpose": "Основная масса shadow-sm…xl; тёмная 0.18."
+      },
+      {
+        "name": "elevation-strong",
+        "value": "rgb(0 0 0 / 0.15)",
+        "purpose": "shadow-2xl; тёмная 0.35."
+      },
+      {
+        "name": "theme-shadow-glow",
+        "value": "0 0 32px rgb(38 33 32 / 0.06)",
+        "purpose": "Композер, панель навыков, закреплённые чипы. Снимается в тёмной половине."
+      },
+      {
+        "name": "theme-shadow-glow-strong",
+        "value": "0 0 32px rgb(38 33 32 / 0.09)",
+        "purpose": "Выезжающая панель подробностей."
+      },
+      {
+        "name": "shadow-sidebar-edge",
+        "value": "-8px 0 32px -12px rgb(0 0 0 / 20%)",
+        "purpose": "Кромка мобильной рейки; один рецепт со шторками."
+      },
+      {
+        "name": "shadow-drawer-up",
+        "value": "0 8px 32px -12px rgb(0 0 0 / 20%)",
+        "purpose": "Шторка, уезжающая вверх."
+      },
+      {
+        "name": "shadow-drawer-down",
+        "value": "0 -8px 32px -12px rgb(0 0 0 / 20%)",
+        "purpose": "Шторка, уезжающая вниз."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-surface",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Вход панелей, шторок и заголовка — 200–300 мс."
+      },
+      {
+        "name": "ease-message",
+        "value": "cubic-bezier(0.2, 0.9, 0.1, 1)",
+        "purpose": "Появление сообщения и уведомлений композера — 250 мс."
+      },
+      {
+        "name": "ease-drawer-swipe",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Смахивание мобильной шторки — 200 мс."
+      },
+      {
+        "name": "ease-keyboard",
+        "value": "cubic-bezier(0.17, 0.59, 0.4, 1)",
+        "purpose": "Экранная клавиатура: --kb как анимируемая длина, 250 мс."
+      },
+      {
+        "name": "duration-control",
+        "value": "200ms",
+        "purpose": "Органы."
+      },
+      {
+        "name": "duration-surface",
+        "value": "300ms",
+        "purpose": "Поверхности."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "touch-split",
+        "value": "768px"
+      },
+      {
+        "name": "panel-overlay",
+        "value": "900px"
+      },
+      {
+        "name": "content-column",
+        "value": "696px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Главное действие",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Единственное место марочного градиента. Отклик яркостью, не цветом: подложка здесь картинка.",
+      "html": "<button class=\"ds-btn-primary\">Отправить</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background-color: #c12d6c; background-image: linear-gradient(90deg, #ab5e17, #c12d6c); background-origin: border-box; color: #faf8f5; font-family: 'Plantin Cyr MT', ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.03); transition: filter 200ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-btn-primary:hover { filter: brightness(1.06); } .ds-btn-primary:active { filter: brightness(0.95); } .ds-btn-primary:focus-visible { outline: none; border-color: #393530; box-shadow: 0 0 0 3px rgb(57 53 48 / 0.5); }"
+    },
+    {
+      "name": "Обведённая кнопка",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Вторичное действие: бумага окна под волосяной границей, наведение меняет подложку.",
+      "html": "<button class=\"ds-btn-outline\">Отмена</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid #e5dfd5; border-radius: 8px; background-color: #ece7dd; color: #262120; font-family: 'Plantin Cyr MT', ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.03); transition: background-color 200ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-btn-outline:hover { background-color: #e0dacd; } .ds-btn-outline:active { background-color: #e1dbce; } .ds-btn-outline:focus-visible { outline: none; border-color: #393530; box-shadow: 0 0 0 3px rgb(57 53 48 / 0.5); }"
+    },
+    {
+      "name": "Необратимое действие",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Один красный на «сломано» в списке и «сломает» на кнопке.",
+      "html": "<button class=\"ds-btn-danger\">Удалить устройство</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background-color: #a8342a; color: #faf6ee; font-family: 'Plantin Cyr MT', ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 200ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-btn-danger:hover { background-color: rgb(168 52 42 / 0.9); } .ds-btn-danger:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(168 52 42 / 0.2); }"
+    },
+    {
+      "name": "Поле ввода",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Прозрачная заливка под волосяной границей — поле одинаково приподнимается над любой поверхностью.",
+      "html": "<input class=\"ds-input\" placeholder=\"Название агента\" />",
+      "css": ".ds-input { display: flex; width: 100%; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid #8d8375; border-radius: 8px; background-color: transparent; color: #262120; font-family: 'Plantin Cyr MT', ui-sans-serif, system-ui, sans-serif; font-size: 14px; outline: none; transition: border-color 200ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-input::placeholder { color: #645d53; } .ds-input:focus-visible { border-color: #393530; box-shadow: 0 0 0 3px rgb(57 53 48 / 0.5); } .ds-input:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Карточка",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Контейнерный тир скругления; заголовок живёт внутри и своих углов не скругляет.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-head\"><div class=\"ds-card-title\">Локальная модель</div><div class=\"ds-card-desc\">llama.cpp, окно контекста 32k</div></div><div class=\"ds-card-body\">Загружена, отвечает.</div></div>",
+      "css": ".ds-card { display: flex; flex-direction: column; gap: 24px; padding: 24px 0; border: 1px solid #e5dfd5; border-radius: 12px; background-color: #f9f7f3; color: #262120; font-family: 'Plantin Cyr MT', ui-sans-serif, system-ui, sans-serif; font-size: 14px; } .ds-card-head { padding: 0 24px; } .ds-card-title { font-weight: 600; line-height: 1; } .ds-card-desc { margin-top: 6px; color: #645d53; font-size: 12px; } .ds-card-body { padding: 0 24px; }"
+    },
+    {
+      "name": "Рейка",
+      "kind": "nav",
+      "refersTo": "rail-item-active",
+      "description": "Подложка панели, выбранный раздел — подложкой и весом, не краской и не полосой сбоку.",
+      "html": "<nav class=\"ds-rail\"><a class=\"ds-rail-item ds-rail-item-active\" href=\"#\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/></svg>Чат</a><a class=\"ds-rail-item\" href=\"#\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><path d=\"M14 2v6h6\"/></svg>Документы</a></nav>",
+      "css": ".ds-rail { display: flex; flex-direction: column; gap: 2px; width: 252px; padding: 8px; border-right: 1px solid #eee9e1; background-color: #fdfcfa; font-family: 'Plantin Cyr MT', ui-sans-serif, system-ui, sans-serif; font-size: 14px; } .ds-rail-item { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 6px; color: #47413c; text-decoration: none; transition: background-color 200ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-rail-item:hover { background-color: #eeebe6; } .ds-rail-item-active { background-color: #eeebe6; color: #262120; font-weight: 500; } .ds-icon { width: 16px; height: 16px; flex-shrink: 0; }"
+    },
+    {
+      "name": "Композер",
+      "kind": "custom",
+      "refersTo": "composer",
+      "description": "Подписная поверхность приложения: единственный 3xl, тёплое свечение, граница проступает при фокусе внутри.",
+      "html": "<div class=\"ds-composer\"><textarea class=\"ds-composer-field\" rows=\"2\" placeholder=\"Спросите что-нибудь\"></textarea><div class=\"ds-composer-foot\"><button class=\"ds-composer-control\">Модель</button><button class=\"ds-composer-send\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></button></div></div>",
+      "css": ".ds-composer { display: flex; flex-direction: column; gap: 0; width: 100%; max-width: 696px; padding: 8px; border: 1px solid transparent; border-radius: 20px; background-color: #fdfcfa; box-shadow: 0 0 32px rgb(38 33 32 / 0.06); transition: border-color 200ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-composer:focus-within { border-color: #393530; } .ds-composer-field { width: 100%; padding: 8px 10px; border: none; background: transparent; color: #262120; font-family: 'Plantin Cyr MT', Georgia, serif; font-size: 17.8px; line-height: 1.5; outline: none; resize: none; } .ds-composer-field::placeholder { color: #645d53; } .ds-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ds-composer-control { height: 28px; padding: 0 10px; border: 1px solid #e5dfd5; border-radius: 10px; background-color: transparent; color: #645d53; font-family: inherit; font-size: 12px; cursor: pointer; } .ds-composer-control:hover { background-color: #e0dacd; color: #262120; } .ds-composer-send { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid transparent; border-radius: 10px; background-color: #c12d6c; background-image: linear-gradient(90deg, #ab5e17, #c12d6c); background-origin: border-box; color: #faf8f5; cursor: pointer; } .ds-composer-send:hover { filter: brightness(1.06); } .ds-composer-send:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(57 53 48 / 0.5); }"
+    },
+    {
+      "name": "Пузырь сообщения",
+      "kind": "custom",
+      "refersTo": "message-user",
+      "description": "Реплика человека — пузырь справа; ответ модели пузыря не имеет и работает гарнитурой, а не рамкой.",
+      "html": "<div class=\"ds-thread\"><div class=\"ds-msg-user\">Собери выжимку по трём договорам.</div><div class=\"ds-msg-model\">Готово: ключевые сроки и суммы ниже, расхождения отмечены.</div></div>",
+      "css": ".ds-thread { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 696px; font-family: 'Plantin Cyr MT', Georgia, serif; font-size: 17.8px; line-height: 1.5; color: #262120; } .ds-msg-user { margin-left: auto; max-width: 75%; padding: 10px 16px; border-radius: 16px; background-color: #e0dacd; } .ds-msg-model { margin-right: auto; }"
+    },
+    {
+      "name": "Выключатель",
+      "kind": "custom",
+      "refersTo": "switch",
+      "description": "Целые пиксели: зазор 2 ровно со всех сторон, бегунок не меняет размер при переходе. Включённое положение — приглушённая пара марки.",
+      "html": "<span class=\"ds-switch ds-switch-on\"><span class=\"ds-switch-thumb\"></span></span>",
+      "css": ".ds-switch { display: inline-flex; align-items: center; width: 32px; height: 20px; padding: 2px; border: 1px solid transparent; border-radius: 9999px; background-color: #e1dbce; background-origin: border-box; cursor: pointer; transition: background-color 200ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-switch-on { background-image: linear-gradient(90deg, #ad681f, #bd3778); } .ds-switch-thumb { width: 14px; height: 14px; border-radius: 9999px; background-color: #faf8f5; transform: translateX(0); transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-switch-on .ds-switch-thumb { transform: translateX(12px); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "MSOffice новой эры",
+    "overview": "Инструмент, за которым работают весь день и которому не нужно каждые пять минут напоминать о себе. Знакомая раскладка, спокойная бумага, предсказуемые органы — и ровно одна вещь, которой у офисного пакета не было: разговор, который доводит работу до конца. Новизна здесь в том, что приложение умеет, а не в том, как оно выглядит.\n\nПовадка органов — точный инструмент: чёткие границы, ровные шаги, отклик без украшений. Ничего не «оживает», ничего не светится ради настроения.\n\nМир снят с работающего кода 23.12.2026: токены — из src/index.css, органы — из src/components/ui/**, шрифт чата — из src/fork/typography/. Светлая половина каноническая; тёмная (.dark) и «Paper» (.paper) выведены от неё и живут в том же файле.\n\nЭто приложение входит в дом okta-ui, чей DESIGN.md объявлен властью дома: «приложение, берущее ящик, берёт и этот мир». Родство не нарисовано задним числом — шесть значений совпадают буквально, потому что обе половины дома выводились из одной бумаги.",
+    "keyCharacteristics": [
+      "тёплая бумага и чернила; чистого белого и чёрного нет вовсе",
+      "глубина — ступенью подложки и настоящей границей; интерфейс читается с выключенными тенями",
+      "одна электрическая искра на страницу — марка на главном действии, и больше нигде",
+      "текст чата серифный и крупнее интерфейса; интерфейс служит тексту",
+      "скругления концентрические: угол убывает по мере вложенности",
+      "две шкалы размеров — настольная и сенсорная; настольное приложение остаётся настольным при любой ширине окна"
+    ],
+    "rules": [
+      {
+        "name": "Правило одной искры",
+        "body": "Градиент марки сметает янтарь → малину слева направо и появляется только на главном действии и на включённой дорожке выключателя. Янтарь ведёт потому, что бегунок выключателя паркуется справа: с малиной впереди бегунок закрывал янтарный конец и дорожка читалась просто красной. Второго градиента на странице не бывает.",
+        "section": "colors"
+      },
+      {
+        "name": "Правило измеренного текста",
+        "body": "Светлее нынешних значений — нельзя. Три уже притемнены по замеру, и затвор стоит в src/fork/theme/contrast.test.ts: любое новое значение проходит тот же замер на всех поверхностях, а не на одной.",
+        "section": "colors"
+      },
+      {
+        "name": "Правило двух шкал",
+        "body": "Каждая величина раскладки существует в двух значениях — настольном и сенсорном, — и переключаются они разом на 768px. Шага между ними нет: это не плавная сетка, а два проверенных состояния.",
+        "section": "layout"
+      },
+      {
+        "name": "Правило настольного окна",
+        "body": "Настольная сборка остаётся настольной при любой ширине окна: минимум окна (500px) лежит ниже обоих порогов, поэтому узкое окно не имеет права стать телефоном. Класс force-desktop стоит на <html> до первой отрисовки, а варианты sm/md/max-sm/max-md переопределены вокруг него. Собственный @media (width < 768px) запрещён — он этого класса не видит.",
+        "section": "layout"
+      },
+      {
+        "name": "Правило выключенной тени",
+        "body": "Ни один слой не имеет права существовать только за счёт тени: убери все тени — структура обязана остаться. Тёплое свечение — это подъём ключевых поверхностей светлой половины, и в тёмной оно снимается, а не перекрашивается.",
+        "section": "elevation"
+      },
+      {
+        "name": "Правило неназванного радиуса",
+        "body": "rounded-[12px] запрещён, как и голые rounded и rounded-xs: у них нет сенсорной ступени, и один такой угол ломает концентрику всей ветки. Единственное исключение — rounded-[var(--radius-control)], выведенный из шкалы, а не мимо неё.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do выбирать скругление глубиной вложенности (md внутри, lg атом, xl контейнер, 2xl герой, 3xl только композер), а не на глаз.",
+      "Do разводить соседние слои светлотой (не меньше 1,12:1) и ставить настоящую границу (не меньше 3:1), чтобы интерфейс читался с выключенными тенями.",
+      "Do проводить любое новое значение цвета через src/fork/theme/contrast.test.ts на всех поверхностях сразу, а не на одной.",
+      "Do писать сенсорные стили штатными вариантами (max-md:), которые уже учитывают настольное окно.",
+      "Do держать марку одной искрой: градиент — только главное действие и включённый выключатель.",
+      "Do везти гарнитуры с собой: контур закрытый, обращений в сеть быть не должно.",
+      "Do переводить подпись для экранного диктора, подсказку и заголовок наравне с основным текстом."
+    ],
+    "donts": [
+      "Don't жёстко писать радиус (rounded-[12px]) и не брать голые rounded / rounded-xs — у них нет сенсорной ступени. Исключение одно: rounded-[var(--radius-control)].",
+      "Don't осветлять текст: #645d53 в светлой половине и #9e9e9e в тёмной — это пол, а не отправная точка.",
+      "Don't осветлять или притемнять любую из двух точек марки — пара подбиралась под AA светлой надписи, и янтарь теряет его почти сразу.",
+      "Don't заводить второй градиент на странице.",
+      "Don't строить слой на одной тени: убери тени — структура обязана остаться.",
+      "Don't писать собственный @media (width < 768px) — он не видит force-desktop, и настольное окно схлопнется в телефон.",
+      "Don't двигать значение бумаги окна, не передвинув его копию в index.html (первая отрисовка) и в shared/branding.ts.",
+      "Don't переносить токены тёмной половины, оставив позади семейство рейки: холодная левая панель рядом с нейтральным чатом — ровно этот промах.",
+      "Don't сообщать состояние одним цветом: цвет оттеняет, читается — знак и слово."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "5b672e432f82c7051198c0b3d46ca8b6c8b61ca9c98af700f5588f5fd99a5c50"
+  }
+}
