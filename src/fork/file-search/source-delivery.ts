@@ -8,84 +8,64 @@ export type DeliveredSource = {
   note: string
   name: string
   mime: string
-  /** The document's bytes. Never reaches the model. */
+  /** Размер документа в байтах. Отдаёт его Rust: байтов здесь может не быть вовсе. */
+  size: number
+  /** The document's bytes. Never reaches the model. Пусто на обычной доставке. */
   base64: string
 }
 
 /**
- * The document in the shape the fork's resource intake already materializes —
- * one `resource` part with a blob, exactly as an MCP server would send it. The
- * intake was built for MCP but is not tied to it, so this is reuse rather than a
- * second path into the attachment store.
+ * `DeliveredFileRef` (`src/fork/zeroclaw/outbound-resource-blob.ts`) — повторён
+ * структурно, чтобы эта ветвь не зависела от чужого файла даже типом.
  */
-export const asMcpResult = (delivered: DeliveredSource, fileName = delivered.name) => ({
-  content: [
-    { type: 'text', text: delivered.note },
-    {
-      type: 'resource',
-      resource: {
-        // `filenameFromUri` takes the last segment, so the name rides here.
-        uri: `file-search:///${fileName}`,
-        mimeType: delivered.mime,
-        blob: delivered.base64,
-      },
-    },
-  ],
-})
-
-/**
- * Put the delivered document into the user's attachment store, so it reaches
- * them as a chip with "Open", and answer the model with the note alone.
- *
- * The intake lives on `fork/additive`, which owns `src/fork/mcp/**`. This branch
- * does not carry that file, and a fork branch is only ever type-checked and run
- * as part of the assembled master — hence the deferred import rather than a
- * top-level one. On a tree without the intake the document simply is not
- * delivered and the model still gets an honest note; it never throws, because a
- * missing chip must not cost the answer.
- */
-/**
- * What the model is told once the intake has run. glossa's own note says the
- * document was delivered IN FULL — true of what glossa produced, not of what
- * reached the user: the attachment store refuses an oversized blob without
- * throwing, so a swallowed refusal had the model reporting a file the person
- * never got. When nothing landed, the intake's own note is the honest answer.
- */
-export const noteFor = (outcome: { files: unknown[]; output: unknown }, delivered: DeliveredSource): string => {
-  if (outcome.files.length > 0) {
-    return delivered.note
-  }
-  const notes = (outcome.output as { intake?: { notes?: string[] } } | null)?.intake?.notes
-  return notes && notes.length > 0 ? notes.join(' ') : `The document ${delivered.name} was not delivered to the user.`
+type DeliveredRef = {
+  localFileId: string
+  filename: string
+  mimeType: string
+  size: number
+  uri: string
 }
 
 /**
- * Put the delivered document into the user's attachment store and answer with
- * the shape a tool part must have for the chip to be drawn: `deliveredFiles`
- * beside the text (`isDeliveredToolPart`, src/components/chat/assistant-message.tsx).
- * Returning a bare string is what made the first build deliver nothing while
- * the model announced a file — the part had no files to render.
+ * Answer with the shape a tool part must have for the chip to be drawn:
+ * `deliveredFiles` beside the text (`isDeliveredToolPart`,
+ * src/components/chat/assistant-message.tsx). Returning a bare string is what made
+ * the first build deliver nothing while the model announced a file — the part had
+ * no files to render.
  *
- * The intake lives on `fork/additive`, which owns `src/fork/mcp/**`; this branch
- * does not carry it and a fork branch only ever runs as part of the assembled
- * master, hence the deferred import. When it cannot be reached NOTHING was
- * delivered, so the text says exactly that rather than glossa's "in full".
+ * ⚠⚠ Копия документа в хранилище вложений больше НЕ делается: у найденного
+ * документа подлинник один — файл на диске, достижимый через индекс по пути
+ * (замысел: docs/superpowers/specs/2026-12-23-found-documents-have-one-authority-design.md).
+ * Поэтому `takeInMcpResult` отсюда ушёл, а ref собирается сам — всё, из чего он
+ * состоит, известно без единого байта. Заодно ушли две причины, по которым модель
+ * могла соврать: заметка об отказе хранилища (отказывать стало нечему) и база
+ * вложений, растущая на каждый процитированный документ.
+ *
+ * ⚠ Отказ по-прежнему возвращается отказом, но этажом выше: `files_source`
+ * (tools.ts) отдаёт модели текст ошибки, когда сам invoke не удался.
  */
 export const deliverSource = async (
   delivered: DeliveredSource,
-  callId: string,
-  fileName?: string,
-): Promise<{ text: string; deliveredFiles: unknown[] }> => {
-  try {
-    const { takeInMcpResult } = await import('@/fork/mcp/resource-intake')
-    const outcome = takeInMcpResult(asMcpResult(delivered, fileName), 'files_source', callId)
-    // The chip renders as soon as this output does, and the card that draws an
-    // image reads the store once with no retry, so wait for the write.
-    await outcome.written
-    return { text: noteFor(outcome, delivered), deliveredFiles: outcome.files }
-  } catch {
-    return { text: `The document ${delivered.name} was not delivered to the user.`, deliveredFiles: [] }
+  delivery: { fileName: string; localFileId: string; uri: string },
+): Promise<{ text: string; deliveredFiles: DeliveredRef[] }> => {
+  const ref: DeliveredRef = {
+    localFileId: delivery.localFileId,
+    filename: delivery.fileName,
+    mimeType: delivered.mime,
+    size: delivered.size,
+    uri: delivery.uri,
   }
+  try {
+    // `src/fork/citations/**` живёт на `fork/additive`, которой эта ветвь не несёт,
+    // а патч-ветвь исполняется только в составе собранного master — отсюда
+    // отложенный импорт вместо обычного.
+    const { rememberDeliveredRef } = await import('@/fork/citations/file-search-sources')
+    rememberDeliveredRef(ref)
+  } catch {
+    // На дереве без соответствия чип всё равно рисуется: адрес допишет перечитывание
+    // ref-а при отрисовке. Отсутствующий модуль не должен стоить доставки.
+  }
+  return { text: delivered.note, deliveredFiles: [ref] }
 }
 
 /** A page glossa rendered, as the native side hands it over. */

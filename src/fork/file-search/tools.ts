@@ -182,16 +182,21 @@ export const createFileSearchTools = (
       // every time: a citation could not name the blob before it existed, and a second
       // delivery of the same document wrote a second copy of the same bytes. One
       // derivation serves both sides — see `foundDocumentDelivery`.
-      const { callId, fileName } = foundDocumentDelivery(path)
+      const delivery = foundDocumentDelivery(path)
       let delivered: DeliveredSource
       try {
-        delivered = await invoke<DeliveredSource>('file_search_source', { reference: path })
+        // ⚠⚠ `withBytes: false` — байты на доставке не нужны НИКОМУ: модель их не
+        // видит, а чипу довольно имени, типа и размера. Подлинник у найденного
+        // документа один — файл на диске; просмотр и «Скачать» сходят за ним сами,
+        // когда человек нажмёт. Раньше base64 ехал через IPC на каждую доставку и
+        // ложился копией в базу вложений — рядом с файлом, который уже лежит рядом.
+        delivered = await invoke<DeliveredSource>('file_search_source', { reference: path, withBytes: false })
       } catch (error) {
         return error instanceof Error ? error.message : String(error)
       }
       // The document goes to the person; the model gets the note and never the
       // bytes — a base64 document in the context window is the whole budget.
-      return deliverSource(delivered, callId, fileName)
+      return deliverSource(delivered, delivery)
     },
   },
 ]
