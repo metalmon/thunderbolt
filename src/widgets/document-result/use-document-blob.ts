@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { useLingui } from '@lingui/react/macro'
+import { looksLike } from '@/fork/documents/bytes-match-the-name'
 import { importWhenReachable } from '@/lib/import-when-reachable'
 import type { HttpClient } from '@/contexts'
 import { getAttachment } from '@/lib/file-blob-storage'
@@ -60,6 +61,16 @@ const loadRenderer = async (fileType: keyof typeof snapshotRenderers) => {
 const renderSnapshotIfNeeded = async (blob: Blob, fileType: FileType): Promise<DocumentSnapshot | null> => {
   if (fileType !== 'docx' && fileType !== 'pptx') {
     return null
+  }
+  // Fork: the parser is chosen by the file NAME, and the bytes come from outside — a
+  // document renamed by a person, or delivered by something that converted it. Handing
+  // a non-archive to the OOXML unpacker means it hunts a zip directory through whatever
+  // it got, and the snapshot limits cannot stop that: they measure what the "archive"
+  // claims about itself. A few bytes answer the only question worth asking here.
+  // See `src/fork/documents/bytes-match-the-name.ts`.
+  if (!(await looksLike(blob, 'zip'))) {
+    console.error(`[preview] ${fileType} is not an archive; refusing to parse it`)
+    return { kind: 'unreadable' }
   }
   const render = await loadRenderer(fileType)
   return render ? render(blob) : { kind: 'notLoaded' }
