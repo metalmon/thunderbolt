@@ -8,6 +8,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { PreviewNotice } from '@/components/preview-notice'
 import { useHttpClient } from '@/contexts'
 import { foreignPreviewFor } from '@/fork/documents/foreign-preview'
+import { indexedTextPreviewFor } from '@/fork/documents/found-document-text'
 import { FileText, type LucideIcon, Presentation } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Document, Page, pdfjs } from 'react-pdf'
@@ -200,5 +201,13 @@ type LocalPdfSidebarViewerProps = {
 export const LocalPdfSidebarViewer = ({ localFileId, fileName, initialPage }: LocalPdfSidebarViewerProps) => {
   const fileType = getFileType(fileName)
   const state = useLocalDocumentBlob(localFileId, fileType)
-  return <DocumentPreview fileName={fileName} state={state} initialPage={initialPage} />
+  // Fork: у НАЙДЕННОГО документа, которого просмотрщик открыть не может (`.doc`,
+  // `.xls`, `.ppt`), панель показывает его текст из индекса, а не «предпросмотр
+  // недоступен». Рамку со «Скачать» наш просмотр рисует сам, тем же компонентом.
+  // См. `src/fork/documents/found-document-text.tsx`.
+  return (
+    indexedTextPreviewFor(state, localFileId, fileName) ?? (
+      <DocumentPreview fileName={fileName} state={state} initialPage={initialPage} />
+    )
+  )
 }
