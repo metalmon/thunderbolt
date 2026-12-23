@@ -172,6 +172,16 @@ impl DeliveredSource {
 /// large PDF down to the cited page, so this is a backstop, not the normal path.
 const MAX_SOURCE_BYTES: u64 = 10 * 1024 * 1024;
 
+/// Потолок текстового предпросмотра. Не бюджет модели (`MAX_ANSWER_BYTES`) — его
+/// читает человек, и обрезать документ по мерке контекстного окна тут незачем.
+///
+/// Взят с запасом: текст офисного документа на сотню страниц — это сотни килобайт,
+/// так что для всего, ради чего предпросмотр заводился, потолок недостижим. Он стоит
+/// против тома в тысячу страниц, чей текст пошёл бы через IPC целиком.
+/// ponytail: режется молча, по границе куска. Если такой документ встретится —
+/// добавить строку «показано начало» и кнопку, а не поднимать потолок.
+const MAX_PREVIEW_TEXT_BYTES: usize = 4 * 1024 * 1024;
+
 /// How long deleting the corpus waits for glossa's index lock before going ahead without
 /// it. Long enough to outlast a pass that is finishing, short enough that the switch the
 /// person just moved does not appear frozen.
@@ -1220,6 +1230,24 @@ impl FileSearch {
         })
     }
 
+    /// Текст документа для ПАНЕЛИ: то, по чему документ и нашёлся, без обвязки,
+    /// написанной для модели. Чем это отличается от `read` — в
+    /// `Engine::document_text`.
+    ///
+    /// Свежесть берётся тем же швом, что и у чтения: документ, правленный после
+    /// индексации, перечитывается, прежде чем его текст уйдёт в панель. Оговорка при
+    /// этом ОТБРАСЫВАЕТСЯ — она адресована модели («позови files_index»), а человеку
+    /// в предпросмотре сказать ею нечего: рядом с ним стоит «Скачать», которое всегда
+    /// отдаёт подлинник с диска.
+    pub fn document_text(&self, reference: &str) -> Result<String, String> {
+        let _ = self.freshen_one_document(reference);
+        self.with_engine(|engine| {
+            engine
+                .document_text(reference, MAX_PREVIEW_TEXT_BYTES)
+                .map_err(|error| error.to_string())
+        })
+    }
+
     /// Подпись документа, как её запомнил манифест, ЧЕРЕЗ КЕШ.
     ///
     /// ⚠⚠ Кеш здесь не украшение. `Manifest::load` читает и разбирает ВЕСЬ файл в
@@ -1753,6 +1781,110 @@ mod worker_routing_tests {
             answer.text.contains("Первая"),
             "и прежний текст всё равно отдан — отказ отвечать был бы целью наизнанку: {}",
             answer.text
+        );
+    }
+
+    /// Корпус из одного документа в нескольких разделах — то есть в нескольких
+    /// кусках. Именно множественность и отличает «текст документа» от «куска».
+    fn multi_section_corpus() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("corpus");
+        std::fs::write(
+            dir.path().join("протокол.md"),
+            "# Начало
+
+Первый раздел протокола.
+
+# Середина
+
+Второй раздел протокола.
+
+# Конец
+
+Третий раздел протокола.
+",
+        )
+        .expect("write");
+        dir
+    }
+
+    /// Приёмка 13 замысла, половина Rust: панель показывает ТЕКСТ, а не ответ,
+    /// написанный для модели.
+    ///
+    /// ⚠⚠ Тест краснеет, если `document_text` переложить на `read` — хоть
+    /// напрямую, хоть «почистив» его ответ не до конца. Проверено снятием
+    /// предохранителя: с телом `self.read(reference, false).map(|out| out.text)`
+    /// падает первое же утверждение, на заголовке `──`.
+    #[test]
+    fn the_panels_text_carries_not_one_line_written_for_the_model() {
+        let state = tempfile::tempdir().expect("state");
+        let dir = multi_section_corpus();
+        let search = FileSearch::for_tests(state.path().to_path_buf());
+        let folder = search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("first pass");
+        let reference = format!("{}/протокол.md", folder.label);
+
+        // Сперва — чем ответ МОДЕЛИ отличается. Без этого утверждения следующее
+        // ничего не доказывает: оно зеленело бы и на индексе, который обвязки не
+        // печатает вовсе.
+        let for_the_model = search.read(&reference, false).expect("read").text;
+        assert!(
+            for_the_model.contains("──") && for_the_model.contains(&reference),
+            "ответ модели несёт заголовок с ПОЛНЫМ путём — ради этого всё и затевалось: {for_the_model}"
+        );
+
+        let for_the_panel = search.document_text(&reference).expect("document text");
+        assert!(
+            !for_the_panel.contains("──"),
+            "заголовок куска в панель не попадает: {for_the_panel}"
+        );
+        assert!(
+            !for_the_panel.contains('‹') && !for_the_panel.contains('›'),
+            "подвал «prev/next» в панель не попадает: {for_the_panel}"
+        );
+        assert!(
+            !for_the_panel.contains(&reference) && !for_the_panel.contains(&folder.label),
+            "путь документа человеку не показывают: {for_the_panel}"
+        );
+    }
+
+    /// Вторая половина приёмки 13: это ВЕСЬ документ, а не один кусок.
+    ///
+    /// ⚠ Проверено снятием предохранителя: с `for ord in 1..=1` падает на третьем
+    /// разделе. Без этого утверждения реализация «отдать первый кусок» прошла бы.
+    #[test]
+    fn the_panels_text_is_the_whole_document_not_one_chunk() {
+        let state = tempfile::tempdir().expect("state");
+        let dir = multi_section_corpus();
+        let search = FileSearch::for_tests(state.path().to_path_buf());
+        let folder = search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("first pass");
+
+        let text = search
+            .document_text(&format!("{}/протокол.md", folder.label))
+            .expect("document text");
+
+        for section in ["Первый раздел", "Второй раздел", "Третий раздел"] {
+            assert!(text.contains(section), "«{section}» обязан быть в тексте документа: {text}");
+        }
+    }
+
+    /// Приёмка 14, половина Rust: текста неизвестного документа не выдумывается.
+    ///
+    /// ⚠ Отказ, а не пустая строка: пустая строка неотличима от «документ есть,
+    /// текста в нём нет», и панель сказала бы человеку не то.
+    #[test]
+    fn the_panel_is_refused_text_for_a_document_the_index_does_not_have() {
+        let state = tempfile::tempdir().expect("state");
+        let dir = multi_section_corpus();
+        let search = FileSearch::for_tests(state.path().to_path_buf());
+        search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("first pass");
+
+        let outcome = search.document_text("чужая-папка/которой-нет.doc");
+
+        assert!(
+            outcome.is_err(),
+            "документа в индексе нет — так и сказать, а не отдать пустоту: {outcome:?}"
         );
     }
 

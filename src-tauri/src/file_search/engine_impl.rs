@@ -314,6 +314,53 @@ impl Engine {
         Ok(super::label_filter::retain_enabled_lines(&out, &self.labels))
     }
 
+    /// Весь разобранный текст одного документа — ТОЛЬКО тела кусков, подряд.
+    ///
+    /// ⚠⚠ Не через `tools::read`, и это главное в этой функции. Её читает ЧЕЛОВЕК,
+    /// а ответ `read` написан для МОДЕЛИ и несёт её обвязку: заголовок
+    /// `── {путь}#{n} ──`, подвал `‹ prev {путь}#1 · next {путь}#3 ›`, строку
+    /// `note: #N is out of range`. Два из трёх печатают ПОЛНЫЙ ПУТЬ документа на
+    /// диске — то, что в этом контуре наружу не показывают, — а поверх них
+    /// `FileSearch::read` ставит ещё и оговорку «позови files_index» и обрезает
+    /// хвост по бюджету модели. Вычищать это со стороны вебвью значило бы держать
+    /// второй разбор чужого формата; взять тела кусков прямо из индекса — дешевле
+    /// и точнее.
+    ///
+    /// ⚠ И это ВЕСЬ документ, а не кусок: `read` отдаёт один, а в панели человек
+    /// ждёт документ. Куски нумерованы `1..n` подряд (`write_chunks` перенумеровывает
+    /// их при каждой записи), пропуск посередине поэтому невозможен — но `continue`
+    /// на нём честнее, чем остановка на полдороге.
+    ///
+    /// @returns пустую строку, когда документа в индексе нет или текста из него не
+    ///   извлеклось. Выдумывать тут нечего, и вызывающий так и говорит.
+    pub fn document_text(&self, reference: &str, max_bytes: usize) -> anyhow::Result<String> {
+        // Затвор отключённой папки — тот же, что у чтения и у доставки. Якорь `#n`
+        // снимается ПОСЛЕ него: ключ документа в индексе якоря не несёт, а сюда он
+        // прийти может — соответствие хранит голый путь, но вызывающих у него трое.
+        let key = self.enabled_key_for(reference)?;
+        let path = match key.rfind('#') {
+            Some(at) if at + 1 < key.len() && key[at + 1..].bytes().all(|d| d.is_ascii_digit()) => {
+                &key[..at]
+            }
+            _ => key.as_str(),
+        };
+        let last = self.index.last_chunk_ord(path)?.unwrap_or(0);
+        let mut text = String::new();
+        for ord in 1..=last {
+            let Some(chunk) = self.index.read_chunk_by_ord(path, ord)? else {
+                continue;
+            };
+            if !text.is_empty() {
+                text.push_str("\n\n");
+            }
+            text.push_str(chunk.body.trim_end());
+            if text.len() >= max_bytes {
+                break;
+            }
+        }
+        Ok(text)
+    }
+
     /// The cited document itself. No graph is passed: this build advertises no
     /// graph tools, so a reference can only be a document path.
     pub fn source_file(&self, reference: &str, max_bytes: u64) -> anyhow::Result<SourceFile> {

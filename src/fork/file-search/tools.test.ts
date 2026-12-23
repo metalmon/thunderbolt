@@ -111,6 +111,10 @@ describe('createFileSearchTools', () => {
     expect(invoke).toHaveBeenCalledWith('file_search_read', {
       reference: 'Документы/записка.docx#3',
       pageImage: false,
+      // ⚠⚠ Путь МОДЕЛИ просит ответ для модели. Тем же вызовом с `forPreview: true`
+      // панель просит текст документа без обвязки — и перепутать их нельзя ни в ту,
+      // ни в другую сторону. См. `src/fork/documents/found-document-paths.ts`.
+      forPreview: false,
     })
   })
 
@@ -130,6 +134,7 @@ describe('createFileSearchTools', () => {
     expect(invoke).toHaveBeenCalledWith('file_search_read', {
       reference: 'Записки/записка.docx#1',
       pageImage: false,
+      forPreview: false,
     })
   })
 
@@ -143,6 +148,7 @@ describe('createFileSearchTools', () => {
     expect(invoke).toHaveBeenCalledWith('file_search_read', {
       reference: 'Записки/смета.pdf#4',
       pageImage: true,
+      forPreview: false,
     })
   })
 
@@ -154,6 +160,7 @@ describe('createFileSearchTools', () => {
     expect(invoke).toHaveBeenCalledWith('file_search_read', {
       reference: 'Записки/смета.pdf#4',
       pageImage: false,
+      forPreview: false,
     })
   })
 
