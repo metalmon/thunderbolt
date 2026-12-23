@@ -546,50 +546,83 @@
   --header-safe-area-top: max(0px, calc(var(--safe-area-top-padding, 0px) - 10px));
 }
 
-/* Fork: "Paper" — a fixed, universal warm theme (Claude-Desktop-like). Not tied to
-   light/dark; theme-provider applies `.paper` and treats it as light for native
-   chrome (window/effects/boot bg). Overrides the same tokens .dark does; elevations,
-   charts and the brand gradient shadows inherit the light defaults — they read fine
-   on the warm sand. */
+/* Fork: "Paper" — a fixed third theme, aimed at people who spend their day in
+   1C:Enterprise. Not tied to light/dark; theme-provider applies `.paper` and treats
+   it as light for native chrome (window/effects/boot bg).
+
+   The arrangement is 1C's, read off a real "Управление нашей фирмой" window rather
+   than from memory: the yellow lives in the CHROME (its section panel measured
+   #fbed9e across 96% of its area) and the work area is white (#ffffff across 99%).
+   The theme it replaced had warm sand everywhere, which is the opposite, and it
+   failed every threshold the contrast gate exists to hold — it was never covered by
+   that gate at all until the slices were fixed. What stays Volt's: the serif chat
+   face and the bolt's amber→raspberry mark.
+
+   Overrides every token `.dark` does (the gate asserts that completeness now);
+   elevations inherit the light defaults, which read fine here. */
 .paper {
   color-scheme: light;
-  --color-background: #f0e9dd;
-  --color-foreground: #2b2622;
-  --color-card: #faf6ee;
-  --color-card-foreground: #2b2622;
-  --color-popover: #faf6ee;
-  --color-popover-foreground: #2b2622;
-  --color-primary: #3a332c;
-  --color-primary-foreground: #faf6ee;
-  --color-secondary: #e7ddc9;
-  --color-secondary-foreground: #2b2622;
-  --color-muted: #e8dfcd;
-  --color-muted-foreground: #857a68;
-  --color-accent: #e6dbc6;
-  --color-accent-foreground: #2b2622;
-  --color-brand: #c96442;
-  --color-brand-2: #cf8a3f;
-  --color-brand-foreground: #faf6ee;
-  --color-destructive: #b3402e;
+  /* Плотнее светлой: рейка в 1С набита строками, и мягкие углы Вольта там читаются
+     как чужая мебель. Множитель режет всю шкалу разом, поэтому вложенность и
+     сенсорная ступень остаются целы. Кегль и высоты касания НЕ трогаем — их режут
+     за счёт доступности, а не плотности. */
+  --radius-scale: 0.45;
+
+  /* Работа идёт на белом листе, как в форме 1С (там рабочая область заняла 99 %
+     площади чистым #ffffff). Чистый белый здесь запрещён движком, поэтому лист —
+     #faf9f3: рядом с жёлтой рейкой он читается именно как белый. */
+  --color-background: #faf9f3;
+  --color-foreground: #262120;
+  --color-card: #fefefc;
+  --color-card-foreground: #262120;
+  --color-popover: #fefefc;
+  --color-popover-foreground: #262120;
+  --color-primary: #3a352c;
+  --color-primary-foreground: #faf9f3;
+  --color-secondary: #efece0;
+  --color-secondary-foreground: #262120;
+  --color-muted: #f0eee6;
+  --color-muted-foreground: #60594c;
+  --color-accent: #eeeade;
+  --color-accent-foreground: #262120;
+  /* Марка Вольта не уступает теме: янтарь и малина молнии те же, что в светлой и
+     тёмной половинах. Жёлтый 1С берёт обрамление и выделение, марка — действие и
+     знак; они не спорят, потому что янтарный конец градиента сам жёлтой семьи. */
+  --color-brand: #c12d6c;
+  --color-brand-2: #ab5e17;
+  --color-brand-muted: #bd3778;
+  --color-brand-2-muted: #ad681f;
+  --color-brand-foreground: #faf8f5;
+  --color-destructive: #a8342a;
   --color-destructive-foreground: #faf6ee;
-  --color-success: #5f7d4f;
-  --color-success-foreground: #faf6ee;
-  --color-warning: #bd7d2a;
-  --color-warning-foreground: #2b2622;
-  --color-border: #e0d6c4;
-  --color-border-strong: #c3b498;
-  --color-input: #ddd2bd;
-  --color-ring: #c96442;
-  --color-sidebar: #ece3d4;
-  --color-sidebar-foreground: #6f6556;
-  --color-sidebar-primary: #3a332c;
-  --color-sidebar-primary-foreground: #faf6ee;
-  --color-sidebar-accent: #e2d8c5;
-  --color-sidebar-accent-foreground: #2b2622;
-  --color-sidebar-border: #e0d6c4;
-  --color-sidebar-ring: #c96442;
-  --color-white: #faf6ee;
-  --color-black: #2b2622;
+  --color-success: #2f6f45;
+  --color-success-foreground: #faf9f3;
+  --color-warning: #8a6410;
+  --color-warning-foreground: #faf9f3;
+  --color-border: #e2dcc6;
+  --color-border-strong: #8a8268;
+  --color-input: #8f8872;
+  --color-ring: #3a352c;
+  --color-chart-1: oklch(0.646 0.222 41.116);
+  --color-chart-2: oklch(0.6 0.118 184.704);
+  --color-chart-3: oklch(0.398 0.07 227.392);
+  --color-chart-4: oklch(0.828 0.189 84.429);
+  --color-chart-5: oklch(0.769 0.188 70.08);
+  /* Рейка — панель разделов 1С. Значение снято с «Управления нашей фирмой»
+     (#fbed9e занимал 96 % панели) и притемнено на волос, чтобы текст держал запас.
+     Панель отделена от рейки нарочно: композер и выезжающая панель остаются белыми,
+     как поля ввода в 1С, — см. `.composer-surface` выше. */
+  --color-sidebar: #f9ea9b;
+  --color-panel: #fefefc;
+  --color-sidebar-foreground: #4a4433;
+  --color-sidebar-primary: #3a352c;
+  --color-sidebar-primary-foreground: #faf9f3;
+  --color-sidebar-accent: #f4e07e;
+  --color-sidebar-accent-foreground: #262120;
+  --color-sidebar-border: #e6d589;
+  --color-sidebar-ring: #3a352c;
+  --color-white: #fefefc;
+  --color-black: #262120;
 }
 
 /* macOS desktop app (Tauri) vibrancy — the window is transparent with a
@@ -814,9 +847,14 @@
 
 /* Composite the macOS sidebar tint over an opaque backing so alerts tucked
    behind the composer cannot show through its surface. */
+/* The composer paints --color-panel, not --color-sidebar: it is a panel, not the
+   rail. The two tokens carry the same value in the light and dark themes, so this
+   changes nothing there — it exists so a theme can give the rail its own colour
+   without dragging the typing surface along. `.paper` does exactly that: a yellow
+   rail in the 1C manner, white fields to type into. */
 .composer-surface {
   background-color: var(--color-background);
-  background-image: linear-gradient(var(--color-sidebar), var(--color-sidebar));
+  background-image: linear-gradient(var(--color-panel), var(--color-panel));
 }
 
 @layer base {

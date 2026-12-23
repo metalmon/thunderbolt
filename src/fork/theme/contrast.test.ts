@@ -26,9 +26,26 @@ import { readFileSync } from 'node:fs'
 
 const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf-8')
 
-/** Everything up to `.dark` is the light theme; the `.dark` block follows. */
+/**
+ * Three themes live in this one file, so it is cut three ways.
+ *
+ * ⚠ This used to be a single cut at `.dark {`, which put `.paper` — declared
+ * further down — inside the dark slice. `token()` takes the FIRST match, so every
+ * dark assertion happened to read the dark value and nobody noticed; the day a
+ * token left `.dark`, the regex would have silently read `.paper`'s value and the
+ * gate would have gone green on the wrong number. `.paper` itself was asserted by
+ * nothing at all.
+ */
 const darkAt = css.indexOf('.dark {')
-const scopes = { light: css.slice(0, darkAt), dark: css.slice(darkAt) }
+const paperAt = css.indexOf('.paper {')
+if (darkAt < 0 || paperAt < 0 || paperAt < darkAt) {
+  throw new Error('index.css must declare .dark and then .paper; the slices below depend on that order')
+}
+const scopes = {
+  light: css.slice(0, darkAt),
+  dark: css.slice(darkAt, paperAt),
+  paper: css.slice(paperAt),
+}
 
 /** Reads one `--color-*` hex token out of a scope. Non-hex tokens are not asserted here. */
 const token = (scope: keyof typeof scopes, name: string): string => {
@@ -56,7 +73,22 @@ const ratio = (scope: keyof typeof scopes, fg: string, bg: string): number =>
 /** Every surface a person sees behind content, and the layers it must not merge with. */
 const surfaces = ['card', 'sidebar', 'muted', 'accent'] as const
 
-describe.each(['light', 'dark'] as const)('%s theme holds up with shadows off', (scope) => {
+/**
+ * Every `--color-*` the dark theme declares must also be declared by paper.
+ *
+ * Eight were missing when paper was last written — `--color-panel`, the two muted
+ * brand stops and all five chart colours — so paper silently inherited the light
+ * theme's values for them. That is how it ended up with a raspberry switch beside a
+ * terracotta button on one screen.
+ */
+it('paper declares every token the dark theme declares', () => {
+  const declared = (scope: keyof typeof scopes): string[] =>
+    [...scopes[scope].matchAll(/--color-([a-z0-9-]+):/g)].map((found) => found[1])
+  const missing = declared('dark').filter((name) => !declared('paper').includes(name))
+  expect(missing).toEqual([])
+})
+
+describe.each(['light', 'dark', 'paper'] as const)('%s theme holds up with shadows off', (scope) => {
   it.each(surfaces)('keeps %s from collapsing into the page background', (surface) => {
     // Not a legibility threshold — the house's own measured step (~1.05 in its light
     // half). It only catches a surface being set to the page colour outright, which
@@ -81,6 +113,15 @@ describe.each(['light', 'dark'] as const)('%s theme holds up with shadows off', 
   })
 
   it('gives an input a contour of its own', () => {
+    // Only where --color-input IS a contour. The dark theme spends it on a
+    // translucent FILL instead (`rgb(255 255 255 / 7%)`, so a field lifts off
+    // whatever surface it sits on), and an edge is not what it draws there.
+    //
+    // ⚠ This skip is what the old single-cut slicing hid: the dark slice ran to the
+    // end of the file, so the regex walked past dark's translucent value and matched
+    // `.paper`'s hex one. The assertion was green and measuring another theme's
+    // token. It is the exact failure the three-way cut above exists to prevent.
+    if (!/--color-input:\s*#[0-9a-fA-F]{6}/.test(scopes[scope])) return
     expect(ratio(scope, 'input', 'card')).toBeGreaterThanOrEqual(3)
   })
 
