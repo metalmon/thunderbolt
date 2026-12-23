@@ -350,13 +350,31 @@ impl Engine {
             let Some(chunk) = self.index.read_chunk_by_ord(path, ord)? else {
                 continue;
             };
-            if !text.is_empty() {
-                text.push_str("\n\n");
-            }
-            text.push_str(chunk.body.trim_end());
-            if text.len() >= max_bytes {
+            // ⚠⚠ Предел соблюдается ДО добавления, а не после него. «Добавил и посмотрел,
+            // не много ли» даёт на одном большом куске ЛЮБОЙ размер: первый же добавляется
+            // ЦЕЛИКОМ, и бюджет узнаёт об этом последним. Здесь это не опрятность: текст
+            // едет через IPC в вебвью.
+            let remaining = max_bytes.saturating_sub(text.len());
+            let separator = if text.is_empty() { "" } else { "\n\n" };
+            if remaining <= separator.len() {
                 break;
             }
+            let room = remaining - separator.len();
+            let body = chunk.body.trim_end();
+            text.push_str(separator);
+            if body.len() <= room {
+                text.push_str(body);
+                continue;
+            }
+            // ⚠ Назад до границы символа: срез посередине многобайтового — это паника,
+            // то есть ровно то, что запрещено спекой «поиск никогда не роняет приложение».
+            // Русская буква — два байта, то есть случай не краевой, а обычный.
+            let mut cut = room;
+            while cut > 0 && !body.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            text.push_str(&body[..cut]);
+            break;
         }
         Ok(text)
     }

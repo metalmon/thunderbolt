@@ -1868,6 +1868,38 @@ mod worker_routing_tests {
         }
     }
 
+    /// Предел соблюдается НА ОДНОМ БОЛЬШОМ КУСКЕ, а не только между кусками.
+    ///
+    /// ⚠⚠ Первая редакция проверяла бюджет ПОСЛЕ добавления, то есть первый же кусок
+    /// уезжал в вебвью целиком, какого бы размера ни был. Нашло ревю́ безопасности.
+    ///
+    /// Заодно закрепляет границу символа: корпус русский, буква в два байта, и срез
+    /// посередине был бы паникой — то есть падением приложения, а не уродливым хвостом.
+    #[test]
+    fn the_panels_text_never_exceeds_its_budget() {
+        let state = tempfile::tempdir().expect("state");
+        let dir = multi_section_corpus();
+        let search = FileSearch::for_tests(state.path().to_path_buf());
+        let folder = search.add(dir.path(), None).expect("folder added");
+        search.refresh_now().expect("first pass");
+        let reference = format!("{}/протокол.md", folder.label);
+
+        for budget in [1usize, 7, 40, 41] {
+            let text = search
+                .with_engine(|engine| {
+                    engine
+                        .document_text(&reference, budget)
+                        .map_err(|error| error.to_string())
+                })
+                .expect("document text");
+            assert!(
+                text.len() <= budget,
+                "бюджет {budget} байт, а отдано {}: {text}",
+                text.len()
+            );
+        }
+    }
+
     /// Приёмка 14, половина Rust: текста неизвестного документа не выдумывается.
     ///
     /// ⚠ Отказ, а не пустая строка: пустая строка неотличима от «документ есть,
