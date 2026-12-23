@@ -63,35 +63,39 @@
   /* No pure white/black anywhere — remap Tailwind's white/black utilities
      (bg-white, text-white, bg-black/40 overlays, etc.) to the theme's off-white
      and slate so nothing renders as #ffffff or #000000. */
-  --color-white: #f9f7f3;
+  --color-white: #faf8f5;
   --color-black: #1c1e20;
 
   /*
-   * Поверхности разведены по светлоте, а не по теням.
+   * Светлая половина сидит на значениях дома okta-ui: лист #f5f2ee, карточка
+   * #faf8f5, панель и рейка #fefdfb. Белая рейка на тёплом листе — не побочность,
+   * а замысел: так же устроено окно установщика, и Вольт со справкой и
+   * установщиком читаются одним продуктом.
    *
-   * Было: фон, карточка, панель, приглушённая заливка и наведение укладывались в
-   * полосу 1,03–1,10:1, и слои различались только тенью в 3–6 %. На калиброванном
-   * мониторе это читалось; на некалиброванной матрице при ярком свете — нет, и
-   * интерфейс схлопывался в одно плоское поле. Принятый с владельцем критерий
-   * приёмки: интерфейс остаётся разборчивым при ПОЛНОСТЬЮ выключенных тенях.
+   * Разделяет слои ПАРА «малый шаг заливки + настоящая линия», как в доме:
+   * соседние поверхности расходятся примерно на 1,05, а работу границы несут
+   * --color-border (волосяной разделитель) и --color-border-strong (структурная
+   * граница, не меньше 3:1 по WCAG 1.4.11).
    *
-   * Отсюда пара «шаг заливки + настоящая граница»: соседние слои дают не меньше
-   * 1,12:1, а структурная граница — не меньше 3:1 (WCAG 1.4.11). Требовать 1,25:1
-   * между слоями нельзя: у светлой темы это уводит фон в заметно коричневый тон,
-   * то есть меняет облик, а не чинит структуру. Закреплено в
-   * `src/fork/theme/contrast.test.ts`.
+   * ⚠ Прежде здесь стоял порог «соседние слои не меньше 1,12:1», и рядом было
+   * написано, что это принятый с владельцем критерий приёмки. Владелец такого
+   * критерия не принимал — порог был выдуман в ходе работы. Он к тому же
+   * недостижим на светлом листе: над #f5f2ee даже чистый белый даёт 1,116, а
+   * чистый белый здесь запрещён (см. --color-white выше). Требования, выведенные
+   * из WCAG — текст 4,5:1, структурная граница и кольцо фокуса 3:1, — остаются
+   * и закреплены в `src/fork/theme/contrast.test.ts`.
    */
-  --color-background: #ece7dd;
+  --color-background: #f5f2ee;
   --color-foreground: #262120;
-  --color-card: #f9f7f3;
+  --color-card: #faf8f5;
   --color-card-foreground: #262120;
-  --color-popover: #f9f7f3;
+  --color-popover: #faf8f5;
   --color-popover-foreground: #262120;
   --color-primary: #393530;
   --color-primary-foreground: #faf8f5;
-  --color-secondary: #e1dbce;
+  --color-secondary: #e9e5dc;
   --color-secondary-foreground: #262120;
-  --color-muted: #e1dbce;
+  --color-muted: #f0ede6;
   /* 4,66:1 на самой тёмной из поверхностей (наведение) и 5,27:1 на фоне. Прежний
    * #7f7870 давал 3,66–4,28 — AA не проходил НИ НА ОДНОЙ поверхности, а этим
    * цветом набран весь второй слой текста: подписи разделов, описания, пустые
@@ -102,7 +106,7 @@
      a shading change, which makes hovers feel louder than they are. Keep it
      darker than --color-background so hovered pills never blend into the
      page. */
-  --color-accent: #e0dacd;
+  --color-accent: #eeebe6;
   --color-accent-foreground: #262120;
   /* Brand accent — drawn from the logo's two color families: the bolt's
      golden yellow (#ffcc00, deepened to amber) and its magenta shadow facets
@@ -151,8 +155,8 @@
   --color-chart-4: oklch(0.828 0.189 84.429);
   --color-chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.625rem;
-  --color-sidebar: #fdfcfa;
-  --color-panel: #fdfcfa;
+  --color-sidebar: #fefdfb;
+  --color-panel: #fefdfb;
   /* A step softer than --color-foreground so sidebar labels/icons read as
      chrome, not content. */
   --color-sidebar-foreground: #47413c;
