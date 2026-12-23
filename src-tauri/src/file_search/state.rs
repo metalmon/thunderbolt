@@ -983,6 +983,46 @@ impl FileSearch {
         }
     }
 
+    /// Сбор при запуске: проход, а если он не удался — ещё несколько попыток.
+    ///
+    /// ⚠⚠ Прежде здесь был один проход, и его исход выбрасывался (`let _ =`). А
+    /// единственная частая причина неудачи — чужой замок: рабочий-сирота от прошлого
+    /// запуска. Проход падал, `updated_at` оставался пустым, и повторять было некому:
+    /// стартовый проход бывает один. Отсюда «индекс ещё собирается» до следующего
+    /// перезапуска, а при живучем сироте — навсегда. Задание ОС (`worker_job`) сирот
+    /// убирает, но полагаться на один шанс всё равно нельзя: замок могла взять и
+    /// вторая копия приложения.
+    ///
+    /// ⚠ Попыток ЧЕТЫРЕ, с растущей паузой, и каждая неудача пишется. Вечный молчаливый
+    /// повтор — антицель спеки: он превращает громкую поломку в тихую.
+    pub fn collect_at_startup(&self) {
+        const ATTEMPTS: u32 = 4;
+        let mut pause = std::time::Duration::from_secs(5);
+        for attempt in 1..=ATTEMPTS {
+            let Err(why) = self.refresh_now() else {
+                return;
+            };
+            if attempt == ATTEMPTS {
+                tracing::warn!(
+                    target: "volt_file_search",
+                    attempts = ATTEMPTS,
+                    why = %why,
+                    "стартовый сбор не удался; поиск ответит, когда папку тронут или приложение перезапустят"
+                );
+                return;
+            }
+            tracing::warn!(
+                target: "volt_file_search",
+                attempt,
+                retry_in_secs = pause.as_secs(),
+                why = %why,
+                "стартовый сбор не удался, повторю"
+            );
+            std::thread::sleep(pause);
+            pause *= 3;
+        }
+    }
+
     /// One pass, reporting whether it changed anything.
     fn run_one_pass(&self) -> Result<bool, String> {
         // ⚠⚠ The pass no longer happens here. It is asked of the worker, which runs it
@@ -994,7 +1034,19 @@ impl FileSearch {
         // и каждый последующий проход стал бы полным обходом.
         let sweeping = std::mem::take(&mut *self.sweep_requested.lock().unwrap());
         let summary = if sweeping {
-            self.ask_for_sweep(None)?
+            // ⚠⚠ Просьба возвращается на место, если спросить не вышло. Гасить её до
+            // вызова обязательно — иначе отказ рабочего оставил бы сверку взведённой
+            // навсегда, и каждый следующий проход стал бы полным обходом. Но просто
+            // потерять её тоже нельзя: человек уже услышал «сверка запущена», а
+            // причиной отказа бывает занятый на секунду замок. Один отказ не должен
+            // стоить просьбы.
+            match self.ask_for_sweep(None) {
+                Ok(summary) => summary,
+                Err(why) => {
+                    *self.sweep_requested.lock().unwrap() = true;
+                    return Err(why);
+                }
+            }
         } else {
             let Some(summary) = self.ask_for_pass(false)? else {
                 // ⚠⚠ No pass happened. Returning "nothing to do" here would make
@@ -1288,7 +1340,13 @@ impl FileSearch {
                 })
                 .collect())
         })
-        .unwrap_or_default()
+        // ⚠ Неудача ОТКРЫТИЯ индекса — не «ноль документов»: пустая карта оставляет
+        // карточки в состоянии «считаю…» навсегда, хотя проход завершился, и человек
+        // не узнаёт ни числа, ни причины. Молчаливый отказ прямо запрещён спекой.
+        .unwrap_or_else(|why| {
+            tracing::warn!(target: "volt_file_search", why = %why, "документы не сосчитаны");
+            HashMap::new()
+        })
     }
 
     fn enabled_folders(&self) -> Vec<FolderSpec> {
