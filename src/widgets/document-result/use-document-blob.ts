@@ -4,9 +4,9 @@
 
 import { useLingui } from '@lingui/react/macro'
 import { describeBytes, looksLike } from '@/fork/documents/bytes-match-the-name'
+import { localFileBlob } from '@/fork/documents/found-document-paths'
 import { importWhenReachable } from '@/lib/import-when-reachable'
 import type { HttpClient } from '@/contexts'
-import { getAttachment } from '@/lib/file-blob-storage'
 import { useEffect, useReducer, useRef } from 'react'
 import type { DocumentSnapshot } from './snapshot'
 import type { FileType } from './file-type'
@@ -72,10 +72,7 @@ const renderSnapshotIfNeeded = async (blob: Blob, fileType: FileType): Promise<D
     // ⚠ Говорит, ЧЕМ оно оказалось, а не только «не тем». Отказ без этого
     // заставляет гадать, а гадание о чужих байтах обходится дорого: «похоже на
     // PDF» и «похоже ни на что» ведут в разные стороны — в доставку и в кодировку.
-    console.error(
-      `[preview] ${fileType} is not an archive; refusing to parse it.`,
-      await describeBytes(blob),
-    )
+    console.error(`[preview] ${fileType} is not an archive; refusing to parse it.`, await describeBytes(blob))
     return { kind: 'unreadable' }
   }
   const render = await loadRenderer(fileType)
@@ -137,12 +134,16 @@ export const useDocumentBlob = (fileId: string, fileType: FileType, httpClient: 
     return response.blob()
   })
 
-/** Load a locally-uploaded attachment (by local id) from IndexedDB as a previewable blob. */
+/** Load a local file (by local id) as a previewable blob. */
 export const useLocalDocumentBlob = (localFileId: string, fileType: FileType): DocumentBlobState =>
   useBlobDocument(`local:${localFileId}`, fileType, async () => {
-    const file = await getAttachment(localFileId)
-    if (!file) {
+    // Fork: у документа, найденного в папках пользователя, подлинник один — файл на
+    // диске; `localFileBlob` для него идёт в индекс ВМЕСТО хранилища вложений, а
+    // отказывает словами. Вложение читается из хранилища, как и прежде.
+    // См. `src/fork/documents/found-document-paths.ts`.
+    const blob = await localFileBlob(localFileId)
+    if (!blob) {
       throw new Error('This attachment isn’t available on this device.')
     }
-    return file.blob
+    return blob
   })
