@@ -37,4 +37,4 @@
  * переэкспортом, — то есть конфликтом. Это и нужно: решение «чьё число новее»
  * принимается руками, а не молчанием.
  */
-export const defaultSkillsVersion = 20
+export const defaultSkillsVersion = 21
