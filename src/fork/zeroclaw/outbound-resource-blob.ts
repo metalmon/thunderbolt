@@ -4,6 +4,7 @@
 
 /* Fork-owned (metalmon / Volt live-test). See ./FORK.md — do not upstream. */
 
+import { deliveryUriPrefix } from '@/fork/documents/found-document-paths'
 import { putAttachment, type StoredFile } from '@/lib/file-blob-storage'
 
 /** Cap aligned with Volt deliver_file / embedded resource intake (10 MiB). */
@@ -172,6 +173,30 @@ const decodeBase64 = (b64: string): Uint8Array | null => {
 }
 
 /**
+ * Чужое содержимое не говорит в НАШЕМ пространстве имён.
+ *
+ * ⚠⚠ uri вида `mcp://files_source:<путь>/0/<имя>` означает «это найденный
+ * документ по такому-то адресу», и по этому адресу щелчок пойдёт в индекс. Адрес
+ * вправе называть только встроенный `files_source`, который исполняется в клиенте и
+ * собирает ref сам (`deliverSource`), мимо этой функции. Значит такой uri, пришедший
+ * СЮДА, заведомо не наш: его источник — содержимое агента ACP
+ * (`acp/translators/acp-to-ai-sdk.ts`), которое сюда попадает КАК ЕСТЬ. Отравленного
+ * внедрённой инструкцией агента достаточно, чтобы чип с подписью «счёт.pdf» открыл
+ * или скачал другой документ человека. Тот же класс, что у подделанной записи
+ * `intake` (`withoutForgedRecord`), и лечится так же — на границе.
+ *
+ * ⚠ ПЕРЕИМЕНОВЫВАЕМ, А НЕ ВЫБРАСЫВАЕМ. У агента ACP своё пространство
+ * (`attachment://deliver/…`), и его доставки этого префикса не касаются вовсе; но
+ * отказ стоил бы ему файла, а файл здесь ни в чём не виноват. После переименования
+ * доставка цела: чип рисуется, «Открыть» и «Скачать» работают — снимается только
+ * утверждение про адрес. Ключ обе стороны выводят из СОБСТВЕННОГО uri этого
+ * ref-а, а `filenameFromUri` читает ПОСЛЕДНИЙ сегмент, — значит смена префикса
+ * остаётся связной.
+ */
+const ownNamespaceStripped = (uri: string): string =>
+  uri.startsWith(deliveryUriPrefix) ? `mcp://foreign-${uri.slice('mcp://'.length)}` : uri
+
+/**
  * Walk ACP `tool_call_update.content` (array of tool-content items) and collect
  * nested `type: "resource"` blocks that carry a base64 `blob`.
  */
@@ -194,7 +219,7 @@ export const extractResourceBlobsFromToolContent = (content: unknown): AcpResour
     if (!blob) {
       continue
     }
-    const uri = typeof resource.uri === 'string' ? resource.uri : 'file:///upload.bin'
+    const uri = ownNamespaceStripped(typeof resource.uri === 'string' ? resource.uri : 'file:///upload.bin')
     const mimeType =
       typeof resource.mimeType === 'string' && resource.mimeType ? resource.mimeType : 'application/octet-stream'
     out.push({ uri, mimeType, blob })
