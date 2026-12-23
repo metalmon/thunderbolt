@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { useLingui } from '@lingui/react/macro'
-import { looksLike } from '@/fork/documents/bytes-match-the-name'
+import { describeBytes, looksLike } from '@/fork/documents/bytes-match-the-name'
 import { importWhenReachable } from '@/lib/import-when-reachable'
 import type { HttpClient } from '@/contexts'
 import { getAttachment } from '@/lib/file-blob-storage'
@@ -69,7 +69,13 @@ const renderSnapshotIfNeeded = async (blob: Blob, fileType: FileType): Promise<D
   // claims about itself. A few bytes answer the only question worth asking here.
   // See `src/fork/documents/bytes-match-the-name.ts`.
   if (!(await looksLike(blob, 'zip'))) {
-    console.error(`[preview] ${fileType} is not an archive; refusing to parse it`)
+    // ⚠ Говорит, ЧЕМ оно оказалось, а не только «не тем». Отказ без этого
+    // заставляет гадать, а гадание о чужих байтах обходится дорого: «похоже на
+    // PDF» и «похоже ни на что» ведут в разные стороны — в доставку и в кодировку.
+    console.error(
+      `[preview] ${fileType} is not an archive; refusing to parse it.`,
+      await describeBytes(blob),
+    )
     return { kind: 'unreadable' }
   }
   const render = await loadRenderer(fileType)
