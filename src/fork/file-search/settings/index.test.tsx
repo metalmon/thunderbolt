@@ -41,7 +41,9 @@ describe('the file-search settings page', () => {
   it('⚠ отказ формы показан ОДИН раз, а не и в форме, и на странице', async () => {
     // Одно значение на двоих рисовало отказ дважды — снимок заказчика 23.12.2026.
     const refusal = 'Папка не добавлена'
-    spyOn(core, 'invoke').mockImplementation(async (command: string) => {
+    // ⚠ Приведение к `typeof core.invoke`, а не `as never` на возврате: у `invoke` обобщённая
+    // сигнатура `<T>(cmd, args?) => Promise<T>`, под которую конкретный союз не подходит.
+    spyOn(core, 'invoke').mockImplementation((async (command: string) => {
       if (command === 'file_search_add') {
         throw new Error(refusal)
       }
@@ -49,7 +51,7 @@ describe('the file-search settings page', () => {
         return []
       }
       return { running: false }
-    })
+    }) as typeof core.invoke)
     show([])
 
     fireEvent.click(screen.getByLabelText('Add folder'))
