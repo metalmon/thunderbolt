@@ -12,7 +12,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use serde::Serialize;
 
-use super::config::{label_for, reject_overlap, state_dir, FolderSpec};
+use super::config::{label_for, state_dir, FolderSpec};
 use super::engine::{Engine, ReadOut, SourceFile};
 
 /// Where the folder list lives between runs, beside the index it describes.
@@ -378,8 +378,16 @@ impl FileSearch {
 
     pub fn add(&self, path: &Path, name: Option<&str>) -> Result<FolderView, String> {
         let mut folders = self.folders.lock().unwrap();
-        let existing: Vec<PathBuf> = folders.iter().map(|folder| folder.path.clone()).collect();
-        reject_overlap(path, &existing).map_err(|error| error.to_string())?;
+        // ⚠ Перекрытие папок НЕ запрещается, и это решение заказчика от 23.12.2026:
+        // «пользователь сам может это понимать или городить чушь, это его право».
+        //
+        // Цена перекрытия известна и принята: ключ документа начинается с метки папки,
+        // значит один файл в двух перекрывающихся папках — два разных документа: два попадания
+        // в выдаче на один текст и двойной размер индекса.
+        //
+        // ⚠⚠ Прежний запрет считал по ВСЕМ папкам, включая выключенные, то есть те, что
+        // не индексируются вовсе. Добавить подпапку выключенного диска было нельзя — именно
+        // это заказчик и наблюдал, причём отказ был по-английски.
         let taken: Vec<&str> = folders.iter().map(|folder| folder.label.as_str()).collect();
         let label = label_for(path, name, &taken);
         // The name shown is what they typed; the label may differ from it, and

@@ -58,7 +58,7 @@ const FileSearchSettingsPage = () => {
               {page.available && <PageCreateAction label={t`Add folder`} onClick={page.openCreate} />}
             </div>
           </PageHeader>
-          {page.refusal && <p className="text-[length:var(--font-size-sm)] text-destructive">{page.refusal}</p>}
+          {page.failure && <p className="text-[length:var(--font-size-sm)] text-destructive">{page.failure}</p>}
           <SettingsListBody className={settingsListBodyRowsClass}>
             {!page.available && (
               <EmptyState

@@ -465,8 +465,16 @@ mod tests {
         dir
     }
 
+    /// Перекрытие папок РАЗРЕШЕНО: это выбор человека, а не наша забота.
+    ///
+    /// ⚠⚠ Предыдущая редакция этого теста требовала ОТКАЗА. Решение заказчика
+    /// от 23.12.2026: «не уверен, что это наша забота. Пользователь сам же может это
+    /// понимать или городить чушь, это его право».
+    ///
+    /// Цена названа и принята: ключ документа начинается с метки папки, значит один
+    /// файл в двух перекрывающихся папках индексируется дважды, под двумя ключами.
     #[test]
-    fn adding_a_folder_inside_an_added_one_is_refused_with_the_other_path() {
+    fn a_folder_inside_an_added_one_is_allowed() {
         let outer = corpus_with("note.txt", "текст");
         let inner = outer.path().join("внутри");
         std::fs::create_dir(&inner).unwrap();
@@ -474,13 +482,9 @@ mod tests {
         let search = FileSearch::for_tests(state.path().to_path_buf());
         search.add(outer.path(), None).unwrap();
 
-        let refused = search.add(&inner, None).unwrap_err();
+        search.add(&inner, None).expect("вложенная папка добавляется");
 
-        assert!(
-            refused.contains(&outer.path().display().to_string()),
-            "отказ не называет папку: {refused}"
-        );
-        assert_eq!(search.folders().len(), 1);
+        assert_eq!(search.folders().len(), 2);
     }
 
     #[test]

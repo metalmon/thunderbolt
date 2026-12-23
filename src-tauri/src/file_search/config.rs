@@ -41,25 +41,6 @@ impl FolderSpec {
     }
 }
 
-/// Adding this folder would index the same file twice, under two labels.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OverlapError {
-    /// The folder already on the list that the new one overlaps.
-    pub existing: PathBuf,
-}
-
-impl fmt::Display for OverlapError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "overlaps the folder already added: {}",
-            self.existing.display()
-        )
-    }
-}
-
-impl std::error::Error for OverlapError {}
-
 /// A label is one key segment, so a separator inside it would invent a level of
 /// nesting that does not exist. Flattened rather than rejected: the person is
 /// naming a folder, not writing a path, and refusing their name over a slash
@@ -116,39 +97,6 @@ pub fn label_for(path: &Path, name: Option<&str>, taken: &[&str]) -> String {
 /// user's folders. glossa takes it as `--state-dir`.
 pub fn state_dir(app_data: &Path) -> PathBuf {
     app_data.join("glossa")
-}
-
-/// Refuse a folder that contains, or sits inside, one already added — the same
-/// file would otherwise be indexed twice under two labels, and every search
-/// would answer it twice.
-pub fn reject_overlap(new: &Path, existing: &[PathBuf]) -> Result<(), OverlapError> {
-    let candidate = comparable(new);
-    for other in existing {
-        let known = comparable(other);
-        if candidate.starts_with(&known) || known.starts_with(&candidate) {
-            return Err(OverlapError {
-                existing: other.clone(),
-            });
-        }
-    }
-    Ok(())
-}
-
-/// Path components for comparison: resolved when the path exists (so a junction
-/// or a `..` cannot smuggle an overlap past the check), as written when it does
-/// not — a folder the user names may legitimately not be mounted yet. Case is
-/// dropped because Windows treats these paths as the same folder.
-fn comparable(path: &Path) -> Vec<String> {
-    let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    resolved
-        .components()
-        .filter_map(|part| match part {
-            Component::Prefix(prefix) => Some(prefix.as_os_str().to_string_lossy().to_lowercase()),
-            Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
-            Component::RootDir => Some(String::from("/")),
-            _ => None,
-        })
-        .collect()
 }
 
 #[cfg(test)]
@@ -214,26 +162,4 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_folder_inside_an_added_one_is_refused() {
-        assert!(reject_overlap(
-            Path::new(r"D:\Работа\Документы\2026"),
-            &[PathBuf::from(r"D:\Работа\Документы")]
-        )
-        .is_err());
-    }
-
-    #[test]
-    fn a_folder_containing_an_added_one_is_refused() {
-        assert!(reject_overlap(
-            Path::new(r"D:\Работа"),
-            &[PathBuf::from(r"D:\Работа\Документы")]
-        )
-        .is_err());
-    }
-
-    #[test]
-    fn siblings_are_allowed() {
-        assert!(reject_overlap(Path::new(r"D:\Прочее"), &[PathBuf::from(r"D:\Работа")]).is_ok());
-    }
 }
