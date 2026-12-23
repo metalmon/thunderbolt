@@ -92,6 +92,10 @@ export const createFileSearchTools = (
         reference: path,
         // A model that cannot see pictures gains nothing from the bytes.
         pageImage: pageImage === true && seesImages,
+        // Форк: ответ для МОДЕЛИ — с заголовком куска, подвалом и оговоркой. Текст
+        // без обвязки просит панель (`loadFoundDocumentText`), и просит его тем же
+        // вызовом с признаком. Признак обязателен нарочно: забытый обязан падать.
+        forPreview: false,
       })
       const text = registry ? labelReadAnswer(out.text, path, registry) : out.text
       if (!seesImages || out.images.length === 0) {

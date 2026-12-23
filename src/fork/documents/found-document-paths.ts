@@ -101,6 +101,52 @@ export const loadFoundDocumentBlob = async (documentPath: string): Promise<Blob>
 }
 
 /**
+ * ⚠ Текста в индексе нет: документ туда не попал (его папку отключили, или он
+ * крупнее того, что разбирается), либо текстового слоя у него нет вовсе — скан.
+ * Выдумывать здесь нечего, и панель так и говорит.
+ */
+export const documentHasNoIndexedText = msg`Текста этого документа в индексе нет`
+
+/** Как вебвью зовёт нативную сторону. Подменяется тестом, иначе — настоящий IPC. */
+export type IndexTextDeps = {
+  invoke?: <T>(command: string, args: Record<string, unknown>) => Promise<T>
+}
+
+/**
+ * Разобранный текст одного найденного документа — тот самый, по которому документ и
+ * нашёлся. Его показывает панель там, где просмотрщика нет: `.doc`, `.xls`, `.ppt`.
+ *
+ * ⚠⚠ Признак `forPreview` — это и есть вся защита от того, чтобы человеку показали
+ * ответ, написанный для модели. Без него тот же вызов отдаёт обвязку `tools::read`:
+ * заголовок `── {путь}#{n} ──` с ПОЛНЫМ путём документа, подвал `‹ prev … · next … ›`
+ * и оговорку «позови files_index». С ним нативная сторона собирает тела кусков прямо
+ * из индекса и ни одной из этих строк не печатает (`Engine::document_text`).
+ * Разметку цитат (`[Source N] (cite as [N])`) ставит `labelReadAnswer` на стороне
+ * инструмента, сюда она не доходит ни при каком признаке; страницы картинками просит
+ * `pageImage`, и здесь он `false`.
+ *
+ * @throws со словами — теми же двумя, что и {@link loadFoundDocumentBlob}: пустой
+ *   просмотр вместо отказа это антицель замысла.
+ */
+export const loadFoundDocumentText = async (documentPath: string, deps: IndexTextDeps = {}): Promise<string> => {
+  if (!isTauriDesktop()) {
+    throw new Error(i18n._(documentIsOnAnotherDevice))
+  }
+  const invoke = deps.invoke ?? (await import('@tauri-apps/api/core')).invoke
+  try {
+    const out = await invoke<{ text: string }>('file_search_read', {
+      reference: documentPath,
+      pageImage: false,
+      forPreview: true,
+    })
+    return out.text
+  } catch (error) {
+    console.error('[found-document] индекс не отдал текст документа', documentPath, error)
+    throw new Error(i18n._(documentIsUnreadable))
+  }
+}
+
+/**
  * Хранилище вложений и чтение документа с диска — вынесены, чтобы порядок был
  * проверяем тестом.
  *

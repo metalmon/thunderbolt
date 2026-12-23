@@ -8838,3 +8838,31 @@ msgstr "Zoom in"
 #: src/widgets/map/widget.tsx
 msgid "Zoom out"
 msgstr "Zoom out"
+
+#: src/fork/documents/found-document-paths.ts
+msgid "Документ больше не читается с диска — возможно, он переехал или его папку отключили."
+msgstr "Документ больше не читается с диска — возможно, он переехал или его папку отключили."
+
+#: src/fork/documents/sniffed-preview-kind.ts
+msgid "Документ защищён паролем"
+msgstr "Документ защищён паролем"
+
+#: src/fork/documents/found-document-paths.ts
+msgid "Документ лежит на другом устройстве: он найден в папках того компьютера, и открыть его можно только там."
+msgstr "Документ лежит на другом устройстве: он найден в папках того компьютера, и открыть его можно только там."
+
+#: src/fork/documents/sniffed-preview-kind.ts
+msgid "Откройте его в своей программе."
+msgstr "Откройте его в своей программе."
+
+#: src/fork/documents/found-document-text.tsx
+msgid "Скачайте его, чтобы открыть с вёрсткой."
+msgstr "Скачайте его, чтобы открыть с вёрсткой."
+
+#: src/fork/documents/found-document-paths.ts
+msgid "Текста этого документа в индексе нет"
+msgstr "Текста этого документа в индексе нет"
+
+#: src/fork/documents/found-document-text.tsx
+msgid "Только текст документа"
+msgstr "Только текст документа"

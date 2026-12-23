@@ -206,17 +206,40 @@ pub async fn file_search_query(
 
 /// A chunk and whatever images glossa returns with it. `page_image` is the
 /// model's own parameter, mirroring glossa's `read`.
+///
+/// ⚠⚠ `for_preview` разводит ДВУХ читателей одного индекса. Модель получает ответ
+/// `tools::read` как есть — с заголовком, подвалом и оговоркой; панель получает
+/// текст документа без единой из этих строк. Почему их нельзя путать и почему
+/// вычищать обвязку на стороне вебвью нельзя — в `Engine::document_text`.
+///
+/// ⚠⚠ Признак, а не вторая команда: `src-tauri/src/lib.rs` правят все патч-ветви
+/// форка, и новая строка в `invoke_handler!` даёт конфликт на каждой пересборке.
+///
+/// Признак обязателен и умолчания не имеет — ровно как `with_bytes` у
+/// `file_search_source`, и по той же причине: забытый признак обязан падать
+/// вызовом, а не подсовывать человеку текст, написанный для модели.
+/// `page_image` при `for_preview` не значит ничего: картинок у предпросмотра нет.
 #[tauri::command]
 pub async fn file_search_read(
     search: State<'_, FileSearchState>,
     reference: String,
     // Tauri maps the webview's camelCase `pageImage` onto this.
     page_image: bool,
+    // Tauri maps the webview's camelCase `forPreview` onto this.
+    for_preview: bool,
 ) -> Result<ReadOut, String> {
     let state = search.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || state.read(&reference, page_image))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        if for_preview {
+            return state.document_text(&reference).map(|text| ReadOut {
+                text,
+                images: Vec::new(),
+            });
+        }
+        state.read(&reference, page_image)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Rename a folder's card. No pass follows: the LABEL is what the index and

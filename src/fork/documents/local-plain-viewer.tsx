@@ -24,6 +24,20 @@ import { useDecodedText } from './use-decoded-text'
  * the app did not write, and `<pre>` with a text child is the one rendering that cannot
  * turn a document's content into markup.
  */
+/**
+ * Текст как он есть — одна отрисовка на всех, кто показывает текст в панели: файл
+ * с диска (ниже) и разобранный текст найденного документа из индекса
+ * (`./found-document-text.tsx`). Второму незачем заворачивать строку в `Blob`
+ * только ради того, чтобы её тут же разобрали обратно.
+ */
+export const PlainTextBody = ({ text }: { text: string }) => (
+  <div className="flex-1 overflow-auto px-4 py-3">
+    <pre className="whitespace-pre-wrap break-words font-mono text-[length:var(--font-size-xs)] text-foreground">
+      {text}
+    </pre>
+  </div>
+)
+
 export const ForeignPlainTextPreview = ({ blob, fileName: filename }: { blob: Blob; fileName: string }) => {
   const { t } = useLingui()
   // No charset: the resolver reads the bytes, so a note saved from Notepad in cp1251
@@ -43,13 +57,7 @@ export const ForeignPlainTextPreview = ({ blob, fileName: filename }: { blob: Bl
       </p>
     )
   }
-  return (
-    <div className="flex-1 overflow-auto px-4 py-3">
-      <pre className="whitespace-pre-wrap break-words font-mono text-[length:var(--font-size-xs)] text-foreground">
-        {decoded.text}
-      </pre>
-    </div>
-  )
+  return <PlainTextBody text={decoded.text} />
 }
 
 /** Preview a plain-text file from this device's attachment store. */
