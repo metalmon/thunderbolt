@@ -8,6 +8,7 @@ import { attachmentCitation, isAttachmentSource } from '@/fork/citations/attachm
 import { deliveredLocalFileId } from '@/fork/zeroclaw/outbound-resource-blob'
 import type { LocalDocumentCitationSource } from '@/fork/zeroclaw/delivered-citations'
 import { intakeUri } from '@/fork/mcp/resource-intake'
+import { bytesMatchTheName } from '@/fork/documents/bytes-match-the-name'
 import { getAttachment } from '@/lib/file-blob-storage'
 import { safeFileNameString } from '@/lib/safe-file-name'
 import { buildDocumentSideviewId, type CitationMap } from '@/types/citation'
@@ -201,11 +202,21 @@ export const openLocalDocument = async (
   if (!fileId) {
     return
   }
-  if (await getAttachment(fileId)) {
+  const reference = source.fileSearchReference
+  // ⚠⚠ Хранимые байты принимаются, только если они похожи на то, чем документ
+  // назвался. Ключ у нас намеренно стабильный — он выводится из пути, в этом вся
+  // польза, — а значит блоб, записанный ПРЕЖНЕЙ сборкой, живёт под ним вечно.
+  // Именно это и случилось: пока доставка конвертировала `.docx` в PDF, под именем
+  // документа легли байты PDF, и после починки доставки они никуда не делись.
+  // Открывать их заново нечего — лучше сходить за документом ещё раз.
+  //
+  // ⚠ Без рефа переделать нечего: это вложение или отданный файл, его байты
+  // положили при получении, и других взять неоткуда.
+  const stored = await getAttachment(fileId)
+  if (stored && (!reference || (await bytesMatchTheName(stored.blob, fileName)))) {
     open()
     return
   }
-  const reference = source.fileSearchReference
   if (!reference) {
     // An attachment or a delivered file: its bytes were stored when it arrived, so a
     // miss here means this device never had them. Nothing to fetch, nothing to open.
