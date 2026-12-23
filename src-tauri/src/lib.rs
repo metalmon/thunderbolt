@@ -178,7 +178,12 @@ pub fn create_app() -> tauri::Builder<tauri::Wry> {
                 .inner()
                 .clone();
             tauri::async_runtime::spawn_blocking(move || {
-                let _ = state.refresh_now();
+                // Fork: not a bare pass. A boot pass that fails — most often because a
+                // worker from the previous launch still holds the index lock — used to
+                // be the only one there was, and its failure was discarded, leaving the
+                // search to answer "still collecting" until the next restart. See
+                // `collect_at_startup`.
+                state.collect_at_startup();
             });
         }
 

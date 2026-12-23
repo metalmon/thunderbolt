@@ -199,7 +199,12 @@ impl PassRunner for GlossaRunner {
                         Response::Done(PassSummary {
                             documents: stats.unchanged + stats.added,
                             did_work: stats.added + stats.removed > 0,
-                            unreadable: Vec::new(),
+                            // ⚠ Сверка списка нечитаемых не собирает, и ПУСТОЙ список
+                            // здесь затирал тот, что собрал обычный проход: человек
+                            // видел «всё прочиталось», хотя ничего не менялось. Пустое
+                            // поле значит «не знаю», а не «их нет», и вызывающая
+                            // сторона обязана прочитать это именно так.
+                            unreadable: stats.errors.clone(),
                         })
                     }
                     Err(why) => {
