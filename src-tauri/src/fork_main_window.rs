@@ -91,6 +91,54 @@ mod tests {
     /// ⚠ Проверять надо КАЖДЫЙ конфиг, а не базовый: беда ровно в том, что
     /// платформенный перекрывает базовый целиком. Новый такой файл от апстрима
     /// обязан падать здесь, а не у заказчика на проде.
+    /// Файлы, из которых Tauri собирает описание окна. Базовый идёт первым.
+    const WINDOW_CONFIGS: [(&str, &str); 4] = [
+        ("tauri.conf.json", include_str!("../tauri.conf.json")),
+        ("tauri.linux.conf.json", include_str!("../tauri.linux.conf.json")),
+        ("tauri.macos.conf.json", include_str!("../tauri.macos.conf.json")),
+        ("tauri.dev.conf.json", include_str!("../tauri.dev.conf.json")),
+    ];
+
+    fn windows_of(name: &str, raw: &str) -> Vec<serde_json::Value> {
+        let config: serde_json::Value =
+            serde_json::from_str(raw).unwrap_or_else(|e| panic!("{name} не разбирается как JSON: {e}"));
+        config
+            .get("app")
+            .and_then(|app| app.get("windows"))
+            .and_then(|w| w.as_array())
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Платформенный конфиг не имеет права нести чужое имя в заголовке.
+    ///
+    /// Сверяется с БАЗОВЫМ конфигом, а не с литералом «Volt»: переименование
+    /// продукта тогда проходит одной правкой, а платформенный файл, отставший от
+    /// него, падает здесь. Апстримные `tauri.linux.conf.json` и
+    /// `tauri.macos.conf.json` приехали с `"title": "Thunderbolt"`, и поскольку
+    /// окно строится ИЗ ЭТОГО описания, на Linux и macOS в списке окон стояло бы
+    /// чужое имя.
+    #[test]
+    fn every_window_config_carries_the_product_name() {
+        let base = windows_of(WINDOW_CONFIGS[0].0, WINDOW_CONFIGS[0].1);
+        let expected = base
+            .first()
+            .and_then(|w| w.get("title"))
+            .expect("базовый конфиг обязан объявлять заголовок окна")
+            .clone();
+
+        for (name, raw) in &WINDOW_CONFIGS[1..] {
+            for (index, window) in windows_of(name, raw).iter().enumerate() {
+                let Some(title) = window.get("title") else { continue };
+                assert_eq!(
+                    title, &expected,
+                    "{name}: окно #{index} несёт заголовок {title}, а базовый конфиг — {expected}; \
+                     окно строится из платформенного описания, значит под этим именем его и увидят",
+                );
+            }
+        }
+    }
+
     #[test]
     fn every_window_config_leaves_creation_to_this_module() {
         for (name, raw) in [
