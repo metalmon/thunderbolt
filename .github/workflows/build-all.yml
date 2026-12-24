@@ -66,6 +66,24 @@ on:
           - default
           - system-only
           - insecure
+      # Fork: the MSI exists for ONE purpose — Group Policy, whose Software
+      # Installation node accepts `.msi` and nothing else, so an NSIS `.exe`
+      # cannot be deployed that way at all. Everything else (the kit, the
+      # download page, the updater) ships NSIS, which is where the custom
+      # template, the install hooks and the RU/EN languages live.
+      #
+      # Off by default because WiX adds ~40s to every Windows build and the
+      # result is discarded on every run that nobody asked for it. `bundle.targets`
+      # in tauri.conf therefore stays NSIS-only; turning this on passes
+      # `--bundles nsis,msi`, which overrides that list for one build.
+      msi:
+        description: 'Windows: also build the MSI (for Group Policy deployment)'
+        required: false
+        default: 'no'
+        type: choice
+        options:
+          - 'no'
+          - 'yes'
   push:
     tags:
       - 'v*.*.*'
@@ -187,12 +205,21 @@ jobs:
         uses: ./.github/actions/setup-linuxdeploy
 
       - name: Build (Tauri, unsigned desktop bundles)
-        # `targets: "all"` in tauri.conf emits every bundle for the OS: Linux →
-        # deb + rpm + AppImage, Windows → nsis + msi, macOS → app + dmg. macOS is
-        # left unsigned (no APPLE_SIGNING_IDENTITY) → an ad-hoc/unsigned .dmg.
+        # `bundle.targets` in tauri.conf drives this: Linux → deb + rpm + AppImage,
+        # Windows → nsis, macOS → app + dmg. macOS is left unsigned (no
+        # APPLE_SIGNING_IDENTITY) → an ad-hoc/unsigned .dmg.
+        #
+        # `--bundles` OVERRIDES that list rather than adding to it, so the MSI run
+        # has to name nsis as well or the installer everyone actually ships would
+        # vanish from that build.
         run: |
           bun install --frozen-lockfile
-          bun tauri build --target ${{ matrix.target }}
+          bundles=''
+          if [ "${{ runner.os }}" = "Windows" ] && [ "${{ inputs.msi }}" = "yes" ]; then
+            bundles='--bundles nsis,msi'
+            echo "MSI requested: building $bundles"
+          fi
+          bun tauri build --target ${{ matrix.target }} $bundles
         env:
           RUSTFLAGS: ''
           CARGO_INCREMENTAL: 0
@@ -238,6 +265,17 @@ jobs:
           setup=$(find "$base" -name '*-setup.exe' | head -1)
           if [ -z "$setup" ]; then echo "❌ NSIS setup.exe not found under $base"; exit 1; fi
           cp "$setup" "out/Volt_${version}_x64-setup.exe"
+
+          # Only when it was asked for — and then it is REQUIRED, not best-effort:
+          # an MSI silently missing from a run someone requested would be found by
+          # a customer's administrator rather than by us.
+          if [ "${{ inputs.msi }}" = "yes" ]; then
+            msi=$(find "$base" -name '*.msi' | head -1)
+            if [ -z "$msi" ]; then echo "❌ MSI requested but not produced under $base"; exit 1; fi
+            cp "$msi" "out/Volt_${version}_x64.msi"
+            find "$base" -name '*.msi.sig' -exec cp {} "out/Volt_${version}_x64.msi.sig" \;
+          fi
+
           echo "Collected:"
           ls -la out
 
