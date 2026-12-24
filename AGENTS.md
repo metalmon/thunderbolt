@@ -193,13 +193,38 @@ reintroduce the scroll bug. Don't panic-remove it on rebase.
 `transparent` (plus the other macOS chrome settings, by convention). If you add a new
 macOS-specific window property, put it in `tauri.macos.conf.json`, not the base config.
 
-## Windows bundle: `msi` and the Cyrillic publisher are mutually exclusive
+## Windows bundle: the MSI is built on request, and needs the ru-RU codepage
 
-`bundle.targets` is an explicit list, deliberately **without `msi`**. The installer
-identity sets `publisher` to «Окта Плюс», and WiX's `light.exe` fails on a Cyrillic
-publisher — which does not merely skip the MSI, it fails the whole Windows job and takes
-the NSIS installer down with it. The kit has only ever shipped the NSIS setup, so the MSI
-was built and discarded even when it worked.
+`bundle.targets` stays **NSIS-only**. The MSI is produced by asking for it: the
+`msi` input on `build-all.yml` (default `no`) makes the Windows leg build with
+`--bundles nsis,msi`. Off by default because WiX adds ~40 s to every Windows build
+and the result is thrown away on every run nobody wanted it for.
+
+⚠ `--bundles` **overrides** `bundle.targets` rather than adding to it, which is why
+that line names `nsis` too. Drop it and the installer everyone actually ships
+disappears from the MSI build.
+
+`bundle.windows.wix.language` is `["ru-RU"]` and stays in the config permanently: it
+is inert while `msi` is not among the targets, and it is the single setting that
+makes the MSI possible at all.
+
+⚠ **This section used to say that `msi` and the Cyrillic publisher were mutually
+exclusive — that WiX's `light.exe` fails on «Окта Плюс» and takes the whole Windows
+job down with it. That was wrong, and it stood here for months as a law.** The
+failure was a codepage default, not Cyrillic: WiX writes the installer's summary
+stream in the codepage of the installer language, and the default `en-US` is 1252,
+which cannot encode Cyrillic at all. `ru-RU` is 1251, which can. Проверено сборкой
+2026-12-24 (прогон 51564011621): `light` отработал и выдал
+`Volt_0.1.178_x64_ru-RU.msi`, 24 МБ, рядом с NSIS, издатель кириллический.
+
+**The MSI exists for Group Policy and for nothing else.** The Software Installation
+node accepts `.msi` and nothing but, so an NSIS `.exe` cannot be deployed that way;
+everything else — the kit, the download page, the updater — still goes through NSIS,
+which is where the custom template, the hooks and the RU/EN languages live.
+
+The Windows collect step mirrors the input: it ignores the MSI on an ordinary run
+and treats a missing one as a build failure when the run asked for it. Silence
+either way would be found by a customer's administrator rather than by us.
 
 `updater` is **not** a bundle target either: those artifacts come from
 `createUpdaterArtifacts`, and naming it in the list fails config validation on every
