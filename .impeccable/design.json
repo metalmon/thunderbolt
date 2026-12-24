@@ -7,15 +7,11 @@
       "name": "okta-ui",
       "designMd": "DESIGN.md of the okta-ui toolbox (its own repository; no path recorded here on purpose)",
       "sharedTokens": [
-        "bg",
-        "card",
-        "panel",
-        "muted",
-        "accent",
         "fg",
         "line",
         "primary",
-        "primary-fg"
+        "primary-fg",
+        "accent-rail"
       ],
       "divergences": [
         {
@@ -55,21 +51,21 @@
         },
         {
           "token": "bg",
-          "verdict": "resolved-24.12",
-          "why": "Светлая половина переведена на домовые значения целиком."
+          "verdict": "owner-decision",
+          "why": "Поверхности теплее домовых. Пробовали домовые (= апстримные) 24.12, вернули песок по читаемости. Цена: расхождение с апстримом 13 токенов вместо 5."
         },
         {
           "token": "step-floor-1.12",
           "verdict": "retired-24.12",
-          "why": "Выдуманный порог, подписанный несуществующим согласием владельца; над #f5f2ee недостижим (чистый белый даёт 1,116)."
+          "why": "Выдуманный порог, подписанный несуществующим согласием владельца. На песке выполняется сам собой; проверять необоснованное число значит закреплять вкус как требование."
         }
       ]
     },
     "colorMeta": {
       "bg": {
         "role": "neutral",
-        "displayName": "Лист",
-        "canonical": "#f5f2ee",
+        "displayName": "Лист (песок)",
+        "canonical": "#ece7dd",
         "dark": "#131313",
         "paper": "#faf9f3",
         "tonalRamp": [
@@ -81,12 +77,13 @@
           "#b5ab9d",
           "#d6cfc3",
           "#f4f1ec"
-        ]
+        ],
+        "note": "Решение владельца: переводили на домовой #f5f2ee 24.12 и вернули в тот же день — светлее на 3,7 пункта светлоты, на длинном чтении утомляет, хотя по контрасту выигрывает."
       },
       "card": {
         "role": "neutral",
         "displayName": "Карточка",
-        "canonical": "#faf8f5",
+        "canonical": "#f9f7f3",
         "dark": "#222123",
         "paper": "#fefefc",
         "tonalRamp": [
@@ -103,21 +100,21 @@
       "panel": {
         "role": "neutral",
         "displayName": "Панель и рейка (в .paper рейка жёлтая, панель белая)",
-        "canonical": "#fefdfb",
+        "canonical": "#fdfcfa",
         "dark": "#222123",
         "paper": "#fefefc"
       },
       "muted": {
         "role": "neutral",
         "displayName": "Приглушённая подложка",
-        "canonical": "#f0ede6",
+        "canonical": "#e1dbce",
         "dark": "#232323",
         "paper": "#f0eee6"
       },
       "accent": {
         "role": "neutral",
         "displayName": "Подложка выбранного",
-        "canonical": "#eeebe6",
+        "canonical": "#e0dacd",
         "dark": "#373636",
         "paper": "#eeeade"
       },
@@ -537,6 +534,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "b43344927cba6e90ef0772339aeedf72fe922527efbee4693e4e00d465472015"
+    "digest": "edefe18ac1f7728945bbee7a5d52cb0e568598e008d14309193d1bcfb533cca0"
   }
 }
