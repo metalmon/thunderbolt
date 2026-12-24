@@ -77,4 +77,42 @@ mod tests {
             "сборка потеряла создание окна: запрос нового окна перехватывать будет некому",
         );
     }
+
+    /// Ни один конфиг не имеет права создавать окно сам.
+    ///
+    /// Окно строит `create()` выше, поэтому в описании окна обязан стоять
+    /// `"create": false`. Апстрим 24.11.2026 завёл ПЛАТФОРМЕННЫЕ конфиги
+    /// (`tauri.linux.conf.json`, `tauri.macos.conf.json`), а Tauri подмешивает их
+    /// поверх базового и массив `windows` ЗАМЕНЯЕТ целиком — вместе с нашим
+    /// `create: false`. На Linux и macOS окно начинало создаваться дважды:
+    /// `a webview with label 'main' already exists`, паника в setup-хуке, SIGABRT
+    /// на старте. Windows уцелел только потому, что своего конфига не имеет.
+    ///
+    /// ⚠ Проверять надо КАЖДЫЙ конфиг, а не базовый: беда ровно в том, что
+    /// платформенный перекрывает базовый целиком. Новый такой файл от апстрима
+    /// обязан падать здесь, а не у заказчика на проде.
+    #[test]
+    fn every_window_config_leaves_creation_to_this_module() {
+        for (name, raw) in [
+            ("tauri.conf.json", include_str!("../tauri.conf.json")),
+            ("tauri.linux.conf.json", include_str!("../tauri.linux.conf.json")),
+            ("tauri.macos.conf.json", include_str!("../tauri.macos.conf.json")),
+            ("tauri.dev.conf.json", include_str!("../tauri.dev.conf.json")),
+        ] {
+            let config: serde_json::Value =
+                serde_json::from_str(raw).unwrap_or_else(|e| panic!("{name} не разбирается как JSON: {e}"));
+            let Some(windows) = config.get("app").and_then(|app| app.get("windows")).and_then(|w| w.as_array())
+            else {
+                continue; // конфиг окон не объявляет — он базовый не перекрывает
+            };
+            for (index, window) in windows.iter().enumerate() {
+                assert_eq!(
+                    window.get("create"),
+                    Some(&serde_json::Value::Bool(false)),
+                    "{name}: окно #{index} не объявляет \"create\": false — Tauri создаст его сам, \
+                     и create() выше построит второе: «a webview with label `main` already exists» на старте",
+                );
+            }
+        }
+    }
 }
