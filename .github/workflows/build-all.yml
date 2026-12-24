@@ -212,14 +212,13 @@ jobs:
         # `--bundles` OVERRIDES that list rather than adding to it, so the MSI run
         # has to name nsis as well or the installer everyone actually ships would
         # vanish from that build.
+        # ⚠ This step has no `shell:`, so on Windows it runs in PowerShell while the
+        # other legs run in bash. The flag is therefore built as a GitHub
+        # expression, which both shells see as literal text — a POSIX `if [ … ]`
+        # here is a PowerShell parse error, and it fails before Tauri is reached.
         run: |
           bun install --frozen-lockfile
-          bundles=''
-          if [ "${{ runner.os }}" = "Windows" ] && [ "${{ inputs.msi }}" = "yes" ]; then
-            bundles='--bundles nsis,msi'
-            echo "MSI requested: building $bundles"
-          fi
-          bun tauri build --target ${{ matrix.target }} $bundles
+          bun tauri build --target ${{ matrix.target }} ${{ (runner.os == 'Windows' && inputs.msi == 'yes') && '--bundles nsis,msi' || '' }}
         env:
           RUSTFLAGS: ''
           CARGO_INCREMENTAL: 0
