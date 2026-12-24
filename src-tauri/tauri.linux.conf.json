@@ -3,7 +3,7 @@
   "app": {
     "windows": [
       {
-        "title": "Thunderbolt",
+        "title": "Volt",
         "create": false,
         "width": 1400,
         "height": 1000,
