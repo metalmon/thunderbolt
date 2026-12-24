@@ -71,7 +71,7 @@
         // eye. It paints before anything else
         // and also seeds `theme-color`, so a stale value here is a visible flash of the
         // old palette and a title bar that no longer matches the canvas.
-        var background = isColor ? candidate : isPaper ? '#faf9f3' : isDark ? '#131313' : '#f5f2ee'
+        var background = isColor ? candidate : isPaper ? '#faf9f3' : isDark ? '#131313' : '#ece7dd'
         document.documentElement.classList.add(isPaper ? 'paper' : isDark ? 'dark' : 'light')
         document.documentElement.style.backgroundColor = background
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background)
