@@ -17,6 +17,12 @@
         "value": "plantin cyr mt'\")",
         "createdAt": "2026-12-24T03:43:12.715Z",
         "reason": "Ложное срабатывание: гарнитура Plantin Cyr MT объявлена в DESIGN.md (typography.display/body/chat), а детектор выдрал покалеченное значение с кавычкой и скобкой из строки теста. Сама строка - assert в src/artifacts/theme-tokens.test.ts о том, что во впрыск артефакта попадает @font-face шрифта чата; оформления там нет."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "lora variable",
+        "createdAt": "2026-12-24T04:04:52.540Z",
+        "reason": "Ложное срабатывание: web/ - публичный маркетинговый сайт апстрима и его документация Starlight. Все три файла чисто апстримные, ни одна ветвь форка их не трогает; Lora Variable - издательская гарнитура этого сайта (она же в marketing.css, spark-privacy.css, spark-enterprise.css). DESIGN.md описывает типографику ПРИЛОЖЕНИЯ, а не сайта, и сайт заказчику не поставляется - в контуре нет интернета. Тот же довод, что у записи gradient-text для spark.css."
       }
     ]
   }
