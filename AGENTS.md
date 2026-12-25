@@ -54,28 +54,60 @@ matters; current order:
 4. `fork/hooks` — thin import-plus-call seams in upstream files: ZeroClaw
    wiring + the acp-stop-busy fix (MPL, invasive). All ZeroClaw behaviour lives
    in `fork/additive`'s files.
-5. `fork/voice-gemini-live` — adds only the Gemini Live engine into upstream's
+5. `fork/linux-window-resize` — Linux edge/corner resize for frameless windows:
+   additive `src/fork/window-resize/**` plus one import seam and
+   `capabilities/default.json`. After `fork/hooks`, which edits that same
+   capability file.
+6. `fork/voice-gemini-live` — adds only the Gemini Live engine into upstream's
    voice router + backend relay route + `voice.tsx` seams.
-6. `fork/anon-agent-manage` — relaxes custom-agent management for anonymous
+7. `fork/anon-agent-manage` — relaxes custom-agent management for anonymous
    (local-only) accounts; self-contained, removable.
-7. `fork/sandbox-host` — `frame-src` in the Tauri CSP; own-CSP origin for
+8. `fork/sandbox-host` — `frame-src` in the Tauri CSP; own-CSP origin for
    sandboxed artifact HTML.
-8. `fork/spinner` — swaps lucide `Loader2` for the Volt `<Spinner>` (build
+9. `fork/spinner` — swaps lucide `Loader2` for the Volt `<Spinner>` (build
    alias).
-9. `fork/perf` — GPU-smooth panel/overlay animation tweaks.
-10. `fork/chat-scroll` — hold the last-message viewport reserve after settle.
-11. `fork/chat-density` — two presentational classes that tighten a turn's
+10. `fork/perf` — GPU-smooth panel/overlay animation tweaks.
+11. `fork/chat-scroll` — hold the last-message viewport reserve after settle.
+12. `fork/chat-density` — two presentational classes that tighten a turn's
     vertical rhythm; removable.
-12. `fork/hide-integrations` — TEMPORARY, removable: hides Google/Microsoft
+13. `fork/a11y-craft` — accessibility and craft repairs. Shares `src/index.css`
+    with `fork/perf` and `fork/dev` but touches only the `.skill-token` rules, so
+    its position is free.
+14. `fork/miniapp-chrome` — the host's own floating chrome for mini apps;
+    removable, and no overlap with `fork/hooks`, which edits the bridge instead.
+15. `fork/hide-integrations` — TEMPORARY, removable: hides Google/Microsoft
     integrations until the backend has OAuth creds.
-13. `fork/perm-title-interim` — localizes the "Approve {tool}?" title; self-
+16. `fork/perm-title-interim` — localizes the "Approve {tool}?" title; self-
     disables once ZeroClaw localizes.
-14. `fork/local-web-fetch` — reading a page without the Pro lane: `fetch_content`
+17. `fork/server-address` — a server address typed without a scheme still
+    connects. Self-contained (`src/lib/server-connection.ts` and its test, which
+    no other branch touches), so its position is free.
+18. `fork/local-models` — llama.cpp and LM Studio as first-class providers:
+    device-local model rows, the context window and reasoning options asked of
+    the server, keyless endpoints. Before `fork/local-web-fetch` so that branch
+    keeps landing last on `src/ai/fetch.ts`.
+19. `fork/file-search` — search over the user's own folders: glossa linked into
+    the desktop binary behind the `file-search` feature.
+    ⚠ **This branch carries a conflict that recurs on every rebuild.** It collapses
+    the two platform `Builder::setup` calls in `src-tauri/src/lib.rs` into one, and
+    so does `fork/hooks` — same lines, both needed. Resolve by taking assembled
+    `master`'s side whole and re-deriving the fork's edit inside it, never by union:
+    union leaves two setups, and `setup` ASSIGNS, so the second silently cancels the
+    first. Two tests guard it (`the_app_is_built_with_exactly_one_setup_closure`
+    and `the_app_builds_its_main_window_through_this_module`); the full recipe is
+    the comment on this entry in `dev-local/fork-branches.ps1`.
+20. `fork/local-web-fetch` — reading a page without the Pro lane: `fetch_content`
     stays (no search) wherever `shouldIncludeProTools` is false. Desktop only; the
     request is pinned in Rust to an address validated in TypeScript, so the name is
     resolved exactly once. See `docs/development/autonomous-web-fetch.md`.
-15. `fork/dev` — local dev/build fixes + fork tooling & docs; applied last so
+21. `fork/cli` — its own branch because `cli/` is upstream's fastest-moving tree
+    and touches nothing the other branches do, so its conflicts stay out of theirs.
+    Before `fork/dev`, whose release matrix builds what this branch names.
+22. `fork/dev` — local dev/build fixes + fork tooling & docs; applied last so
     its overrides win.
+
+⚠ `fork/docx-viewer` is RETIRED (upstream 0.1.174 shipped its own viewer). The ref
+stays for archaeology; never re-add it to the list.
 
 Per-branch apply-order rationale lives as comments in `dev-local/fork-branches.ps1`.
 
