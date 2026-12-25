@@ -212,6 +212,15 @@ impl Engine {
                 tracing::warn!(target: "volt_file_search", elapsed_ms, "a peer held the index lock");
                 anyhow::bail!("another process is indexing")
             }
+            // Той же природы, что и `Skipped` выше: состояние, которого на этом пути
+            // быть не может. Отмена приходит только от остановки рабочего glossa, а
+            // рабочего сюда не передаём и флага отмены не ставим — остановить этот
+            // проход некому. Разбор целиком — у близнеца в `worker_pass.rs::report`.
+            // Отказываем, а не молчим.
+            Outcome::Cancelled => {
+                tracing::error!(target: "volt_file_search", elapsed_ms, "pass reported cancelled; nobody asked it to stop");
+                anyhow::bail!("the pass stopped without being asked")
+            }
             Outcome::Failed(why) => {
                 tracing::warn!(target: "volt_file_search", elapsed_ms, why = %why, "pass failed");
                 anyhow::bail!("{why}")
@@ -230,7 +239,26 @@ impl Engine {
         })
     }
 
+    /// Кем обновлять попадание, чей документ успел измениться.
+    ///
+    /// ⚠⚠ Заглушки здесь не бывает, и это решение glossa: `Refresher` намеренно НЕ
+    /// `Option`, потому что `None` «молча теряет защиту от устаревших попаданий»
+    /// (`retrieve/rerank.rs:265`). Для нас это не формальность: корпус на сетевой шаре пишут
+    /// другие люди, и выдача по документу, которого уже нет в том виде, — это цитата в пустоту.
+    ///
+    /// ⚠ `inline`, а не `spawn`: мы уже на блокирующем потоке (`spawn_blocking` в
+    /// командах), и заводить себе чужие потоки незачем. Бюджет берём их же, а не
+    /// выдумываем своё число.
+    fn refresh_worker(&self) -> glossa::index::worker::Worker {
+        glossa::index::worker::Worker::inline(self.roots.clone(), self.state_base.clone())
+    }
+
     pub fn search(&self, query: &str, limit: usize) -> anyhow::Result<String> {
+        let worker = self.refresh_worker();
+        let refresher = glossa::retrieve::rerank::Refresher {
+            worker: &worker,
+            budget: glossa::index::worker::search_refresh_budget(),
+        };
         let (out, _hits) = tools::search(
             &self.index,
             &self.glossa_dir(),
@@ -240,6 +268,7 @@ impl Engine {
             None,
             &TraceLog::disabled(),
             None,
+            &refresher,
         );
         Ok(out.text)
     }
@@ -299,12 +328,18 @@ impl Engine {
             ..GrepOpts::default()
         }
         .with_default_context();
+        let worker = self.refresh_worker();
+        let refresher = glossa::retrieve::rerank::Refresher {
+            worker: &worker,
+            budget: glossa::index::worker::search_refresh_budget(),
+        };
         let out = tools::grep(
             &self.state_base,
             &self.index,
             pattern,
             &opts,
             &TraceLog::disabled(),
+            &refresher,
         );
         Ok(out.text)
     }
