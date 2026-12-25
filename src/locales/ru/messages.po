@@ -2740,6 +2740,11 @@ msgstr "Передавать обезличенные данные об испо
 msgid "Done"
 msgstr "Готово"
 
+#. placeholder {0}: formatters.percent(fraction)
+#: src/fork/ui/living-rail.tsx
+msgid "Done {0}"
+msgstr "Готово {0}"
+
 #: src/components/xlsx-preview/chart-labels.ts
 msgid "Doughnut chart"
 msgstr "Кольцевая диаграмма"
