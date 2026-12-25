@@ -39,8 +39,8 @@ import { PlainTextBody } from './local-plain-viewer'
  * ⚠ Только название и действие. Почему вёрстки нет и откуда берётся текст —
  * написано выше, у кода, а не на экране.
  */
-export const onlyTheDocumentsText = msg`Только текст документа`
-export const downloadItForTheLayout = msg`Скачайте его, чтобы открыть с вёрсткой.`
+export const onlyTheDocumentsText = msg`The document's text only`
+export const downloadItForTheLayout = msg`Download it to open it with its layout.`
 
 /**
  * Адрес документа, чей текст надо показать вместо «предпросмотр недоступен», или

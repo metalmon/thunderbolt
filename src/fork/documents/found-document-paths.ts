@@ -60,7 +60,7 @@ export const forgetFoundDocuments = (): void => {
  * язык загрузки. Экспортирован, чтобы тест мог различить ДВА отказа — они говорят
  * человеку разное, и «просто бросило исключение» этого не проверяет.
  */
-export const documentIsOnAnotherDevice = msg`Документ лежит на другом устройстве: он найден в папках того компьютера, и открыть его можно только там.`
+export const documentIsOnAnotherDevice = msg`This document is on another device: it was found in that computer's folders and can only be opened there.`
 
 /**
  * ⚠ Одна формулировка на два случая намеренно. Отказ индекса не позволяет
@@ -68,7 +68,7 @@ export const documentIsOnAnotherDevice = msg`Документ лежит на д
  * просто не находит, что отдать, — а догадка здесь дороже перечисления. Точную
  * причину пишем в консоль, человеку называем обе.
  */
-export const documentIsUnreadable = msg`Документ больше не читается с диска — возможно, он переехал или его папку отключили.`
+export const documentIsUnreadable = msg`This document can no longer be read from disk — it may have moved, or its folder was turned off.`
 
 /** Доставка без байтов и с байтами: ровно то, что отдаёт `file_search_source`. */
 type Delivery = { name: string; mime: string; size: number; base64: string }
@@ -105,7 +105,7 @@ export const loadFoundDocumentBlob = async (documentPath: string): Promise<Blob>
  * крупнее того, что разбирается), либо текстового слоя у него нет вовсе — скан.
  * Выдумывать здесь нечего, и панель так и говорит.
  */
-export const documentHasNoIndexedText = msg`Текста этого документа в индексе нет`
+export const documentHasNoIndexedText = msg`The index holds no text for this document`
 
 /** Как вебвью зовёт нативную сторону. Подменяется тестом, иначе — настоящий IPC. */
 export type IndexTextDeps = {

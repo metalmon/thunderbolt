@@ -89,6 +89,6 @@ export const previewKindFromBytes = (mimeType: string, byName: FileType): Previe
  * ⚠ Только действие, без объяснений механики: почему OLE значит пароль — написано
  * выше, у кода, а не на экране.
  */
-export const documentIsPasswordProtected = msg`Документ защищён паролем`
+export const documentIsPasswordProtected = msg`This document is password-protected`
 
-export const openProtectedDocumentInItsApp = msg`Откройте его в своей программе.`
+export const openProtectedDocumentInItsApp = msg`Open it in its own application.`
