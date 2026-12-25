@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Живая рейка в экранах</title>
+<style>
+  :root{
+    --bg:#ece7dd; --content:#f3efe7; --card:#f9f7f3; --line:#e5dfd5;
+    --ink:#262120; --soft:#645d53; --bad:#a8342a; --accent:#c45a2c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:26px;background:#d9d3c7;
+       font-family:'Plantin Cyr MT',Georgia,serif;font-size:14px;color:var(--ink)}
+  .cap{font-family:ui-monospace,monospace;font-size:10px;color:#6c6457;
+       letter-spacing:.12em;text-transform:uppercase;margin:0 0 10px}
+  .win{display:flex;border-radius:14px;overflow:hidden;background:var(--content);
+       box-shadow:0 1px 0 rgba(0,0,0,.06);margin-bottom:30px}
+
+  /* ── рейка ── */
+  .rail{display:inline-block}
+  .rail .ln{display:flex;align-items:baseline;gap:10px;font-size:12px;color:var(--soft)}
+  .rail .val{margin-left:8px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .rail .tr{position:relative;height:1px;margin-top:6px;background:var(--line)}
+  .rail .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--soft)}
+  .rail.walk .tr{background:repeating-linear-gradient(90deg,var(--line) 0 3px,transparent 3px 6px)}
+  .rail.fail .ln{color:var(--bad)}
+  .rail.fail .tr{background:repeating-linear-gradient(90deg,var(--bad) 0 5px,transparent 5px 10px);opacity:.55}
+
+  /* ── боковая ── */
+  .side{width:232px;background:var(--bg);padding:16px 12px;flex:none;
+        display:flex;flex-direction:column;gap:2px;font-size:13px}
+  .side .grp{font-size:11px;color:var(--soft);margin:14px 0 6px;padding-left:10px}
+  .side .grp:first-child{margin-top:4px}
+  .side a{display:block;padding:7px 10px;border-radius:8px;color:var(--ink);text-decoration:none}
+  .side a.on{background:#e3ddd0}
+  .side .foot{margin-top:auto;padding:10px;color:var(--soft);font-size:12px}
+
+  /* ── основное ── */
+  .main{flex:1;padding:22px 26px 26px;min-width:0}
+  .top{display:flex;align-items:flex-end;gap:18px;margin-bottom:20px}
+  h1{font-family:'Mozilla Headline Variable','Segoe UI',system-ui,sans-serif;
+     font-size:25px;font-weight:650;margin:0;letter-spacing:-.01em}
+  .plus{width:30px;height:30px;border:1px solid var(--line);
+        border-radius:8px;background:#fdfcfa;display:grid;place-items:center;color:var(--soft)}
+  .card{border:1px solid var(--line);border-radius:12px;background:var(--card);
+        padding:14px 18px;display:flex;align-items:center;gap:18px;margin-bottom:9px}
+  .nm{font-weight:600}
+  .pt{color:var(--soft);font-size:12px;margin-top:2px}
+  .rt{margin-left:auto}
+  .sw{width:32px;height:18px;border-radius:999px;background:var(--accent);position:relative;flex:none}
+  .sw.off{background:#d6cfc2}
+  .sw::after{content:'';position:absolute;top:2px;right:2px;width:14px;height:14px;
+             border-radius:999px;background:#fff}
+  .sw.off::after{right:auto;left:2px}
+
+  /* ── чат ── */
+  .msg{max-width:520px;margin-left:auto;background:#e8e2d5;border-radius:16px;
+       padding:12px 16px;margin-bottom:16px}
+  .chip{border:1px solid var(--line);border-radius:12px;background:var(--card);
+        padding:12px 16px;max-width:420px;margin-bottom:14px}
+  .chip .nm2{font-weight:600;font-size:13px}
+  .composer{border:1px solid var(--line);border-radius:20px;background:#fdfcfa;
+            padding:12px 16px;color:var(--soft);margin-top:18px}
+</style>
+</head>
+<body>
+
+<p class="cap">1 · настройки → поиск по файлам: рейка справа, вплотную к «+»</p>
+<div class="win">
+  <div class="side">
+    <div class="grp">Агенты</div><a>Все агенты</a>
+    <div class="grp">Что используют агенты</div>
+    <a>Навыки</a><a>Память</a><a>Подключения</a><a>Модели</a><a>Поиск в сети</a>
+    <a class="on">Поиск по файлам</a>
+    <div class="grp">Настройки</div><a>Параметры</a><a>Устройства</a>
+    <div class="foot">Администратор Вольт</div>
+  </div>
+  <div class="main">
+    <div class="top">
+      <h1>Поиск по файлам</h1>
+      <div class="rail walk" style="margin-left:auto;padding-bottom:3px">
+        <div class="ln"><span>Индексация</span><span class="val">0:12</span></div>
+        <div class="tr"></div>
+      </div>
+      <div class="plus">+</div>
+    </div>
+    <div class="card">
+      <div><div class="nm">Окта Плюс</div><div class="pt">D:\OktaPlus</div></div>
+      <div class="rt" style="color:var(--soft);font-size:12px">12 480 документов · 2 часа назад</div>
+      <div class="sw"></div>
+    </div>
+    <div class="card">
+      <div><div class="nm">Разработка на E</div><div class="pt">E:\</div></div>
+      <div class="rt"></div>
+      <div class="sw off"></div>
+    </div>
+    <div class="card">
+      <div><div class="nm">Архив</div><div class="pt">\\server\arch</div></div>
+      <div class="rt">
+        <div class="rail fail">
+          <div class="ln"><span>Нет доступа</span></div><div class="tr"></div>
+        </div>
+      </div>
+      <div class="sw"></div>
+    </div>
+  </div>
+</div>
+
+<p class="cap">2 · то же место, когда glossa отдаст ход: шкала появилась — пунктир стал сплошным</p>
+<div class="win">
+  <div class="side">
+    <div class="grp">Агенты</div><a>Все агенты</a>
+    <div class="grp">Что используют агенты</div>
+    <a>Навыки</a><a>Память</a><a>Подключения</a><a>Модели</a><a>Поиск в сети</a>
+    <a class="on">Поиск по файлам</a>
+    <div class="grp">Настройки</div><a>Параметры</a><a>Устройства</a>
+    <div class="foot">Администратор Вольт</div>
+  </div>
+  <div class="main">
+    <div class="top">
+      <h1>Поиск по файлам</h1>
+      <div class="rail" style="margin-left:auto;padding-bottom:3px">
+        <div class="ln"><span>Индексация</span><span class="val">42&nbsp;%</span></div>
+        <div class="tr"><i style="width:42%"></i></div>
+      </div>
+      <div class="plus">+</div>
+    </div>
+    <div class="card">
+      <div><div class="nm">Окта Плюс</div><div class="pt">D:\OktaPlus</div></div>
+      <div class="rt">
+        <div class="rail">
+          <div class="ln"><span>Индексация</span><span class="val">78&nbsp;%</span></div>
+          <div class="tr"><i style="width:78%"></i></div>
+        </div>
+      </div>
+      <div class="sw"></div>
+    </div>
+    <div class="card">
+      <div><div class="nm">Договоры</div><div class="pt">D:\Договоры</div></div>
+      <div class="rt">
+        <div class="rail walk">
+          <div class="ln"><span>В очереди</span></div><div class="tr"></div>
+        </div>
+      </div>
+      <div class="sw"></div>
+    </div>
+  </div>
+</div>
+
+<p class="cap">3 · тот же элемент в чате: долгая работа инструмента</p>
+<div class="win">
+  <div class="side">
+    <div class="grp">Агенты</div><a>Все агенты</a>
+    <div class="grp">Что используют агенты</div>
+    <a>Навыки</a><a>Память</a><a>Подключения</a><a>Модели</a>
+    <div class="grp">Настройки</div><a>Параметры</a><a>Устройства</a>
+    <div class="foot">Администратор Вольт</div>
+  </div>
+  <div class="main">
+    <div class="msg">Собери из договоров за год таблицу по срокам</div>
+    <div class="chip">
+      <div class="nm2">сводка-сроки.xlsx</div>
+      <div class="rail" style="min-width:100%;margin-top:9px">
+        <div class="ln"><span>Сборка книги</span><span class="val">64&nbsp;%</span></div>
+        <div class="tr"><i style="width:64%"></i></div>
+      </div>
+    </div>
+    <div class="rail walk">
+      <div class="ln"><span>Чтение документов</span><span class="val">0:31</span></div>
+      <div class="tr"></div>
+    </div>
+    <div class="composer">Спросите что угодно…</div>
+  </div>
+</div>
+
+</body>
+</html>
