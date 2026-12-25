@@ -16,8 +16,8 @@
   .wrap{max-width:720px}
   h1{font-family:'Mozilla Headline Variable','Segoe UI',system-ui,sans-serif;
      font-size:24px;font-weight:650;margin:0;letter-spacing:-.01em}
-  .sec{font-family:ui-monospace,monospace;font-size:10px;color:var(--soft);
-       letter-spacing:.12em;text-transform:uppercase;margin:0 0 18px}
+  .sec{font-family:ui-monospace,monospace;font-size:11px;color:var(--soft);
+       letter-spacing:.05em;text-transform:uppercase;margin:0 0 18px}
   .gap{height:52px}
 
   /* ─────────── ЖИВАЯ РЕЙКА ─────────── */
@@ -53,7 +53,8 @@
 
   /* кончилось — рейка полная и гаснет вместе со словом */
   .rail.over .track i{width:100%}
-  .rail.over .line,.rail.over .track{opacity:.4}
+  /* гаснет УХОД, а не покой: состояние читаемо всё время, пока оно есть */
+  .rail.over .tr i{background:var(--soft)}
 
   /* ─────────── обрамление примеров ─────────── */
   .head{display:flex;align-items:flex-end;gap:28px;margin-bottom:34px}
@@ -71,8 +72,8 @@
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:34px 44px}
   .anat{position:relative}
   .anat .tag{
-    font-family:ui-monospace,monospace;font-size:10px;color:var(--soft);
-    letter-spacing:.06em;margin-top:9px
+    font-family:ui-monospace,monospace;font-size:11px;color:var(--soft);
+    letter-spacing:.05em;margin-top:9px
   }
 </style>
 </head>
