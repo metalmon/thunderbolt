@@ -133,7 +133,7 @@ export const LivingRail = ({ label, progress, className }: LivingRailProps) => {
         )}
       </div>
       {/* Доля проговаривается словами: по одной линейке её не прочитать. */}
-      {measured && <span className="sr-only">{t`Готово ${formatters.percent(fraction)}`}</span>}
+      {measured && <span className="sr-only">{t`Done ${formatters.percent(fraction)}`}</span>}
     </div>
   )
 }

@@ -2934,6 +2934,11 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
+#. placeholder {0}: formatters.percent(fraction)
+#: src/fork/ui/living-rail.tsx
+msgid "Done {0}"
+msgstr ""
+
 #: src/components/xlsx-preview/chart-labels.ts
 msgid "Doughnut chart"
 msgstr ""

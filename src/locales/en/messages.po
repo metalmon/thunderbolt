@@ -2934,6 +2934,11 @@ msgstr "Donate anonymous usage data"
 msgid "Done"
 msgstr "Done"
 
+#. placeholder {0}: formatters.percent(fraction)
+#: src/fork/ui/living-rail.tsx
+msgid "Done {0}"
+msgstr "Done {0}"
+
 #: src/components/xlsx-preview/chart-labels.ts
 msgid "Doughnut chart"
 msgstr "Doughnut chart"
