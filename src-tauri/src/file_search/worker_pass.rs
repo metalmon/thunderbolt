@@ -109,6 +109,30 @@ impl GlossaRunner {
                 tracing::info!(target: "volt_file_search", elapsed_ms, budgeted, "a peer held the index lock");
                 Response::Contended
             }
+            // ⚠⚠ Состояния, которого в нашей сборке нет вовсе. Отмена доезжает до
+            // их `Outcome` ровно от `Done::Cancelled`, то есть от остановки их
+            // рабочего (`worker.rs::stop` заполняет отменой каждый ждущий слот), —
+            // а рабочего мы этому `Freshener` не передаём и флага отмены не ставим.
+            // ⚠ Их `Done::TimedOut` сюда НЕ ведёт, хотя одна их ветвь отображает и
+            // его в отмену: `Freshness` ждёт через `wait_for_completion`, у
+            // которого срока нет вообще, а `TimedOut` возвращает только `wait(within)`
+            // на пути чтения. И значит он не «истекло ожидание чужого замка», как
+            // можно прочитать по имени: работа при нём продолжается и допишет
+            // результат — сам автор зовёт это «a timeout ends the WAIT, not the WORK».
+            //
+            // Ответа в протоколе у отмены поэтому нет, и выдумывать его нельзя:
+            // `Busy` сказал бы «ничего не было должно», `Contended` — «индексирует
+            // сосед», а здесь не записано НИЧЕГО и индекс может быть позади. Обе
+            // формы соврали бы. Приедет — значит проход остановили, не спросив нас,
+            // и это неисправность, а не чистое завершение: тревогу «проходы падают»
+            // чистая остановка поднимать не имеет права, а эта обязана, потому что
+            // её никто не заказывал. Когда рабочего мы им передадим, `Cancelled`
+            // станет означать ровно «рабочий выключается» — вот тогда отказ здесь
+            // меняется на тишину, и не раньше.
+            Outcome::Cancelled => {
+                tracing::error!(target: "volt_file_search", elapsed_ms, budgeted, "pass reported cancelled; nobody asked it to stop");
+                Response::Failed(String::from("the pass stopped without being asked"))
+            }
             Outcome::Failed(why) => {
                 tracing::warn!(target: "volt_file_search", elapsed_ms, budgeted, why = %why, "pass failed");
                 Response::Failed(why.to_string())
