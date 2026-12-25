@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Живая рейка</title>
+<style>
+  :root {
+    --bg:#ece7dd; --card:#f9f7f3; --panel:#fdfcfa;
+    --line:#e5dfd5; --ink:#262120; --soft:#645d53; --bad:#a8342a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:44px 48px 56px; background:var(--bg); color:var(--ink);
+    font-family:'Plantin Cyr MT',Georgia,serif; font-size:14px;
+  }
+  .wrap{max-width:720px}
+  h1{font-family:'Mozilla Headline Variable','Segoe UI',system-ui,sans-serif;
+     font-size:24px;font-weight:650;margin:0;letter-spacing:-.01em}
+  .sec{font-family:ui-monospace,monospace;font-size:10px;color:var(--soft);
+       letter-spacing:.12em;text-transform:uppercase;margin:0 0 18px}
+  .gap{height:52px}
+
+  /* ─────────── ЖИВАЯ РЕЙКА ─────────── */
+  .rail{display:inline-block;min-width:190px}
+  .rail .line{
+    display:flex;align-items:baseline;gap:10px;
+    font-size:12px;color:var(--soft);
+  }
+  .rail .val{margin-left:auto;color:var(--ink);font-variant-numeric:tabular-nums}
+  .rail .track{
+    position:relative;height:1px;margin-top:7px;background:var(--line);overflow:hidden;
+  }
+  .rail .track i{position:absolute;inset:0 auto 0 0;background:var(--soft)}
+
+  /* ход известен — сплошная — шкала есть, чернила доходят до доли */
+  .rail.done42 .track i{width:42%}
+  .rail.done78 .track i{width:78%}
+
+  /* ход неизвестен — РЕЙКА ПУНКТИРНАЯ и НЕ ДВИЖЕТСЯ.
+     Меры у нас нет — значит и шкалы нет; движется только время в значении. */
+  .rail.walk .track{
+    background:repeating-linear-gradient(90deg,var(--line) 0 3px,transparent 3px 6px);
+  }
+  .rail.walk .track i{display:none}
+
+  /* отказ — рейка рвётся, движения нет */
+  .rail.fail .line{color:var(--bad)}
+  .rail.fail .track{
+    background:repeating-linear-gradient(90deg,var(--bad) 0 5px,transparent 5px 10px);
+    opacity:.55;
+  }
+  .rail.fail .track i{display:none}
+
+  /* кончилось — рейка полная и гаснет вместе со словом */
+  .rail.over .track i{width:100%}
+  .rail.over .line,.rail.over .track{opacity:.4}
+
+  /* ─────────── обрамление примеров ─────────── */
+  .head{display:flex;align-items:flex-end;gap:28px;margin-bottom:34px}
+  .card{
+    border:1px solid var(--line);border-radius:12px;background:var(--card);
+    padding:16px 20px;display:flex;align-items:center;gap:20px;margin-bottom:10px
+  }
+  .card .nm{font-weight:600}
+  .card .pt{color:var(--soft);font-size:12px;margin-top:3px}
+  .card .rt{margin-left:auto}
+  .sw{width:34px;height:19px;border-radius:999px;background:#c45a2c;position:relative;flex:none}
+  .sw::after{content:'';position:absolute;top:2px;right:2px;width:15px;height:15px;
+             border-radius:999px;background:#fff}
+  .note{color:var(--soft);font-size:12px;margin:10px 0 0;max-width:460px;line-height:1.5}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:34px 44px}
+  .anat{position:relative}
+  .anat .tag{
+    font-family:ui-monospace,monospace;font-size:10px;color:var(--soft);
+    letter-spacing:.06em;margin-top:9px
+  }
+</style>
+</head>
+<body><div class="wrap">
+
+  <p class="sec">элемент — живая рейка</p>
+  <div class="grid">
+    <div class="anat">
+      <div class="rail walk">
+        <div class="line"><span>Просматриваю</span><span class="val">0:12</span></div>
+        <div class="track"><i></i></div>
+      </div>
+      <div class="tag">слово · значение · рейка</div>
+    </div>
+    <p class="note">
+      Ни рамки, ни заливки, ни тени, ни крутилки. Слово и линейка под ним — два типографских факта,
+      которые на бумаге и так есть. Линейка и есть индикатор.
+    </p>
+  </div>
+
+  <div class="gap"></div>
+  <p class="sec">ход неизвестен · ход известен</p>
+  <div class="grid">
+    <div>
+      <div class="rail walk">
+        <div class="line"><span>Просматриваю</span><span class="val">0:12</span></div>
+        <div class="track"><i></i></div>
+      </div>
+      <div class="tag">пунктир — шкалы нет, движется только время</div>
+    </div>
+    <div>
+      <div class="rail done42">
+        <div class="line"><span>Разбираю</span><span class="val">42&nbsp;%</span></div>
+        <div class="track"><i></i></div>
+      </div>
+      <div class="tag">сплошная — шкала есть, чернила доходят до доли</div>
+    </div>
+  </div>
+
+  <div class="gap"></div>
+  <p class="sec">отказ · завершение</p>
+  <div class="grid">
+    <div>
+      <div class="rail fail">
+        <div class="line"><span>Проход не удался</span></div>
+        <div class="track"></div>
+      </div>
+      <div class="tag">рейка рвётся, движения нет</div>
+    </div>
+    <div>
+      <div class="rail over">
+        <div class="line"><span>Готово</span><span class="val">12&nbsp;480</span></div>
+        <div class="track"><i></i></div>
+      </div>
+      <div class="tag">полная рейка, держит такт и гаснет</div>
+    </div>
+  </div>
+
+  <div class="gap"></div>
+  <p class="sec">в заголовке раздела</p>
+  <div class="head">
+    <h1>Поиск по файлам</h1>
+    <div class="rail walk" style="min-width:210px;padding-bottom:4px">
+      <div class="line"><span>Просматриваю</span><span class="val">0:12</span></div>
+      <div class="track"><i></i></div>
+    </div>
+  </div>
+
+  <p class="sec">на карточке — тот же элемент, уже про одну папку</p>
+  <div class="card">
+    <div>
+      <div class="nm">Окта Плюс</div>
+      <div class="pt">D:\OktaPlus</div>
+    </div>
+    <div class="rt">
+      <div class="rail done78" style="min-width:170px">
+        <div class="line"><span>Разбираю</span><span class="val">78&nbsp;%</span></div>
+        <div class="track"><i></i></div>
+      </div>
+    </div>
+    <div class="sw"></div>
+  </div>
+  <div class="card">
+    <div>
+      <div class="nm">Архив</div>
+      <div class="pt">\\server\arch</div>
+    </div>
+    <div class="rt">
+      <div class="rail fail" style="min-width:170px">
+        <div class="line"><span>Нет доступа</span></div>
+        <div class="track"></div>
+      </div>
+    </div>
+    <div class="sw"></div>
+  </div>
+
+</div></body>
+</html>
