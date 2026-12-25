@@ -2982,6 +2982,10 @@ msgstr ""
 msgid "Download HTML"
 msgstr ""
 
+#: src/fork/documents/found-document-text.tsx
+msgid "Download it to open it with its layout."
+msgstr ""
+
 #: src/widgets/document-result/pdf-sidebar-viewer.tsx
 msgid "Download the file to open it in a presentation app."
 msgstr ""
@@ -5003,6 +5007,10 @@ msgstr ""
 
 #: src/components/chat/external-link-dialog.tsx
 msgid "Open in Sidebar"
+msgstr ""
+
+#: src/fork/documents/sniffed-preview-kind.ts
+msgid "Open it in its own application."
 msgstr ""
 
 #: src/mini-apps/mini-app-page.tsx
@@ -7048,6 +7056,10 @@ msgstr ""
 msgid "The device will be signed out and lose access to your synced data. Its local copy is cleared the next time it connects; a device that never comes back online keeps what is already on it. Your recovery phrase keeps working."
 msgstr ""
 
+#: src/fork/documents/found-document-text.tsx
+msgid "The document's text only"
+msgstr ""
+
 #: src/lib/cli-install.ts
 msgid "The download failed. Check the connection to the release server and try again."
 msgstr ""
@@ -7070,6 +7082,10 @@ msgstr ""
 
 #: src/lib/download.ts
 msgid "The folder to save into does not exist."
+msgstr ""
+
+#: src/fork/documents/found-document-paths.ts
+msgid "The index holds no text for this document"
 msgstr ""
 
 #: src/components/chat/error-message.tsx
@@ -7356,8 +7372,20 @@ msgstr ""
 msgid "This disconnects your account on this device. Its tools will no longer be available."
 msgstr ""
 
+#: src/fork/documents/found-document-paths.ts
+msgid "This document can no longer be read from disk — it may have moved, or its folder was turned off."
+msgstr ""
+
 #: src/widgets/document-result/pdf-sidebar-viewer.tsx
 msgid "This document can't be previewed"
+msgstr ""
+
+#: src/fork/documents/found-document-paths.ts
+msgid "This document is on another device: it was found in that computer's folders and can only be opened there."
+msgstr ""
+
+#: src/fork/documents/sniffed-preview-kind.ts
+msgid "This document is password-protected"
 msgstr ""
 
 #: src/widgets/document-result/pdf-sidebar-viewer.tsx
@@ -8845,29 +8873,29 @@ msgid "Zoom out"
 msgstr ""
 
 #: src/fork/documents/found-document-paths.ts
-msgid "Документ больше не читается с диска — возможно, он переехал или его папку отключили."
-msgstr ""
+#~ msgid "Документ больше не читается с диска — возможно, он переехал или его папку отключили."
+#~ msgstr ""
 
 #: src/fork/documents/sniffed-preview-kind.ts
-msgid "Документ защищён паролем"
-msgstr ""
+#~ msgid "Документ защищён паролем"
+#~ msgstr ""
 
 #: src/fork/documents/found-document-paths.ts
-msgid "Документ лежит на другом устройстве: он найден в папках того компьютера, и открыть его можно только там."
-msgstr ""
+#~ msgid "Документ лежит на другом устройстве: он найден в папках того компьютера, и открыть его можно только там."
+#~ msgstr ""
 
 #: src/fork/documents/sniffed-preview-kind.ts
-msgid "Откройте его в своей программе."
-msgstr ""
+#~ msgid "Откройте его в своей программе."
+#~ msgstr ""
 
 #: src/fork/documents/found-document-text.tsx
-msgid "Скачайте его, чтобы открыть с вёрсткой."
-msgstr ""
+#~ msgid "Скачайте его, чтобы открыть с вёрсткой."
+#~ msgstr ""
 
 #: src/fork/documents/found-document-paths.ts
-msgid "Текста этого документа в индексе нет"
-msgstr ""
+#~ msgid "Текста этого документа в индексе нет"
+#~ msgstr ""
 
 #: src/fork/documents/found-document-text.tsx
-msgid "Только текст документа"
-msgstr ""
+#~ msgid "Только текст документа"
+#~ msgstr ""
