@@ -3650,13 +3650,17 @@ msgstr "Своими словами: что вы пытались сделать
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "Укажите префикс версии (напр. /v1). Затем нажмите «Загрузить модели», чтобы заполнить списки ниже."
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Indexing"
+msgstr "Индексация"
+
 #: src/fork/file-search/settings/folder-card.tsx
 #~ msgid "Indexing disabled"
 #~ msgstr "Индексация отключена"
 
 #: src/fork/file-search/settings/index.tsx
-msgid "Indexing your folders…"
-msgstr "Индексирую папки…"
+#~ msgid "Indexing your folders…"
+#~ msgstr "Индексирую папки…"
 
 #: src/content-view/object-sidebar-content.tsx
 msgid "Input"
