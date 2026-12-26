@@ -16,7 +16,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
-use super::worker_wire::{decode, encode, Envelope, Request, Response};
+use super::worker_wire::{decode, encode, Envelope, PassKind, Request, Response};
 
 /// The argument that turns this binary into the indexing worker. Matched whole:
 /// a path that merely begins with it is a file name, not a mode switch.
@@ -211,8 +211,8 @@ impl super::state::PassSource for WorkerPassSource {
         }
     }
 
-    fn freshen(&self, budgeted: bool) -> Result<Response, String> {
-        self.ask(Request::Freshen { budgeted })
+    fn freshen(&self, kind: PassKind) -> Result<Response, String> {
+        self.ask(Request::Freshen(kind))
     }
 
     fn reindex(&self, path: Option<String>) -> Result<Response, String> {
@@ -289,7 +289,7 @@ mod tests {
     #[test]
     fn a_request_gets_the_reply_that_carries_its_id() {
         let mut handle = WorkerHandle::over(Box::new(replies(vec![done(1)])), Box::new(Vec::new()));
-        let answer = handle.request(Request::Freshen { budgeted: true }).expect("answered");
+        let answer = handle.request(Request::Freshen(PassKind::Serving)).expect("answered");
         assert!(matches!(answer, Response::Done(_)));
     }
 
@@ -299,7 +299,7 @@ mod tests {
         // a host that treats end-of-input as "still thinking" leaves the tool call
         // pending forever — the exact shape of silence this whole delivery is about.
         let mut handle = WorkerHandle::over(Box::new(replies(Vec::new())), Box::new(Vec::new()));
-        let answer = handle.request(Request::Freshen { budgeted: true });
+        let answer = handle.request(Request::Freshen(PassKind::Serving));
         assert!(answer.is_err(), "end of input is an answer, not a wait");
     }
 
@@ -310,7 +310,7 @@ mod tests {
         // that is a wrong number reported as a measurement.
         let mut handle = WorkerHandle::over(Box::new(replies(vec![done(1), done(2)])), Box::new(Vec::new()));
         handle.skip_one_id();
-        let answer = handle.request(Request::Freshen { budgeted: true }).expect("answered");
+        let answer = handle.request(Request::Freshen(PassKind::Serving)).expect("answered");
         assert!(matches!(answer, Response::Done(_)));
     }
 
@@ -322,7 +322,7 @@ mod tests {
         let written = SharedSink::default();
         {
             let mut handle = WorkerHandle::over(Box::new(replies(vec![done(1)])), Box::new(written.clone()));
-            let _ = handle.request(Request::Freshen { budgeted: true });
+            let _ = handle.request(Request::Freshen(PassKind::Serving));
         }
         let sent = written.text();
         assert!(sent.contains("shutdown"), "shutdown was asked for, sent: {sent}");

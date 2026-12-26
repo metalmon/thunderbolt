@@ -21,16 +21,51 @@ pub struct WireRoot {
     pub path: String,
 }
 
+/// Зачем просят проход. От этого зависят ДВА независимых решения, и раньше здесь
+/// стоял один булев `budgeted`, который их склеивал.
+///
+/// ⚠⚠ Склейка стоила дыры, и дыру эту завёл тот же заход, что и проверку корней:
+/// проверка цеплялась к `!budgeted` — мол, небюджетный проход и есть тот, которого
+/// никто не ждёт. Но обслуживающего тика не ждёт никто ТОЖЕ, а проход он просит
+/// бюджетный, и шара, отвалившаяся при открытом приложении, не замечалась вовсе:
+/// небюджетный проход заводят сдвиг поколения или перезапуск, а их может не быть
+/// часами. Перечисление сделано ровно затем, чтобы склеить два факта стало нельзя.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PassKind {
+    /// Свежесть перед выдачей: ответа кто-то ЖДЁТ. Бюджет обхода их, три секунды.
+    /// Корни не проверяются — `read_dir` по мёртвой шаре висит до таймаута SMB, а
+    /// здесь на всё три секунды.
+    Serving,
+    /// Первый сбор папки: до схождения, без бюджета, не ждёт никто. Корни
+    /// проверяются — именно здесь «папка недоступна» и выясняется впервые.
+    Collecting,
+    /// Обслуживание по таймеру: проход бюджетный, потому что он частый, но ждать
+    /// его некому — поэтому корни проверяются. ⭐ Единственная работа, которая
+    /// замечает шару, отвалившуюся при открытом приложении.
+    Maintenance,
+}
+
+impl PassKind {
+    /// Брать ли бюджет обхода glossa (три секунды) вместо схождения.
+    pub fn budgeted(self) -> bool {
+        !matches!(self, PassKind::Collecting)
+    }
+
+    /// Спрашивать ли, открываются ли корни вообще.
+    pub fn checks_roots(self) -> bool {
+        !matches!(self, PassKind::Serving)
+    }
+}
+
 /// What the windowed process asks for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum Request {
-    /// One pass. `budgeted` picks which of glossa's two jobs this is: true is
-    /// freshness before serving (their 3-second discovery budget, somebody is
-    /// waiting on the answer), false is collecting a folder to convergence, where
-    /// nobody waits and a short budget would turn a large folder into "indexing
-    /// forever". Their distinction, their words — see `freshen.rs:84-91`.
-    Freshen { budgeted: bool },
+    /// One pass. Which of glossa's two jobs it is — and whether the roots are
+    /// checked — both come from [`PassKind`]. Their distinction, their words
+    /// — see `freshen.rs:84-91`.
+    Freshen(PassKind),
     /// Replace the root set. The worker rebuilds its `Freshener` around it.
     SetRoots(Vec<WireRoot>),
     /// Сверить индекс с диском ПО СОДЕРЖИМОМУ, а не по временам правки каталогов.
@@ -169,10 +204,10 @@ mod tests {
 
     #[test]
     fn a_decoded_envelope_keeps_its_id() {
-        let line = encode(&request(Request::Freshen { budgeted: true }));
+        let line = encode(&request(Request::Freshen(PassKind::Serving)));
         let back: Envelope<Request> = decode(&line).expect("round trip");
         assert_eq!(back.id, 7);
-        assert_eq!(back.body, Request::Freshen { budgeted: true });
+        assert_eq!(back.body, Request::Freshen(PassKind::Serving));
     }
 
     #[test]

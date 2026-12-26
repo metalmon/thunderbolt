@@ -11,7 +11,7 @@
 
 use std::io::{BufRead, Write};
 
-use super::worker_wire::{decode, encode, Envelope, Request, Response, WireRoot, UNREADABLE_ID};
+use super::worker_wire::{decode, encode, Envelope, PassKind, Request, Response, WireRoot, UNREADABLE_ID};
 
 /// What the loop delegates the actual indexing to. One trait method per job glossa
 /// distinguishes, so the loop never has to decide which one a request meant.
@@ -19,8 +19,8 @@ pub trait PassRunner {
     /// Replace the root set. Rebuilding whatever state that needs is the runner's
     /// business, not the loop's.
     fn set_roots(&mut self, roots: Vec<WireRoot>);
-    /// Run one pass. `budgeted` is glossa's distinction, carried through verbatim.
-    fn freshen(&mut self, budgeted: bool) -> Response;
+    /// Run one pass. [`PassKind`] carries both of the decisions it implies.
+    fn freshen(&mut self, kind: PassKind) -> Response;
     /// Сверить с диском по содержимому. `None` — вся база, иначе один документ.
     fn reindex(&mut self, path: Option<String>) -> Response;
 }
@@ -114,7 +114,7 @@ fn pipe_is_closed(why: &anyhow::Error) -> bool {
 /// `None` means "answered, and the loop is over" — only `Shutdown` says that.
 fn handle(request: Request, runner: &mut dyn PassRunner) -> Option<Response> {
     match request {
-        Request::Freshen { budgeted } => Some(runner.freshen(budgeted)),
+        Request::Freshen(kind) => Some(runner.freshen(kind)),
         Request::Reindex { path } => Some(runner.reindex(path)),
         Request::SetRoots(roots) => {
             runner.set_roots(roots);
@@ -145,8 +145,8 @@ mod tests {
             self.roots = roots;
         }
 
-        fn freshen(&mut self, budgeted: bool) -> Response {
-            if budgeted {
+        fn freshen(&mut self, kind: PassKind) -> Response {
+            if kind.budgeted() {
                 self.budgeted_calls += 1;
             } else {
                 self.unbudgeted_calls += 1;
@@ -201,8 +201,8 @@ mod tests {
     #[test]
     fn every_request_is_answered_with_its_own_id() {
         let (answers, _) = drive(&[
-            line(11, Request::Freshen { budgeted: true }),
-            line(22, Request::Freshen { budgeted: false }),
+            line(11, Request::Freshen(PassKind::Serving)),
+            line(22, Request::Freshen(PassKind::Collecting)),
             line(33, Request::Shutdown),
         ]);
         assert_eq!(answers.iter().map(|a| a.id).collect::<Vec<_>>(), vec![11, 22, 33]);
@@ -215,8 +215,8 @@ mod tests {
         // does. A loop that collapsed them would turn a large folder into "indexing
         // forever" or make a query wait for a whole corpus.
         let (_, spy) = drive(&[
-            line(1, Request::Freshen { budgeted: true }),
-            line(2, Request::Freshen { budgeted: false }),
+            line(1, Request::Freshen(PassKind::Serving)),
+            line(2, Request::Freshen(PassKind::Collecting)),
             line(3, Request::Shutdown),
         ]);
         assert_eq!(spy.budgeted_calls, 1);
@@ -262,7 +262,7 @@ mod tests {
         // Anything after Shutdown must not be read: the host closes the pipe behind it.
         let (answers, spy) = drive(&[
             line(1, Request::Shutdown),
-            line(2, Request::Freshen { budgeted: true }),
+            line(2, Request::Freshen(PassKind::Serving)),
         ]);
         assert_eq!(answers.len(), 1);
         assert_eq!(spy.budgeted_calls, 0);
