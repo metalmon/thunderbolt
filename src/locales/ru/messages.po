@@ -3310,6 +3310,10 @@ msgstr "Туман"
 #~ msgid "Folder actions"
 #~ msgstr "Действия с папкой"
 
+#: src/fork/file-search/settings/folder-card.tsx
+msgid "Folder is unavailable"
+msgstr "Папка недоступна"
+
 #: src/fork/typography/chat-font-toggle.tsx
 msgid "Font for reading chat messages."
 msgstr "Шрифт, которым набраны сообщения."
