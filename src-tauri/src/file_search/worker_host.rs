@@ -16,7 +16,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
-use super::worker_wire::{decode, encode, Envelope, PassKind, Request, Response};
+use super::worker_wire::{decode, encode, Envelope, FromWorker, PassKind, ProgressCell, Request, Response};
 
 /// The argument that turns this binary into the indexing worker. Matched whole:
 /// a path that merely begins with it is a file name, not a mode switch.
@@ -37,11 +37,14 @@ pub struct WorkerHandle {
     to_worker: Box<dyn Write + Send>,
     child: Option<Child>,
     next_id: u64,
+    /// Куда класть ход. Пусто — слушать его некому (протокольные тесты), и тогда
+    /// строка хода просто пропускается, а не ломает запрос.
+    progress: Option<ProgressCell>,
 }
 
 impl WorkerHandle {
     /// Start the worker: this same binary, with the flag, talking over pipes.
-    pub fn spawn(state_base: &Path) -> Result<WorkerHandle, String> {
+    pub fn spawn(state_base: &Path, progress: ProgressCell) -> Result<WorkerHandle, String> {
         let exe = std::env::current_exe().map_err(|why| format!("no path to this binary: {why}"))?;
         let mut command = Command::new(exe);
         command
@@ -70,6 +73,7 @@ impl WorkerHandle {
             to_worker: Box::new(stdin),
             child: Some(child),
             next_id: 1,
+            progress: Some(progress),
         })
     }
 
@@ -80,6 +84,7 @@ impl WorkerHandle {
             to_worker,
             child: None,
             next_id: 1,
+            progress: None,
         }
     }
 
@@ -107,12 +112,38 @@ impl WorkerHandle {
             if line.trim().is_empty() {
                 continue;
             }
-            match decode::<Response>(&line) {
+            match decode::<FromWorker>(&line) {
                 // A reply to a question we already gave up on. Skipped, never handed
                 // to this caller: a summary from an older pass reported here would be
-                // a wrong number presented as a measurement.
+                // a wrong number presented as a measurement. ⚠ То же и для хода:
+                // задержавшийся в трубе ход прошлого прохода, показанный как нынешний,
+                // — та же неверная цифра в виде измерения.
                 Ok(envelope) if envelope.id != id => continue,
-                Ok(envelope) => return Ok(envelope.body),
+                // ⚠⚠ Ход НЕ возвращается вызывающему и не заканчивает ожидание:
+                // инвариант «ровно один ответ на запрос» остался прежним, и ход — это
+                // то, что приходит ПЕРЕД ответом, сколько угодно раз, включая ноль.
+                Ok(Envelope {
+                    body: FromWorker::Progress(progress),
+                    ..
+                }) => {
+                    if let Some(cell) = self.progress.as_ref() {
+                        *cell.lock().unwrap_or_else(|e| e.into_inner()) = Some(progress);
+                    }
+                    continue;
+                }
+                Ok(Envelope {
+                    body: FromWorker::Reply(reply),
+                    ..
+                }) => {
+                    // ⚠ Гасится приходом ОТВЕТА, а не вместе с признаком «идёт»:
+                    // проходы обслуживания и выдачи его не трогают, так что ход
+                    // трёхсекундного прохода выдачи иначе застыл бы на экране до
+                    // следующей индексации.
+                    if let Some(cell) = self.progress.as_ref() {
+                        *cell.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                    }
+                    return Ok(reply);
+                }
                 Err(why) => return Err(why.to_string()),
             }
         }
@@ -161,6 +192,7 @@ impl Drop for WorkerHandle {
 pub struct WorkerPassSource {
     state_base: std::path::PathBuf,
     handle: std::sync::Mutex<Option<WorkerHandle>>,
+    progress: ProgressCell,
 }
 
 impl WorkerPassSource {
@@ -168,6 +200,7 @@ impl WorkerPassSource {
         Self {
             state_base,
             handle: std::sync::Mutex::new(None),
+            progress: ProgressCell::default(),
         }
     }
 
@@ -177,7 +210,7 @@ impl WorkerPassSource {
     fn ask(&self, body: Request) -> Result<Response, String> {
         let mut guard = self.handle.lock().unwrap();
         if guard.is_none() {
-            *guard = Some(WorkerHandle::spawn(&self.state_base)?);
+            *guard = Some(WorkerHandle::spawn(&self.state_base, std::sync::Arc::clone(&self.progress))?);
         }
         let first = guard.as_mut().expect("just started").request(body.clone());
         if first.is_ok() {
@@ -186,7 +219,7 @@ impl WorkerPassSource {
         // Dropping the dead handle is what releases glossa's index lock before the
         // replacement asks for it.
         *guard = None;
-        *guard = Some(WorkerHandle::spawn(&self.state_base)?);
+        *guard = Some(WorkerHandle::spawn(&self.state_base, std::sync::Arc::clone(&self.progress))?);
         guard.as_mut().expect("just restarted").request(body)
     }
 }
@@ -217,6 +250,10 @@ impl super::state::PassSource for WorkerPassSource {
 
     fn reindex(&self, path: Option<String>) -> Result<Response, String> {
         self.ask(Request::Reindex { path })
+    }
+
+    fn progress_cell(&self) -> ProgressCell {
+        std::sync::Arc::clone(&self.progress)
     }
 
     fn stop(&self) {
@@ -255,24 +292,91 @@ mod tests {
     }
 
     use super::*;
-    use crate::file_search::worker_wire::{encode, Envelope, PassSummary, Request, Response};
+    use crate::file_search::worker_wire::{encode, Envelope, PassProgress, PassSummary, Request, Response};
 
-    /// Replies the fake worker will hand back, in order.
-    fn replies(bodies: Vec<Envelope<Response>>) -> Cursor<Vec<u8>> {
+    /// Строки, которые поддельный рабочий отдаст, по порядку: и ответы, и ход.
+    fn replies(bodies: Vec<Envelope<FromWorker>>) -> Cursor<Vec<u8>> {
         let text: String = bodies.iter().map(encode).collect();
         Cursor::new(text.into_bytes())
     }
 
-    fn done(id: u64) -> Envelope<Response> {
+    fn done(id: u64) -> Envelope<FromWorker> {
         Envelope {
             id,
-            body: Response::Done(PassSummary {
+            body: FromWorker::Reply(Response::Done(PassSummary {
                 documents: 1,
                 did_work: true,
                 unreadable: Some(Vec::new()),
                 unreachable: Some(Vec::new()),
-            }),
+            })),
         }
+    }
+
+    /// Строка хода — то, что приходит ПЕРЕД ответом, сколько угодно раз.
+    fn progress_line(id: u64, done: u64, total: Option<u64>) -> Envelope<FromWorker> {
+        Envelope {
+            id,
+            body: FromWorker::Progress(PassProgress { done, total }),
+        }
+    }
+
+    /// Ручка с ячейкой хода — `over` её не ставит, потому что протокольным тестам
+    /// слушать нечего.
+    fn handle_watching(from: Cursor<Vec<u8>>) -> (WorkerHandle, ProgressCell) {
+        let cell = ProgressCell::default();
+        let mut handle = WorkerHandle::over(Box::new(from), Box::new(Vec::new()));
+        handle.progress = Some(std::sync::Arc::clone(&cell));
+        (handle, cell)
+    }
+
+    #[test]
+    fn progress_before_the_reply_does_not_break_the_request() {
+        // ⚠⚠ Сегодня незнакомая строка не просто ломает запрос: `ask` на ошибке
+        // РОНЯЕТ рабочего и запускает нового, то есть проход убивается под замком и
+        // начинается заново. Поэтому ход обязан быть понятен проводу, а не «как-нибудь
+        // пропускаться».
+        let (mut handle, cell) = handle_watching(replies(vec![
+            progress_line(1, 7, Some(42)),
+            progress_line(1, 19, Some(42)),
+            done(1),
+        ]));
+
+        let answer = handle.request(Request::Freshen(PassKind::Collecting));
+
+        assert!(matches!(answer, Ok(Response::Done(_))), "ответ дошёл: {answer:?}");
+        // ⚠ И погас: ход гасится приходом ОТВЕТА, иначе застыл бы на экране.
+        assert_eq!(*cell.lock().unwrap(), None, "ход гаснет ответом");
+    }
+
+    #[test]
+    fn progress_reaches_the_cell_while_the_request_is_still_waiting() {
+        // Тот же порядок, но смотрим НЕ на ответ: ход обязан доехать до ячейки, иначе
+        // рейке нечего рисовать.
+        let (mut handle, cell) = handle_watching(replies(vec![progress_line(1, 7, Some(42))]));
+
+        // Ответа в трубе нет — запрос кончится отказом «рабочий молчит», и это
+        // нормально: нас интересует, что ход по дороге записался.
+        let _ = handle.request(Request::Freshen(PassKind::Collecting));
+
+        assert_eq!(
+            *cell.lock().unwrap(),
+            Some(PassProgress { done: 7, total: Some(42) }),
+            "ход доезжает до ячейки ещё до ответа"
+        );
+    }
+
+    #[test]
+    fn progress_from_an_older_request_is_dropped() {
+        // ⚠⚠ Ход прошлого прохода, задержавшийся в трубе, — это неверная цифра в виде
+        // измерения, ровно как и сводка прошлого прохода. Отбрасывается по тому же
+        // признаку, что и ответ.
+        let (mut handle, cell) = handle_watching(replies(vec![progress_line(1, 99, Some(99)), done(2)]));
+        handle.skip_one_id();
+
+        let answer = handle.request(Request::Freshen(PassKind::Collecting));
+
+        assert!(matches!(answer, Ok(Response::Done(_))));
+        assert_eq!(*cell.lock().unwrap(), None, "чужой ход не показывается как нынешний");
     }
 
     #[test]

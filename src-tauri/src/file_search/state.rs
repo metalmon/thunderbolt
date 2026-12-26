@@ -150,6 +150,12 @@ pub struct UnreadableFile {
 #[serde(rename_all = "camelCase")]
 pub struct IndexingStatus {
     pub running: bool,
+    /// Ход идущего прохода, если он вообще докладывается.
+    ///
+    /// ⚠ `None` при `running` — НЕ «ничего не происходит», а «меры пока нет»:
+    /// обход каталогов до взятия замка не присылает ни одного тика, и на сетевой
+    /// шаре это минуты. Рисуется пунктиром, а не пустотой.
+    pub progress: Option<super::worker_wire::PassProgress>,
 }
 
 /// What one document's delivery carries to the webview.
@@ -236,6 +242,13 @@ pub trait PassSource: Send + Sync {
         -> Result<crate::file_search::worker_wire::Response, String>;
     /// Сверить индекс с диском по СОДЕРЖИМОМУ. `None` — вся база, иначе один документ.
     fn reindex(&self, path: Option<String>) -> Result<crate::file_search::worker_wire::Response, String>;
+    /// Ячейка, в которую источник кладёт последний ход.
+    ///
+    /// ⚠⚠ Берётся ОДИН раз, при подключении, и дальше читается без источника. Читать
+    /// ход ЧЕРЕЗ источник нельзя: его мьютекс держится всё время сбора — до часа на
+    /// большой папке, — и опрос состояния раз в 700 мс превратился бы в команду, висящую
+    /// час: страница настроек умерла бы ровно во время индексации.
+    fn progress_cell(&self) -> crate::file_search::worker_wire::ProgressCell;
     /// Leave, releasing glossa's index lock. Called before the corpus is deleted, which
     /// is the one operation that cannot share the directory with a pass. Restarting is
     /// the implementation's business — the next `freshen` expects to work.
@@ -310,6 +323,8 @@ pub struct FileSearch {
     /// обслуживание — обход каталогов на шаре в 62 тысячи папок стоит дорого, а
     /// окно самой glossa от этого не спасает: оно 2 с, а наш интервал от 60 с.
     last_pass_at: AtomicU64,
+    /// Откуда читается ход идущего прохода. Взята у источника при подключении.
+    progress: Mutex<Option<super::worker_wire::ProgressCell>>,
     /// The folder list is a DESIRED state and this is its version: every change
     /// bumps it. A pass reconciles the index towards the latest one.
     ///
@@ -356,6 +371,7 @@ impl FileSearch {
             unreadable: Mutex::new(Vec::new()),
             unreachable: Mutex::new(HashMap::new()),
             last_pass_at: AtomicU64::new(0),
+            progress: Mutex::new(None),
             generation: Mutex::new(0),
             indexed: Mutex::new(0),
             pass_running: Mutex::new(false),
@@ -668,6 +684,17 @@ impl FileSearch {
             // `running`, то есть именно стартовый проход она и не дожидалась.
             running: *self.pass_running.lock().unwrap()
                 || *self.generation.lock().unwrap() != *self.indexed.lock().unwrap(),
+            // ⚠⚠ Ход ДОПОЛНЯЕТ «идёт», а не заменяет его. Тиков может не быть вовсе,
+            // хотя работа идёт: обход каталогов до взятия замка не докладывает ничего
+            // (`store.rs:5302`), а на шаре это минуты. Поэтому старший признак —
+            // `running`, и рейка при нём обязана быть, пусть пунктирной; ход только
+            // наполняет её, когда мера появилась.
+            progress: self
+                .progress
+                .lock()
+                .unwrap()
+                .as_ref()
+                .and_then(|cell| *cell.lock().unwrap_or_else(|e| e.into_inner())),
         }
     }
 
@@ -737,6 +764,9 @@ impl FileSearch {
             }
         }
         *self.pushed_roots.lock().unwrap() = Some(roots);
+        // ⚠⚠ Ячейка хода берётся ЗДЕСЬ, один раз — до того, как источник уедет под
+        // свой мьютекс. Спросить её у него позже значило бы ждать весь идущий проход.
+        *self.progress.lock().unwrap() = Some(source.progress_cell());
         *self.pass_source.lock().unwrap() = Some(source);
     }
 
@@ -1587,6 +1617,8 @@ mod worker_routing_tests {
         sweeps: Arc<Mutex<usize>>,
         last_sweep_path: Arc<Mutex<Option<String>>>,
         documents: usize,
+        /// Ячейка хода — тест кладёт в неё сам, как это делает провод.
+        progress: super::super::worker_wire::ProgressCell,
         /// Что ОБЫЧНЫЙ проход отчитается собравшим.
         ///
         /// ⚠ Ставится тестом ПОСЛЕ добавления папки: путь нечитаемого обязан
@@ -1625,6 +1657,10 @@ mod worker_routing_tests {
                 unreadable: None,
                 unreachable: None,
             }))
+        }
+
+        fn progress_cell(&self) -> super::super::worker_wire::ProgressCell {
+            super::super::worker_wire::ProgressCell::clone(&self.progress)
         }
 
         fn stop(&self) {
@@ -2550,7 +2586,17 @@ impl PassSource for LocalPassSource {
     /// ask, the pass is already over.
     fn reindex(&self, path: Option<String>) -> Result<crate::file_search::worker_wire::Response, String> {
         use super::worker_main::PassRunner as _;
-        Ok(self.runner.lock().unwrap().reindex(path))
+        // ⚠ Внутрипроцессному источнику ход вести некуда: трубы нет, а проход идёт в
+        // потоке вызывающего — пока он вернётся, спрашивать уже нечего.
+        Ok(self
+            .runner
+            .lock()
+            .unwrap()
+            .reindex(path, &super::worker_main::Reporter::discarding()))
+    }
+
+    fn progress_cell(&self) -> crate::file_search::worker_wire::ProgressCell {
+        crate::file_search::worker_wire::ProgressCell::default()
     }
 
     fn stop(&self) {}

@@ -11,7 +11,7 @@
 
 use std::io::{BufRead, Write};
 
-use super::worker_wire::{decode, encode, Envelope, PassKind, Request, Response, WireRoot, UNREADABLE_ID};
+use super::worker_wire::{decode, encode, Envelope, FromWorker, PassKind, PassProgress, Request, Response, WireRoot, UNREADABLE_ID};
 
 /// What the loop delegates the actual indexing to. One trait method per job glossa
 /// distinguishes, so the loop never has to decide which one a request meant.
@@ -22,7 +22,80 @@ pub trait PassRunner {
     /// Run one pass. [`PassKind`] carries both of the decisions it implies.
     fn freshen(&mut self, kind: PassKind) -> Response;
     /// Сверить с диском по содержимому. `None` — вся база, иначе один документ.
-    fn reindex(&mut self, path: Option<String>) -> Response;
+    fn reindex(&mut self, path: Option<String>, report: &Reporter) -> Response;
+}
+
+/// Куда рабочий пишет ход и как часто.
+///
+/// ⚠⚠ Пишет САМ приёмник, без потока-докладчика. Запрет glossa на ввод-вывод в
+/// приёмнике обоснован тем, что медленный приёмник дольше держит `index.lock`; сотня
+/// байт в трубу, которую окно постоянно сливает (оно сидит в `request()` и ждёт
+/// ответа на этот самый проход), — микросекунды. Заблокируется запись только при
+/// неслушающем окне, но тогда через шаг так же встанет запись ответа, и поток ничего
+/// не спас бы — зато принёс бы стоп-флаг, join и гонку «ход после ответа».
+///
+/// ⚠⚠ Разделяемый и `'static`, а не одолженный, и это требование ИХ типа:
+/// `Sink = Arc<dyn Fn(Progress) + Send + Sync>`, то есть приёмник не может держать
+/// ссылку на наш выход. Первая редакция замысла предполагала одолженного писателя и
+/// этого не пережила.
+///
+/// ⚠ Писатель тот же, через который уходит ответ: иначе ход и ответ двух разных
+/// писателей могли бы перемешаться в трубе посреди строки.
+#[derive(Clone)]
+pub struct Reporter {
+    out: SharedOutput,
+    id: u64,
+    last: std::sync::Arc<std::sync::Mutex<Option<std::time::Instant>>>,
+}
+
+/// Выход рабочего. Делится между циклом и приёмником — см. [`Reporter`].
+pub type SharedOutput = std::sync::Arc<std::sync::Mutex<Box<dyn Write + Send>>>;
+
+/// Не чаще раза в это время. Интерфейс выбирает раз в 700 мс, так что чаще — работа
+/// в пустоту: ход это ВЫБОРКА, а не поток.
+const PROGRESS_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
+
+impl Reporter {
+    /// Докладчик в никуда — для источника проходов БЕЗ трубы (он исполняет проход в
+    /// потоке вызывающего, так что докладывать некому по построению).
+    pub fn discarding() -> Self {
+        Self::new(
+            std::sync::Arc::new(std::sync::Mutex::new(Box::new(std::io::sink()) as Box<dyn Write + Send>)),
+            0,
+        )
+    }
+
+    fn new(out: SharedOutput, id: u64) -> Self {
+        Self {
+            out,
+            id,
+            last: std::sync::Arc::new(std::sync::Mutex::new(None)),
+        }
+    }
+
+    /// Доложить ход, если с прошлого раза прошло достаточно.
+    ///
+    /// ⚠⚠ Отказ записи ПРОГЛАТЫВАЕТСЯ, и это не небрежность. В выпуске стоит
+    /// `panic = "abort"`, поэтому `unwrap` на закрытой трубе убил бы рабочего под
+    /// удержанным `index.lock` — то есть ровно та поломка, которую весь этот процесс
+    /// и существует, чтобы не допустить. Ход не событие: не записался — проход
+    /// дописывается, а судьбу соединения решит запись ответа, которая это уже умеет.
+    pub fn tick(&self, done: u64, total: Option<u64>) {
+        {
+            let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+            let now = std::time::Instant::now();
+            if last.is_some_and(|was| now.duration_since(was) < PROGRESS_EVERY) {
+                return;
+            }
+            *last = Some(now);
+        }
+        let line = encode(&Envelope {
+            id: self.id,
+            body: FromWorker::Progress(PassProgress { done, total }),
+        });
+        let mut out = self.out.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = out.write_all(line.as_bytes()).and_then(|()| out.flush());
+    }
 }
 
 /// Read a line, answer it, repeat — until `Shutdown` or the input closes.
@@ -30,20 +103,28 @@ pub trait PassRunner {
 /// ⚠ Every branch answers. A request that cannot be read still gets a reply, under
 /// [`UNREADABLE_ID`], because the only thing worse than a refusal is a caller
 /// left waiting on a worker that is alive and well and simply said nothing.
-pub fn run_worker(input: impl BufRead, mut output: impl Write, runner: &mut dyn PassRunner) -> anyhow::Result<()> {
+pub fn run_worker(input: impl BufRead, output: SharedOutput, runner: &mut dyn PassRunner) -> anyhow::Result<()> {
     for line in input.lines() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
         }
         let (id, answer) = match decode::<Request>(&line) {
-            Ok(Envelope { id, body }) => (id, handle(body, runner)),
+            // ⚠ Докладчик получает ТОТ ЖЕ выход и живёт один запрос: троттл имеет
+            // смысл внутри прохода, а между проходами сбрасывать его не надо.
+            Ok(Envelope { id, body }) => {
+                let report = Reporter::new(std::sync::Arc::clone(&output), id);
+                (id, handle(body, runner, &report))
+            }
             Err(why) => (UNREADABLE_ID, Some(Response::Failed(why.to_string()))),
         };
         let stop = answer.is_none();
-        let body = answer.unwrap_or(Response::Acknowledged);
-        output.write_all(encode(&Envelope { id, body }).as_bytes())?;
-        output.flush()?;
+        let body = FromWorker::Reply(answer.unwrap_or(Response::Acknowledged));
+        {
+            let mut out = output.lock().unwrap_or_else(|e| e.into_inner());
+            out.write_all(encode(&Envelope { id, body }).as_bytes())?;
+            out.flush()?;
+        }
         if stop {
             break;
         }
@@ -82,7 +163,11 @@ pub fn worker_mode(args: impl Iterator<Item = String>) -> std::process::ExitCode
     }
     let mut runner = super::worker_pass::GlossaRunner::new(state_base);
     let input = std::io::BufReader::new(std::io::stdin());
-    match run_worker(input, std::io::stdout(), &mut runner) {
+    match run_worker(
+        input,
+        std::sync::Arc::new(std::sync::Mutex::new(Box::new(std::io::stdout()) as Box<dyn std::io::Write + Send>)),
+        &mut runner,
+    ) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         // ⚠⚠ Закрытая труба — ЭТО НОРМАЛЬНЫЙ КОНЕЦ, а не сбой: значит окно ушло раньше,
         // чем мы успели ответить, и сообщать больше некому. На живом приложении это
@@ -112,10 +197,10 @@ fn pipe_is_closed(why: &anyhow::Error) -> bool {
 }
 
 /// `None` means "answered, and the loop is over" — only `Shutdown` says that.
-fn handle(request: Request, runner: &mut dyn PassRunner) -> Option<Response> {
+fn handle(request: Request, runner: &mut dyn PassRunner, report: &Reporter) -> Option<Response> {
     match request {
         Request::Freshen(kind) => Some(runner.freshen(kind)),
-        Request::Reindex { path } => Some(runner.reindex(path)),
+        Request::Reindex { path } => Some(runner.reindex(path, report)),
         Request::SetRoots(roots) => {
             runner.set_roots(roots);
             Some(Response::Acknowledged)
@@ -159,7 +244,7 @@ mod tests {
             })
         }
 
-        fn reindex(&mut self, path: Option<String>) -> Response {
+        fn reindex(&mut self, path: Option<String>, _report: &Reporter) -> Response {
             self.sweeps.push(path);
             Response::Done(PassSummary {
                 documents: self.roots.len(),
@@ -171,15 +256,69 @@ mod tests {
         }
     }
 
-    fn drive(lines: &[String]) -> (Vec<Envelope<Response>>, Spy) {
+    /// Писатель, из которого тест может прочесть написанное: `Box<dyn Write>` обратно
+    /// в `Vec` не разбирается.
+    struct Collecting(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl Write for Collecting {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_burst_of_ticks_becomes_one_line() {
+        // ⚠⚠ Тик зовут на каждый каталог и на каждый документ, а интерфейс выбирает
+        // раз в 700 мс: без троттла в трубу ушла бы тысяча строк на то, что человек
+        // увидел бы одной. Проверяется наблюдаемым — числом строк в трубе.
+        //
+        // ⚠ Это ЗАМЕНА теста «приёмник не блокирует», который был в первой редакции
+        // замысла: тот нереализуем у нас и ложен у них — glossa зовёт приёмник
+        // синхронно на потоке работы, так что спящий приёмник удлиняет проход по
+        // построению, а не вопреки ему.
+        let bytes = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink: SharedOutput = std::sync::Arc::new(std::sync::Mutex::new(Box::new(Collecting(
+            std::sync::Arc::clone(&bytes),
+        ))));
+        let report = Reporter::new(sink, 1);
+
+        for done in 0..100 {
+            report.tick(done, Some(100));
+        }
+
+        let written = String::from_utf8(bytes.lock().unwrap().clone()).expect("utf-8");
+        assert_eq!(written.lines().count(), 1, "сто тиков подряд — одна строка");
+    }
+
+    /// Всё, что рабочий написал: и ответы, и ход.
+    fn drive_lines(lines: &[String]) -> (Vec<Envelope<FromWorker>>, Spy) {
         let input = Cursor::new(lines.concat().into_bytes());
-        let mut output: Vec<u8> = Vec::new();
+        let bytes = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink: SharedOutput = std::sync::Arc::new(std::sync::Mutex::new(Box::new(Collecting(std::sync::Arc::clone(&bytes)))));
         let mut spy = Spy::default();
-        run_worker(input, &mut output, &mut spy).expect("the loop leaves cleanly");
-        let answers = String::from_utf8(output)
-            .expect("utf-8")
+        run_worker(input, sink, &mut spy).expect("the loop leaves cleanly");
+        let written = String::from_utf8(bytes.lock().unwrap().clone()).expect("utf-8");
+        let all = written
             .lines()
-            .map(|line| decode::<Response>(line).expect("each answer is readable"))
+            .map(|line| decode::<FromWorker>(line).expect("each line is readable"))
+            .collect();
+        (all, spy)
+    }
+
+    /// Только ответы — то, что проверяли все старые тесты.
+    fn drive(lines: &[String]) -> (Vec<Envelope<Response>>, Spy) {
+        let (all, spy) = drive_lines(lines);
+        let answers = all
+            .into_iter()
+            .filter_map(|e| match e.body {
+                FromWorker::Reply(body) => Some(Envelope { id: e.id, body }),
+                FromWorker::Progress(_) => None,
+            })
             .collect();
         (answers, spy)
     }

@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Folder, FolderSearch, Loader2 } from 'lucide-react'
+import { Folder, FolderSearch } from 'lucide-react'
 
 import { DetailPanelSurface } from '@/components/detail-panel'
 import { IconTile } from '@/components/settings/icon-tile'
@@ -18,6 +18,8 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { PageCreateAction } from '@/components/ui/page-create-action'
 import { PageHeader } from '@/components/ui/page-header'
 import { Switch } from '@/components/ui/switch'
+import { useFormatters } from '@/i18n/use-formatters'
+import { LivingRail } from '@/fork/ui/living-rail'
 import { FolderCard } from './folder-card'
 import { FolderForm } from './folder-form'
 import { useFileSearchSettingsState } from './use-file-search-settings'
@@ -28,6 +30,7 @@ import { useFileSearchSettingsState } from './use-file-search-settings'
  */
 const FileSearchSettingsPage = () => {
   const { t } = useLingui()
+  const formatters = useFormatters()
   const page = useFileSearchSettingsState()
   const selected = page.selected
 
@@ -44,16 +47,30 @@ const FileSearchSettingsPage = () => {
               process, so a line per folder would be a lie about what is running. */}
           <PageHeader title={t`File search`}>
             <div className="flex min-w-0 items-center gap-3">
+              {/* ⚠⚠ Крутилку сменила рейка, и это не косметика: крутилка вертелась
+                  ОДИНАКОВО и когда доля известна, и когда нет. Фактура линии теперь
+                  говорит, есть ли мера — пунктир значит «идёт, меры нет», сплошная
+                  значит «доля настоящая». ⚠ Поэтому при `running` без хода рейка
+                  обязана быть: обход каталогов не докладывает ничего, пока не возьмёт
+                  замок, и на сетевой шаре это минуты. */}
               {page.status.running && (
-                <div
-                  role="status"
-                  className="flex min-w-0 items-center gap-2 text-[length:var(--font-size-sm)] text-muted-foreground"
-                >
-                  <Loader2 className="size-[var(--icon-size-sm)] shrink-0 animate-spin" aria-hidden="true" />
-                  <span className="truncate">
-                    <Trans>Indexing your folders…</Trans>
-                  </span>
-                </div>
+                <LivingRail
+                  className="min-w-0"
+                  label={<Trans>Indexing</Trans>}
+                  progress={
+                    page.status.progress?.total != null
+                      ? { kind: 'measured', done: page.status.progress.done, total: page.status.progress.total }
+                      : {
+                          kind: 'unmeasured',
+                          // ⚠ Счёт без знаменателя — честное значение, долей здесь не бывает.
+                          // Тиков ещё не было вовсе — значения нет, один пунктир.
+                          value:
+                            page.status.progress === null
+                              ? undefined
+                              : formatters.compactNumber(page.status.progress.done),
+                        }
+                  }
+                />
               )}
               {page.available && <PageCreateAction label={t`Add folder`} onClick={page.openCreate} />}
             </div>

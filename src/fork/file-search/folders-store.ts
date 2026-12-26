@@ -47,9 +47,22 @@ export type FolderView = {
  */
 export type IndexingStatus = {
   running: boolean
+  /**
+   * How far the running pass has got, when it says so at all.
+   *
+   * ⚠ null while `running` is NOT "nothing is happening" — it is "there is no
+   * measurement yet". The native side walks every directory before it takes the
+   * index lock and reports nothing until it has, which on a network share is
+   * minutes. The rail draws that as a dotted line, never as an empty header.
+   *
+   * `total` null means the phase has no honest denominator: either none exists,
+   * or showing one as a fraction would lie — the walk's own 10-of-10 is 100 %,
+   * and the extraction that follows starts again at 1 %.
+   */
+  progress: { done: number; total: number | null } | null
 }
 
-const idle: IndexingStatus = { running: false }
+const idle: IndexingStatus = { running: false, progress: null }
 
 type FileSearchFoldersState = {
   folders: FolderView[]
