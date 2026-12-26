@@ -86,6 +86,20 @@ export const FolderCard = ({
                 </p>
               )}
             </div>
+          ) : folder.unreachable !== null ? (
+            /* ⚠⚠ Ahead of the count on purpose: an unreachable folder holds nothing,
+               so "0" is not a small number — it is the wrong answer to the question
+               the field asks. The native side says a root it cannot open yields zero
+               files and no error, which is why this used to read as an empty folder.
+               The reason comes from the operating system and is shown as it arrives:
+               "access denied" and "the network is unreachable" ask for different
+               things from the person, and only one of them is about Volt. */
+            <div className="flex flex-col gap-1">
+              <p className="text-base text-destructive">
+                <Trans>Folder is unavailable</Trans>
+              </p>
+              <p className="text-[length:var(--font-size-sm)] text-muted-foreground">{folder.unreachable}</p>
+            </div>
           ) : folder.documents === null ? (
             <p className="text-base text-muted-foreground">
               <Trans>counting…</Trans>

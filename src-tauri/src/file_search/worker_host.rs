@@ -269,7 +269,8 @@ mod tests {
             body: Response::Done(PassSummary {
                 documents: 1,
                 did_work: true,
-                unreadable: Vec::new(),
+                unreadable: Some(Vec::new()),
+                unreachable: Some(Vec::new()),
             }),
         }
     }

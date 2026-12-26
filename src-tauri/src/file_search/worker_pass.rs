@@ -68,7 +68,24 @@ impl GlossaRunner {
         })
     }
 
-    fn report(outcome: Outcome, started: SystemTime, budgeted: bool) -> Response {
+    /// Корни, которые не открываются вовсе, — вопрос, на который обход ответить не
+    /// может: он отдаёт по такому корню ноль файлов и ни одной ошибки.
+    ///
+    /// ⚠ Зовётся ТОЛЬКО с небюджетного пути. `read_dir` по мёртвой сетевой шаре
+    /// висит до таймаута SMB, то есть десятки секунд, а бюджетный путь — это
+    /// ожидающий вызов инструмента с тремя секундами на всё. Та же причина, по
+    /// которой первый сбор и свежесть перед выдачей у нас две разные работы.
+    fn unreachable_roots(&self) -> Vec<(String, String)> {
+        glossa::root::unreadable_roots(&self.roots)
+            .into_iter()
+            .map(|(label, path, why)| {
+                tracing::warn!(target: "volt_file_search", label = %label, path = %path.display(), why = %why, "root could not be opened");
+                (label, why.to_string())
+            })
+            .collect()
+    }
+
+    fn report(outcome: Outcome, started: SystemTime, budgeted: bool, unreachable: Option<Vec<(String, String)>>) -> Response {
         let elapsed_ms = started.elapsed().map(|d| d.as_millis()).unwrap_or_default();
         match outcome {
             Outcome::Ran(stats) => {
@@ -91,7 +108,8 @@ impl GlossaRunner {
                     // "already fresh" and "a peer held the lock". Usable to decide
                     // "there is more to do", never to record "the index is current".
                     did_work: stats.added + stats.removed > 0,
-                    unreadable: stats.errors.clone(),
+                    unreadable: Some(stats.errors.clone()),
+                    unreachable,
                 })
             }
             // ⚠⚠ On the SERVING path this is normal, not a failure: the window had
@@ -179,6 +197,9 @@ impl PassRunner for GlossaRunner {
             budgeted,
             "pass started"
         );
+        // ⚠ До прохода, а не после: папка, которая не открылась, не оставит после
+        // себя ни одной ошибки, по которой её можно было бы узнать задним числом.
+        let unreachable = (!budgeted).then(|| self.unreachable_roots());
         let outcome = if budgeted {
             self.serving().freshen(None)
         } else {
@@ -189,7 +210,7 @@ impl PassRunner for GlossaRunner {
                 .until_converged()
                 .freshen(None)
         };
-        Self::report(outcome, started, budgeted)
+        Self::report(outcome, started, budgeted, unreachable)
     }
 
     /// Сверка по СОДЕРЖИМОМУ — единственное, что видит правку файла «на месте».
@@ -223,12 +244,30 @@ impl PassRunner for GlossaRunner {
                         Response::Done(PassSummary {
                             documents: stats.unchanged + stats.added,
                             did_work: stats.added + stats.removed > 0,
-                            // ⚠ Сверка списка нечитаемых не собирает, и ПУСТОЙ список
-                            // здесь затирал тот, что собрал обычный проход: человек
-                            // видел «всё прочиталось», хотя ничего не менялось. Пустое
-                            // поле значит «не знаю», а не «их нет», и вызывающая
-                            // сторона обязана прочитать это именно так.
-                            unreadable: stats.errors.clone(),
+                            // ⚠⚠ `None` — «не собирали», и затереть собранное обычным
+                            // проходом этот ответ больше не может. Раньше здесь стоял
+                            // `stats.errors`, а читать пустоту как «не знаю»
+                            // обязывался комментарием вызывающий — и не читал: человек
+                            // после сверки видел «всё прочиталось». Различие переехало
+                            // в тип, потому что инвариант, прицепленный к читающему,
+                            // в этой работе не удержался уже трижды.
+                            //
+                            // ⚠ Тот же комментарий утверждал, что сверка ошибок не
+                            // собирает вовсе. Это неверно: собирает (`store.rs:3619`).
+                            // Верно другое, и этого достаточно — её список покрывает
+                            // только файлы, которых она КОСНУЛАСЬ, а инкрементальная
+                            // сверка не трогает неизменившееся. Списком по корпусу он
+                            // не является и подменять им хранимый нельзя.
+                            //
+                            // ⚠ ОТКРЫТО: ровно та же оговорка верна и для обычного
+                            // прохода — он тоже отчитывается о том, чего коснулся.
+                            // Значит хранимый список стоило бы не замещать, а сливать,
+                            // но тогда запись о починенном файле не уходит никогда.
+                            // Решать это здесь не с чем: нужен замер на корпусе с
+                            // заведомо битым файлом.
+                            unreadable: None,
+                            // Корни сверка не проверяет.
+                            unreachable: None,
                         })
                     }
                     Err(why) => {
@@ -263,7 +302,10 @@ impl GlossaRunner {
                         Response::Done(PassSummary {
                             documents: 1,
                             did_work: true,
-                            unreadable: Vec::new(),
+                            // Один документ ничего не знает ни про остальные файлы,
+                            // ни про корни.
+                            unreadable: None,
+                            unreachable: None,
                         })
                     }
                     Err(why) => Response::Failed(why.to_string()),

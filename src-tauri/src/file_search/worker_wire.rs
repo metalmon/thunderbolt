@@ -51,7 +51,26 @@ pub enum Request {
 pub struct PassSummary {
     pub documents: usize,
     pub did_work: bool,
-    pub unreadable: Vec<(String, String)>,
+    /// Файлы, до которых проход дошёл и не смог прочитать, как `(путь, причина)`.
+    ///
+    /// ⚠⚠ `None` значит «не собирали», и это НЕ то же самое, что `Some(vec![])` —
+    /// «собрали, и их нет». Различие было комментарием, обязывающим вызывающую
+    /// сторону читать пустоту как «не знаю»; она этого не делала, и сверка стирала
+    /// список, собранный обычным проходом, — человек видел «всё прочиталось».
+    /// Инвариант цепляется к охраняемому значению, а не к тому, кто его читает:
+    /// это ровно тот дефект, который в этой работе уже являлся трижды.
+    pub unreadable: Option<Vec<(String, String)>>,
+    /// Корни, которые не открылись ЦЕЛИКОМ, как `(метка, причина)`.
+    ///
+    /// ⚠⚠ Отдельно от `unreadable`, и это не педантизм: «три твоих файла не
+    /// прочитались» и «папка недоступна вся» — разные ответы человеку, а обход
+    /// второй случай назвать не может вовсе. По словам glossa, корень, который не
+    /// открылся, отдаёт ноль файлов и НИ ОДНОЙ ошибки — намеренно, чтобы одна
+    /// отвалившаяся шара не стоила индексу остальных трёх, — и первый сбор такой
+    /// папки выглядит в точности как пустая папка: `added: 0`, успех.
+    ///
+    /// `None` — как и выше, «не собирали».
+    pub unreachable: Option<Vec<(String, String)>>,
 }
 
 /// What the worker answers.
@@ -179,7 +198,8 @@ mod tests {
             body: Response::Done(PassSummary {
                 documents: 12,
                 did_work: true,
-                unreadable: vec![(String::from("C:\\x"), String::from("отказано"))],
+                unreadable: Some(vec![(String::from("C:\\x"), String::from("отказано"))]),
+                unreachable: Some(vec![(String::from("шара"), String::from("сеть недоступна"))]),
             }),
         });
         let back: Envelope<Response> = decode(&line).expect("round trip");
@@ -188,7 +208,11 @@ mod tests {
             Response::Done(summary) => {
                 assert_eq!(summary.documents, 12);
                 assert!(summary.did_work);
-                assert_eq!(summary.unreadable.len(), 1);
+                assert_eq!(summary.unreadable.as_deref().map(<[_]>::len), Some(1));
+                // ⭐ Разница «не собирали» и «собрали, пусто» обязана пережить провод:
+                // если `None` поедет как `[]`, различие исчезнет ровно там, где его
+                // никто не проверяет, — между двумя нашими процессами.
+                assert_eq!(summary.unreachable.as_deref().map(<[_]>::len), Some(1));
             }
             other => panic!("expected Done, got {other:?}"),
         }
