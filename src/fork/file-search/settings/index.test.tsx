@@ -22,8 +22,13 @@ const folder = (over: Partial<FolderView> = {}): FolderView => ({
   ...over,
 })
 
-const show = (folders: FolderView[], running = false, available = true) => {
-  useFileSearchFoldersStore.setState({ folders, status: { running }, available })
+const show = (
+  folders: FolderView[],
+  running = false,
+  available = true,
+  progress: { done: number; total: number | null } | null = null,
+) => {
+  useFileSearchFoldersStore.setState({ folders, status: { running, progress }, available })
   return render(<FileSearchSettingsPage />)
 }
 
@@ -35,7 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   mock.restore()
-  useFileSearchFoldersStore.setState({ folders: [], status: { running: false }, available: true })
+  useFileSearchFoldersStore.setState({ folders: [], status: { running: false, progress: null }, available: true })
 })
 
 describe('the file-search settings page', () => {
@@ -51,7 +56,7 @@ describe('the file-search settings page', () => {
       if (command === 'file_search_folders') {
         return []
       }
-      return { running: false }
+      return { running: false, progress: null }
     }) as typeof core.invoke)
     show([])
 
@@ -137,13 +142,34 @@ describe('the file-search settings page', () => {
   it('показывает один ход индексации на весь список, а не по строке на папку', () => {
     show([folder({ label: 'Документы' }), folder({ label: 'Чертежи', path: 'E:\\Чертежи' })], true)
 
-    expect(screen.getAllByRole('status')).toHaveLength(1)
+    // ⚠ Роль сменилась со `status` на `progressbar`, и это вернее: идущая
+    // работа — это ход, а не сообщение. Неопределённый ход — тот же
+    // `progressbar`, но без `aria-valuenow`, как и предписывает ARIA.
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
   })
 
   it('когда проход не идёт, строки о нём нет', () => {
     show([folder()])
 
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+
+  /*
+   * ⚠⚠ Тиков может не быть вовсе, хотя работа идёт: обход каталогов не
+   * докладывает ничего, пока не возьмёт замок, а на сетевой шаре это минуты.
+   * В этом случае рейка ОБЯЗАНА быть — пунктиром, а не пустотой.
+   */
+  it('работа без хода всё равно показана', () => {
+    show([folder()], true, true, null)
+
+    const rail = screen.getByRole('progressbar')
+    expect(rail.hasAttribute('aria-valuenow')).toBe(false)
+  })
+
+  it('когда доля есть, она и показана', () => {
+    show([folder()], true, true, { done: 42, total: 100 })
+
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('42')
   })
 
   it('без папок объясняет, что делать, а не показывает пустоту', () => {

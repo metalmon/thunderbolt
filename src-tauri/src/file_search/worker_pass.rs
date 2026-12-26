@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime};
 use glossa::index::freshen::{Freshener, Outcome};
 use glossa::root::Root;
 
-use super::worker_main::PassRunner;
+use super::worker_main::{PassRunner, Reporter};
 use super::worker_wire::{PassKind, PassSummary, Response, WireRoot};
 
 /// How long to wait for a peer's index lock. Matches what the engine used.
@@ -232,7 +232,7 @@ impl PassRunner for GlossaRunner {
     /// берёт замок сам и при занятом возвращает НУЛИ (`store.rs:2432-2437`) — успех,
     /// неотличимый от «ничего не менялось», и ровно тот дефект, который glossa чинит у
     /// себя в своём инструменте. Держа гард, мы отвечаем `Contended` честно.
-    fn reindex(&mut self, path: Option<String>) -> Response {
+    fn reindex(&mut self, path: Option<String>, report: &Reporter) -> Response {
         // Ни один проход не идёт без белого списка — тот же инвариант, что и в `freshen`.
         self.seed_roots();
         let started = SystemTime::now();
@@ -243,7 +243,22 @@ impl PassRunner for GlossaRunner {
                 let Some(_guard) = glossa::index::lock::try_index_lock(&self.state_base) else {
                     return Response::Contended;
                 };
-                match glossa::index::store::index_dir_at_locked(&roots, &self.state_base, false) {
+                // ⚠⚠ Доля считается ТОЛЬКО по `Indexing`, и обход её не показывает,
+                // хотя тики у него есть. `Scanning` на 10 из 10 — это 100 %, а
+                // следующая за ней `Indexing` на 1 из 100 — 1 %: рейка, которая
+                // пятится, врёт хуже пунктира. Поэтому фазам без честной доли
+                // знаменатель обнуляется здесь, один раз, а не повторяется правилом
+                // в окне и в интерфейсе — повторённое правило расходится.
+                //
+                // ⚠ Замыкание обязано быть `'static` (их `Sink` — это
+                // `Arc<dyn Fn(Progress) + Send + Sync>`), поэтому докладчик
+                // клонируется внутрь, а не одалживается.
+                let reporting = report.clone();
+                let sink: glossa::index::progress::Sink = std::sync::Arc::new(move |p: glossa::index::progress::Progress| {
+                    let total = matches!(p.phase, glossa::index::progress::Phase::Indexing).then_some(p.total).flatten();
+                    reporting.tick(p.done, total);
+                });
+                match glossa::index::store::index_dir_at_locked_with_progress(&roots, &self.state_base, false, Some(&sink)) {
                     Ok(stats) => {
                         tracing::info!(
                             target: "volt_file_search",
