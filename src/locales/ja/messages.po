@@ -3825,13 +3825,17 @@ msgstr ""
 msgid "Include the version prefix (e.g. /v1). Then hit “Load models” to populate the pickers below."
 msgstr "バージョンのプレフィックス（例: /v1）を含めてください。その後「モデルを読み込む」を押すと、下の選択肢が設定されます。"
 
+#: src/fork/file-search/settings/index.tsx
+msgid "Indexing"
+msgstr ""
+
 #: src/fork/file-search/settings/folder-card.tsx
 #~ msgid "Indexing disabled"
 #~ msgstr ""
 
 #: src/fork/file-search/settings/index.tsx
-msgid "Indexing your folders…"
-msgstr ""
+#~ msgid "Indexing your folders…"
+#~ msgstr ""
 
 #: src/content-view/object-sidebar-content.tsx
 msgid "Input"
