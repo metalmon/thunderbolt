@@ -6,7 +6,9 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
@@ -19,6 +21,22 @@ use super::engine::{Engine, ReadOut, SourceFile};
 fn folders_file(state_base: &Path) -> PathBuf {
     state_base.join("folders.json")
 }
+
+/// Миллисекунды от эпохи. ⚠ Для расписания, не для показа.
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|since| since.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Доля календарного времени, которую обслуживание тратит на вопрос «что изменилось».
+///
+/// ⭐ Их умолчание, а не наше число. Эта ручка у glossa и появилась для встраивателя,
+/// который «нашёл наш проход навязчивым и унёс его в низкоприоритетный процесс», —
+/// то есть для нас. Выдумывать своё значение поверх готового ответа автора незачем.
+const DUTY_PCT: u32 = glossa::index::freshness::DEFAULT_DUTY_PCT;
+
 
 /// The folders this installation was told to search. A list that did not
 /// survive a restart would be worse than merely empty: the next pass's roots
@@ -283,6 +301,14 @@ pub struct FileSearch {
     unreadable: Mutex<Vec<UnreadableFile>>,
     /// Метка папки → почему она не открылась. Пустой — всё открывается.
     unreachable: Mutex<HashMap<String, String>>,
+    /// Когда в последний раз у рабочего ПРОСИЛИ проход, в мс от эпохи; 0 — ни разу.
+    ///
+    /// Служит одному: обслуживающий поток отсчитывает от последнего прохода, ЧЕЙ БЫ
+    /// ОН НИ БЫЛ, а не от своего прошлого тика. ⚠ Иначе активный пользователь, чьи
+    /// запросы и так гонят проход перед каждой выдачей, получал бы сверху ещё и
+    /// обслуживание — обход каталогов на шаре в 62 тысячи папок стоит дорого, а
+    /// окно самой glossa от этого не спасает: оно 2 с, а наш интервал от 60 с.
+    last_pass_at: AtomicU64,
     /// The folder list is a DESIRED state and this is its version: every change
     /// bumps it. A pass reconciles the index towards the latest one.
     ///
@@ -328,6 +354,7 @@ impl FileSearch {
             updated_at: Mutex::new(None),
             unreadable: Mutex::new(Vec::new()),
             unreachable: Mutex::new(HashMap::new()),
+            last_pass_at: AtomicU64::new(0),
             generation: Mutex::new(0),
             indexed: Mutex::new(0),
             pass_running: Mutex::new(false),
@@ -768,6 +795,12 @@ impl FileSearch {
     /// the worker failed to start.
     fn ask_for_pass(&self, budgeted: bool) -> Result<Option<super::worker_wire::PassSummary>, String> {
         let outcome = self.ask_for_pass_holding_the_source(budgeted);
+        // ⚠ Отмечаем ПОПЫТКУ, а не успех, и здесь — в единственном месте, через
+        // которое проходят оба вызывающих. Обслуживающий поток отсчитывает отсюда,
+        // и отметить только успех значило бы ходить снова и снова по шаре, которая
+        // отвечает отказом: занятый замок — ровно тот случай, когда повторять надо
+        // не чаще, а реже.
+        self.last_pass_at.store(now_ms(), Ordering::Relaxed);
         self.collect_debris();
         outcome
     }
@@ -1071,12 +1104,12 @@ impl FileSearch {
     ///
     /// ⚠ Попыток ЧЕТЫРЕ, с растущей паузой, и каждая неудача пишется. Вечный молчаливый
     /// повтор — антицель спеки: он превращает громкую поломку в тихую.
-    pub fn collect_at_startup(&self) {
+    pub fn collect_at_startup(self: &Arc<Self>) {
         const ATTEMPTS: u32 = 4;
         let mut pause = std::time::Duration::from_secs(5);
         for attempt in 1..=ATTEMPTS {
             let Err(why) = self.refresh_now() else {
-                return;
+                break;
             };
             if attempt == ATTEMPTS {
                 tracing::warn!(
@@ -1085,7 +1118,7 @@ impl FileSearch {
                     why = %why,
                     "стартовый сбор не удался; поиск ответит, когда папку тронут или приложение перезапустят"
                 );
-                return;
+                break;
             }
             tracing::warn!(
                 target: "volt_file_search",
@@ -1097,6 +1130,63 @@ impl FileSearch {
             std::thread::sleep(pause);
             pause *= 3;
         }
+        // ⚠ И после провала всех попыток тоже. Самая частая причина отказа стартового
+        // сбора — замок, который ещё держит рабочий прошлого запуска; он отпустится
+        // сам, и обслуживание ровно для того и есть, чтобы этого дождаться. Не
+        // запускать его здесь значило бы оставить поиск отставшим до перезапуска —
+        // та же тихая поломка, от которой здесь четыре попытки.
+        self.keep_fresh();
+    }
+
+    /// Держать индекс свежим, пока никто не спрашивает.
+    ///
+    /// ⚠⚠ Работает по-прежнему РАБОЧИЙ ПРОЦЕСС: этот поток только спрашивает. Проход
+    /// внутри окна — измеренный отказ (он отъедал диск и ронял предполёт проверки
+    /// артефактов ложной ошибкой), и ровно поэтому его вынесли. Здесь окно шлёт тот же
+    /// `Freshen { budgeted: true }`, что и обычный запрос, — нового вида работы нет.
+    ///
+    /// ⭐ Служба свежести самой glossa (`index::freshness::Freshness`) сюда не годится,
+    /// и это выяснилось ревью: `with_worker` у неё нет (метод на `Freshener`, поле
+    /// приватное), а без него её цикл и ждущая выдача — два захватчика одного замка в
+    /// одном процессе, «и поиск проигрывает» (`freshen.rs:201`). Её механизмы сделаны
+    /// для хозяина, у которого выдача и обслуживание в ОДНОМ процессе; у нас они
+    /// разнесены, и это разнесение делает их ненужными. Берём из неё ровно одно —
+    /// арифметику интервала, которую дублировать нельзя по их же словам.
+    fn keep_fresh(self: &Arc<Self>) {
+        let state = Arc::clone(self);
+        std::thread::spawn(move || {
+            let mut cost = Duration::ZERO;
+            loop {
+                let due_in = glossa::index::freshness::interval_for(cost, DUTY_PCT);
+                let since = Duration::from_millis(now_ms().saturating_sub(state.last_pass_at.load(Ordering::Relaxed)));
+                match due_in.checked_sub(since) {
+                    // Ещё рано — досыпаем остаток, и ровно поэтому поток не опрашивает
+                    // часы по таймеру. ⚠ Проснувшись, остаток считаем ЗАНОВО: запрос
+                    // пользователя, случившийся во время сна, отметку сдвинул, а сон
+                    // укоротить нечему — его можно только удлинить.
+                    Some(left) if !left.is_zero() => std::thread::sleep(left),
+                    _ => cost = state.freshness_tick(),
+                }
+            }
+        });
+    }
+
+    /// Один тик обслуживания: попросить бюджетный проход и вернуть, сколько он стоил.
+    ///
+    /// Стоимость меряем сами: в ответе `PassSummary` длительности нет, а интервал
+    /// выводится именно из неё.
+    fn freshness_tick(&self) -> Duration {
+        let started = Instant::now();
+        // ⚠ Отказ здесь — не событие: занятый замок, идущий сбор и «окно не истекло»
+        // все выглядят так и все нормальны. Громко жаловаться на них значило бы
+        // наполнить журнал шумом ровно в том случае, который задуман.
+        match self.ask_for_pass(true) {
+            Ok(_) => {}
+            Err(why) => {
+                tracing::debug!(target: "volt_file_search", why = %why, "обслуживающий проход не состоялся")
+            }
+        }
+        started.elapsed()
     }
 
     /// One pass, reporting whether it changed anything.
@@ -1549,6 +1639,65 @@ mod worker_routing_tests {
         // ровно поэтому применить его надо один раз.
         search.run_one_pass().expect("pass");
         search
+    }
+
+    #[test]
+    fn a_maintenance_tick_asks_for_the_same_budgeted_pass_a_query_does() {
+        // ⚠ Нового вида работы обслуживание не вводит: рабочий получает ровно тот
+        // запрос, что и при обычной выдаче. Иначе у прохода появился бы второй вид,
+        // который надо отдельно продумывать в протоколе, в журнале и в отчёте.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        search.add(dir.path(), None).expect("folder added");
+
+        search.freshness_tick();
+
+        assert_eq!(*fake.budgeted.lock().unwrap(), 1, "просьба — бюджетный проход");
+        assert_eq!(*fake.collecting.lock().unwrap(), 0, "и не сбор");
+        assert_eq!(*fake.sweeps.lock().unwrap(), 0, "и не сверка");
+    }
+
+    #[test]
+    fn a_maintenance_tick_leaves_rather_than_waits_for_a_pass_in_flight() {
+        // ⚠⚠ Тик обязан уйти, а не встать в очередь на мьютексе. Очередь на этом
+        // самом мьютексе — дефект, который в этой поставке уже являлся: сбор идёт до
+        // схождения, то есть до часа, и ждущий его тик держал бы поток всё это время.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        search.add(dir.path(), None).expect("folder added");
+
+        let held = search.pass_source.lock().unwrap();
+        search.freshness_tick();
+        drop(held);
+
+        // Наблюдаемое, а не «не упало»: прохода не было, и вызов всё-таки вернулся.
+        assert_eq!(*fake.budgeted.lock().unwrap(), 0, "проход не состоялся");
+    }
+
+    #[test]
+    fn any_pass_moves_the_maintenance_countdown() {
+        // Обслуживание отсчитывает от последнего прохода, ЧЕЙ БЫ ОН НИ БЫЛ. Иначе
+        // активный пользователь платил бы обходом дважды: раз за свой запрос и раз за
+        // тик, который про этот запрос не знает.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        search.add(dir.path(), None).expect("folder added");
+        assert_eq!(search.last_pass_at.load(Ordering::Relaxed), 0, "до прохода отсчёта нет");
+
+        search.run_one_pass().expect("pass");
+
+        assert!(
+            search.last_pass_at.load(Ordering::Relaxed) > 0,
+            "проход по требованию обязан сдвинуть отсчёт обслуживания"
+        );
     }
 
     #[test]
