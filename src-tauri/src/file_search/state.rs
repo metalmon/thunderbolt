@@ -106,6 +106,15 @@ pub struct FolderView {
     pub updated_at: Option<u64>,
     /// Files reached but not readable, as the card's third line lists them.
     pub unreadable: Vec<UnreadableFile>,
+    /// Почему папка не открылась ЦЕЛИКОМ, или `None` — открывается.
+    ///
+    /// ⚠⚠ Отдельно от `unreadable`, потому что это другой ответ человеку. Список
+    /// нечитаемых файлов говорит «вот эти не прочлись, остальное в индексе»;
+    /// недоступная папка значит, что в индексе нет НИЧЕГО, и до этой правки такая
+    /// папка показывала «0 документов» — то есть выглядела как пустая. Своей
+    /// ошибки обход по ней не оставляет: по словам glossa, нечитаемый корень
+    /// отдаёт ноль файлов и ни одной ошибки, намеренно.
+    pub unreachable: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -272,6 +281,8 @@ pub struct FileSearch {
     documents: Mutex<HashMap<String, usize>>,
     updated_at: Mutex<Option<u64>>,
     unreadable: Mutex<Vec<UnreadableFile>>,
+    /// Метка папки → почему она не открылась. Пустой — всё открывается.
+    unreachable: Mutex<HashMap<String, String>>,
     /// The folder list is a DESIRED state and this is its version: every change
     /// bumps it. A pass reconciles the index towards the latest one.
     ///
@@ -316,6 +327,7 @@ impl FileSearch {
             documents: Mutex::new(HashMap::new()),
             updated_at: Mutex::new(None),
             unreadable: Mutex::new(Vec::new()),
+            unreachable: Mutex::new(HashMap::new()),
             generation: Mutex::new(0),
             indexed: Mutex::new(0),
             pass_running: Mutex::new(false),
@@ -347,6 +359,7 @@ impl FileSearch {
         // последний раз менялся, и оно переживает перезапуск.
         let updated_at = (*self.updated_at.lock().unwrap()).or_else(|| self.manifest_written_at());
         let unreadable = self.unreadable.lock().unwrap().clone();
+        let unreachable = self.unreachable.lock().unwrap().clone();
         self.folders
             .lock()
             .unwrap()
@@ -372,6 +385,12 @@ impl FileSearch {
                     .filter(|file| belongs_to(&file.path, &folder.label))
                     .cloned()
                     .collect(),
+                // ⚠ Только у включённой: выключенную папку никто не обходит, и
+                // «недоступна» про неё — утверждение, которого мы не проверяли.
+                unreachable: folder
+                    .enabled
+                    .then(|| unreachable.get(&folder.label).cloned())
+                    .flatten(),
             })
             .collect()
     }
@@ -421,6 +440,10 @@ impl FileSearch {
             still_indexed: None,
             updated_at: None,
             unreadable: Vec::new(),
+            // ⚠ Папку только что добавили, обойти её ещё не пробовали — значит
+            // сказать про доступность нечего. `None` здесь «не знаем», а не
+            // «доступна»: доступность выяснит первый сбор.
+            unreachable: None,
         })
     }
 
@@ -518,6 +541,7 @@ impl FileSearch {
         self.documents.lock().unwrap().clear();
         *self.updated_at.lock().unwrap() = None;
         self.unreadable.lock().unwrap().clear();
+        self.unreachable.lock().unwrap().clear();
         // ⚠⚠ Recorded whether or not the delete succeeded, and this ordering is the
         // whole repair. It used to sit behind a `?` on the delete, so a delete that lost
         // the race with a running pass returned early and left the index BEHIND the list
@@ -1115,11 +1139,20 @@ impl FileSearch {
             .duration_since(std::time::UNIX_EPOCH)
             .ok()
             .map(|since| since.as_millis() as u64);
-        *self.unreadable.lock().unwrap() = summary
-            .unreadable
-            .into_iter()
-            .map(|(path, why)| UnreadableFile { path, why })
-            .collect();
+        // ⚠⚠ Только когда проход их СОБИРАЛ. `None` значит «не знаю», и замещать им
+        // уже собранное нельзя: сверка приходит сюда тем же путём, своих нечитаемых
+        // не перечисляет, и раньше её ответ стирал список обычного прохода —
+        // человек видел «всё прочиталось». Условие стоит у охраняемого значения, а
+        // не в словах у того, кто сюда пишет.
+        if let Some(unreadable) = summary.unreadable {
+            *self.unreadable.lock().unwrap() = unreadable
+                .into_iter()
+                .map(|(path, why)| UnreadableFile { path, why })
+                .collect();
+        }
+        if let Some(unreachable) = summary.unreachable {
+            *self.unreachable.lock().unwrap() = unreachable.into_iter().collect();
+        }
         Ok(did_work)
     }
 
@@ -1453,6 +1486,13 @@ mod worker_routing_tests {
         sweeps: Arc<Mutex<usize>>,
         last_sweep_path: Arc<Mutex<Option<String>>>,
         documents: usize,
+        /// Что ОБЫЧНЫЙ проход отчитается собравшим.
+        ///
+        /// ⚠ Ставится тестом ПОСЛЕ добавления папки: путь нечитаемого обязан
+        /// начинаться с её метки, иначе `belongs_to` его отсеет и тест позеленеет
+        /// ни от чего. Поэтому поле за мьютексом, а не значением в конструкторе.
+        unreadable: Arc<Mutex<Vec<(String, String)>>>,
+        unreachable: Arc<Mutex<Vec<(String, String)>>>,
     }
 
     impl PassSource for FakeWorker {
@@ -1470,7 +1510,8 @@ mod worker_routing_tests {
             Ok(Response::Done(PassSummary {
                 documents: self.documents,
                 did_work: false,
-                unreadable: Vec::new(),
+                unreadable: Some(self.unreadable.lock().unwrap().clone()),
+                unreachable: Some(self.unreachable.lock().unwrap().clone()),
             }))
         }
 
@@ -1480,13 +1521,97 @@ mod worker_routing_tests {
             Ok(Response::Done(PassSummary {
                 documents: self.documents,
                 did_work: true,
-                unreadable: Vec::new(),
+                unreadable: None,
+                unreachable: None,
             }))
         }
 
         fn stop(&self) {
             *self.stops.lock().unwrap() += 1;
         }
+    }
+
+    /// Папка с меткой, и уже отданным проходом итогом. Два теста ниже отличаются
+    /// только тем, ЧТО проход отчитался собравшим.
+    fn folder_after_a_pass(
+        state: &tempfile::TempDir,
+        dir: &tempfile::TempDir,
+        fake: &FakeWorker,
+        fill: impl FnOnce(&FakeWorker, &str),
+    ) -> FileSearch {
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        let folder = search.add(dir.path(), None).expect("folder added");
+        fill(fake, &folder.label);
+        // ⚠⚠ `run_one_pass`, а НЕ `refresh_now`: второй гонит цикл до схождения, и
+        // проход, идущий следом за сверкой, заполнял список заново — тест был зелен
+        // и со снятым предохранителем. Здесь проверяется, что делает ОДИН ответ, и
+        // ровно поэтому применить его надо один раз.
+        search.run_one_pass().expect("pass");
+        search
+    }
+
+    #[test]
+    fn a_sweep_does_not_erase_the_unreadable_files_a_pass_collected() {
+        // ⚠⚠ Сверка своих нечитаемых не перечисляет, и её пустой список ЗАТИРАЛ тот,
+        // что собрал обычный проход: человек нажимал «сверить» и получал «всё
+        // прочиталось». Обязанность читать пустоту как «не знаю» была записана
+        // комментарием у того, кто ПИШЕТ ответ, и не соблюдалась тем, кто его читает.
+        // Теперь различие несёт тип, и этот тест — про то, что оно доезжает.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = folder_after_a_pass(&state, &dir, &fake, |fake, label| {
+            *fake.unreadable.lock().unwrap() =
+                vec![(format!("{label}/битый.docx"), String::from("отказано в доступе"))];
+        });
+        assert_eq!(search.folders()[0].unreadable.len(), 1, "проход собрал нечитаемый файл");
+
+        search.request_sweep().expect("sweep requested");
+        search.run_one_pass().expect("sweep");
+
+        // ⚠⚠ Без этой проверки тест зелен и БЕЗ предохранителя — он просто не
+        // доходит до сверки. Снятие предохранителя показало ровно это: утверждение
+        // про «не стёрлось» ничего не стоит, пока не доказано, что стирать было чему.
+        assert_eq!(*fake.sweeps.lock().unwrap(), 1, "сверка обязана была состояться");
+        assert_eq!(
+            search.folders()[0].unreadable.len(),
+            1,
+            "сверка нечитаемых не собирает и не имеет права стирать собранное проходом"
+        );
+    }
+
+    #[test]
+    fn an_unreachable_folder_is_named_rather_than_shown_empty() {
+        // ⚠⚠ Корень, который не открылся, отдаёт ноль файлов и НИ ОДНОЙ ошибки —
+        // решение glossa, чтобы одна отвалившаяся шара не стоила индексу остальных
+        // трёх. Из-за этого первый сбор недоступной папки выглядит в точности как
+        // пустая папка: «0 документов», успех, и ни слова о причине.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = folder_after_a_pass(&state, &dir, &fake, |fake, label| {
+            *fake.unreachable.lock().unwrap() =
+                vec![(label.to_owned(), String::from("сеть недоступна"))];
+        });
+
+        assert_eq!(
+            search.folders()[0].unreachable.as_deref(),
+            Some("сеть недоступна"),
+            "папка, которую не открыли, обязана назвать причину"
+        );
+    }
+
+    #[test]
+    fn a_folder_that_opens_says_nothing_about_being_unreachable() {
+        // Обратная сторона: признак не должен появляться сам по себе — иначе он
+        // станет вечной жалобой на исправной папке.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = folder_after_a_pass(&state, &dir, &fake, |_, _| {});
+
+        assert_eq!(search.folders()[0].unreachable, None);
     }
 
     fn corpus() -> tempfile::TempDir {

@@ -28,6 +28,16 @@ export type FolderView = {
   /** When the last pass finished, in milliseconds; null before the first one. */
   updatedAt: number | null
   unreadable: { path: string; why: string }[]
+  /**
+   * Why the folder itself could not be opened, or null when it opens.
+   *
+   * ⚠ Not the same question as `unreadable`, which names files the pass reached and
+   * could not read. A folder that cannot be opened at all holds NOTHING in the index,
+   * and the native side cannot learn this from the walk: a root it cannot open yields
+   * zero files and no error, so a first pass over a dead share looks exactly like a
+   * pass over an empty one — which is what the card used to show.
+   */
+  unreachable: string | null
 }
 
 /**

@@ -18,6 +18,7 @@ const folder = (over: Partial<FolderView> = {}): FolderView => ({
   stillIndexed: null,
   updatedAt: null,
   unreadable: [],
+  unreachable: null,
   ...over,
 })
 
@@ -106,6 +107,31 @@ describe('the file-search settings page', () => {
     expect(screen.getByText('Not searched')).toBeTruthy()
     expect(screen.getByText(/documents still in the index/)).toBeTruthy()
     expect(document.body.textContent).toContain('1619')
+  })
+
+  /*
+   * ⚠⚠ Сетевая шара, к которой нет доступа, отдаёт обходу ноль файлов и НИ ОДНОЙ
+   * ошибки — так решила glossa, чтобы одна отвалившаяся шара не стоила индексу
+   * остальных. Поэтому карточка такой папки показывала «0 документов», то есть
+   * была неотличима от пустой, и человеку не говорилось ничего.
+   */
+  it('у недоступной папки называет причину ВМЕСТО числа документов', () => {
+    show([folder({ documents: 0, unreachable: 'Отказано в доступе' })])
+    fireEvent.click(screen.getByText('Документы'))
+
+    expect(screen.getByText('Folder is unavailable')).toBeTruthy()
+    expect(screen.getByText('Отказано в доступе')).toBeTruthy()
+    // Ноль не должен стоять рядом: он отвечает на вопрос «сколько документов», а
+    // правильный ответ здесь — что на вопрос ответить нечем.
+    expect(screen.queryByText('0')).toBeNull()
+  })
+
+  it('у доступной папки о доступности не говорит ничего', () => {
+    show([folder({ documents: 128 })])
+    fireEvent.click(screen.getByText('Документы'))
+
+    expect(screen.queryByText('Folder is unavailable')).toBeNull()
+    expect(document.body.textContent).toContain('128')
   })
 
   it('показывает один ход индексации на весь список, а не по строке на папку', () => {

@@ -154,7 +154,8 @@ mod tests {
             Response::Done(PassSummary {
                 documents: self.roots.len(),
                 did_work: true,
-                unreadable: Vec::new(),
+                unreadable: Some(Vec::new()),
+                unreachable: Some(Vec::new()),
             })
         }
 
@@ -163,7 +164,9 @@ mod tests {
             Response::Done(PassSummary {
                 documents: self.roots.len(),
                 did_work: true,
-                unreadable: Vec::new(),
+                // Сверка ни того, ни другого не собирает — как настоящая.
+                unreadable: None,
+                unreachable: None,
             })
         }
     }

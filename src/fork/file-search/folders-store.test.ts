@@ -16,6 +16,7 @@ const folder = (over: Partial<FolderView> = {}): FolderView => ({
   stillIndexed: null,
   updatedAt: null,
   unreadable: [],
+  unreachable: null,
   ...over,
 })
 
