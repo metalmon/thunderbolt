@@ -15,7 +15,7 @@ use glossa::index::freshen::{Freshener, Outcome};
 use glossa::root::Root;
 
 use super::worker_main::PassRunner;
-use super::worker_wire::{PassSummary, Response, WireRoot};
+use super::worker_wire::{PassKind, PassSummary, Response, WireRoot};
 
 /// How long to wait for a peer's index lock. Matches what the engine used.
 const LOCK_WAIT: Duration = Duration::from_secs(15);
@@ -71,10 +71,16 @@ impl GlossaRunner {
     /// Корни, которые не открываются вовсе, — вопрос, на который обход ответить не
     /// может: он отдаёт по такому корню ноль файлов и ни одной ошибки.
     ///
-    /// ⚠ Зовётся ТОЛЬКО с небюджетного пути. `read_dir` по мёртвой сетевой шаре
-    /// висит до таймаута SMB, то есть десятки секунд, а бюджетный путь — это
-    /// ожидающий вызов инструмента с тремя секундами на всё. Та же причина, по
-    /// которой первый сбор и свежесть перед выдачей у нас две разные работы.
+    /// ⚠ НЕ зовётся с пути выдачи, и только с него. `read_dir` по мёртвой сетевой
+    /// шаре висит до таймаута SMB, то есть десятки секунд, а выдача — это ожидающий
+    /// вызов инструмента с тремя секундами на всё.
+    ///
+    /// ⚠⚠ Сбор и обслуживание зовут ОБА, хотя бюджет прохода у них разный. Первая
+    /// редакция цепляла проверку к `!budgeted`, и из-за этого обслуживание её не
+    /// делало — а значит шара, отвалившаяся при открытом приложении, не замечалась
+    /// вовсе: небюджетный проход заводят сдвиг поколения или перезапуск, которых
+    /// может не быть часами. Решает `PassKind`, и склеить эти два факта он больше
+    /// не даёт.
     fn unreachable_roots(&self) -> Vec<(String, String)> {
         glossa::root::unreadable_roots(&self.roots)
             .into_iter()
@@ -177,7 +183,8 @@ impl PassRunner for GlossaRunner {
         self.serving = None;
     }
 
-    fn freshen(&mut self, budgeted: bool) -> Response {
+    fn freshen(&mut self, kind: PassKind) -> Response {
+        let budgeted = kind.budgeted();
         if self.roots.is_empty() {
             return Response::Failed(String::from("no roots set"));
         }
@@ -199,7 +206,12 @@ impl PassRunner for GlossaRunner {
         );
         // ⚠ До прохода, а не после: папка, которая не открылась, не оставит после
         // себя ни одной ошибки, по которой её можно было бы узнать задним числом.
-        let unreachable = (!budgeted).then(|| self.unreachable_roots());
+        //
+        // ⚠⚠ Спрашивается у ВИДА работы, а не у `!budgeted`. Раньше стояло
+        // второе, и из-за этого шара, отвалившаяся при открытом приложении,
+        // не замечалась вовсе: небюджетный проход заводят сдвиг поколения или
+        // перезапуск, а их может не быть часами.
+        let unreachable = kind.checks_roots().then(|| self.unreachable_roots());
         let outcome = if budgeted {
             self.serving().freshen(None)
         } else {
@@ -391,7 +403,7 @@ mod tests {
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
         runner.set_roots(roots_of(&dir));
         assert!(runner.serving.is_none(), "nothing is built until a pass asks");
-        let _ = runner.freshen(true);
+        let _ = runner.freshen(PassKind::Serving);
         assert!(runner.serving.is_some(), "the serving freshener is kept for the window");
         runner.set_roots(roots_of(&dir));
         assert!(runner.serving.is_none(), "a new root set gets its own instance");
@@ -411,7 +423,7 @@ mod tests {
         let ignore = state.path().join(".glossa").join("ignore");
         assert!(ignore.exists(), "seeded on the first root set");
         fs::remove_dir_all(state.path().join(".glossa")).expect("corpus deleted");
-        let _ = runner.freshen(false);
+        let _ = runner.freshen(PassKind::Collecting);
         assert!(ignore.exists(), "a pass puts the whitelist back");
     }
 
@@ -424,7 +436,7 @@ mod tests {
         let state = tempfile::tempdir().expect("state");
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
         runner.set_roots(roots_of(&dir));
-        match runner.freshen(false) {
+        match runner.freshen(PassKind::Collecting) {
             Response::Done(summary) => assert_eq!(summary.documents, 3),
             other => panic!("expected a finished pass, got {other:?}"),
         }
@@ -434,6 +446,52 @@ mod tests {
     fn a_pass_without_roots_says_so_instead_of_pretending() {
         let state = tempfile::tempdir().expect("state");
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
-        assert!(matches!(runner.freshen(true), Response::Failed(_)));
+        assert!(matches!(runner.freshen(PassKind::Serving), Response::Failed(_)));
+    }
+
+    /// Корень, которого нет, — то же для `read_dir`, что отвалившаяся шара.
+    fn runner_over_a_missing_root() -> (tempfile::TempDir, GlossaRunner) {
+        let state = tempfile::tempdir().expect("state");
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+        runner.set_roots(vec![WireRoot {
+            label: String::from("шара"),
+            path: state.path().join("нет-такой-папки").display().to_string(),
+        }]);
+        (state, runner)
+    }
+
+    #[test]
+    fn maintenance_notices_a_root_that_has_gone_away() {
+        // ⚠⚠ Ради этого вид работы и заведён. Проверка корней цеплялась к
+        // `!budgeted`, то есть делалась только сбором, — а сбор заводят сдвиг
+        // поколения или перезапуск. Шара, отвалившаяся при ОТКРЫТОМ приложении, не
+        // замечалась поэтому вовсе: обслуживание ходит каждые пару минут, но проход
+        // просит бюджетный и под старое условие не попадало.
+        let (_state, mut runner) = runner_over_a_missing_root();
+
+        let unreachable = match runner.freshen(PassKind::Maintenance) {
+            Response::Done(summary) => summary.unreachable,
+            other => panic!("expected a finished pass, got {other:?}"),
+        };
+
+        let named = unreachable.expect("обслуживание обязано проверить корни");
+        assert_eq!(named.len(), 1, "ровно один недоступный корень");
+        assert_eq!(named[0].0, "шара", "назван меткой, а не путём");
+        // Причину несём как есть, от ОС: «нет доступа» и «сети нет» — разные
+        // вопросы к человеку. Проверяем только, что она не пустая.
+        assert!(!named[0].1.is_empty(), "причина обязана приехать");
+    }
+
+    #[test]
+    fn serving_does_not_pay_for_the_root_check() {
+        // Обратная сторона: на пути выдачи проверки быть НЕ должно. `read_dir` по
+        // мёртвой шаре висит до таймаута SMB, а здесь на весь ответ три секунды, и
+        // ожидающий вызов инструмента не должен платить за диагностику.
+        let (_state, mut runner) = runner_over_a_missing_root();
+
+        match runner.freshen(PassKind::Serving) {
+            Response::Done(summary) => assert_eq!(summary.unreachable, None, "выдача корни не проверяет"),
+            other => panic!("expected a finished pass, got {other:?}"),
+        }
     }
 }

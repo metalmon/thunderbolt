@@ -232,7 +232,8 @@ const CORPUS_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(10)
 /// point of moving it out.
 pub trait PassSource: Send + Sync {
     fn set_roots(&self, roots: Vec<FolderSpec>) -> Result<(), String>;
-    fn freshen(&self, budgeted: bool) -> Result<crate::file_search::worker_wire::Response, String>;
+    fn freshen(&self, kind: crate::file_search::worker_wire::PassKind)
+        -> Result<crate::file_search::worker_wire::Response, String>;
     /// Сверить индекс с диском по СОДЕРЖИМОМУ. `None` — вся база, иначе один документ.
     fn reindex(&self, path: Option<String>) -> Result<crate::file_search::worker_wire::Response, String>;
     /// Leave, releasing glossa's index lock. Called before the corpus is deleted, which
@@ -793,8 +794,8 @@ impl FileSearch {
     /// ⚠ With no worker this REFUSES. Falling back to a pass in this process would
     /// quietly reinstate the thing the delivery removed, on exactly the machines where
     /// the worker failed to start.
-    fn ask_for_pass(&self, budgeted: bool) -> Result<Option<super::worker_wire::PassSummary>, String> {
-        let outcome = self.ask_for_pass_holding_the_source(budgeted);
+    fn ask_for_pass(&self, kind: super::worker_wire::PassKind) -> Result<Option<super::worker_wire::PassSummary>, String> {
+        let outcome = self.ask_for_pass_holding_the_source(kind);
         // ⚠ Отмечаем ПОПЫТКУ, а не успех, и здесь — в единственном месте, через
         // которое проходят оба вызывающих. Обслуживающий поток отсчитывает отсюда,
         // и отметить только успех значило бы ходить снова и снова по шаре, которая
@@ -827,7 +828,11 @@ impl FileSearch {
         self.discard_corpus_if_unused();
     }
 
-    fn ask_for_pass_holding_the_source(&self, budgeted: bool) -> Result<Option<super::worker_wire::PassSummary>, String> {
+    fn ask_for_pass_holding_the_source(
+        &self,
+        kind: super::worker_wire::PassKind,
+    ) -> Result<Option<super::worker_wire::PassSummary>, String> {
+        let budgeted = kind.budgeted();
         // ⚠⚠ Serving never QUEUES behind a pass. The collecting job runs to
         // convergence — an hour on a large folder — and the worker's loop is strictly
         // sequential, so a request sent now would sit unread in the pipe for all of it.
@@ -845,7 +850,7 @@ impl FileSearch {
         };
         let source = guard.as_ref().ok_or("the indexing worker is not running")?;
         self.push_roots_if_changed(source.as_ref())?;
-        match source.freshen(budgeted)? {
+        match source.freshen(kind)? {
             super::worker_wire::Response::Done(summary) => Ok(Some(summary)),
             super::worker_wire::Response::Busy => Ok(None),
             // ⚠ A peer holds the lock, so nothing was walked and the index may still
@@ -1180,7 +1185,13 @@ impl FileSearch {
         // ⚠ Отказ здесь — не событие: занятый замок, идущий сбор и «окно не истекло»
         // все выглядят так и все нормальны. Громко жаловаться на них значило бы
         // наполнить журнал шумом ровно в том случае, который задуман.
-        match self.ask_for_pass(true) {
+        //
+        // ⭐ `Maintenance`, а не `Serving`: проход такой же бюджетный, но ЖДАТЬ его
+        // некому, и поэтому он единственный, кто проверяет, открываются ли корни.
+        // Шару, отвалившуюся при открытом приложении, замечает только он: сбор
+        // заводят сдвиг поколения или перезапуск, а выдача проверять не может —
+        // `read_dir` по мёртвой шаре съел бы весь её трёхсекундный бюджет.
+        match self.ask_for_pass(super::worker_wire::PassKind::Maintenance) {
             Ok(_) => {}
             Err(why) => {
                 tracing::debug!(target: "volt_file_search", why = %why, "обслуживающий проход не состоялся")
@@ -1214,7 +1225,7 @@ impl FileSearch {
                 }
             }
         } else {
-            let Some(summary) = self.ask_for_pass(false)? else {
+            let Some(summary) = self.ask_for_pass(super::worker_wire::PassKind::Collecting)? else {
                 // ⚠⚠ No pass happened. Returning "nothing to do" here would make
                 // `reconcile_until_caught_up` record a generation the index never reached,
                 // and nobody would come back for it — an empty index reported as current.
@@ -1276,7 +1287,7 @@ impl FileSearch {
         // Freshness before serving, with THEIR budget: somebody is waiting on this
         // answer, so the pass may hand the rest to the next one. A refusal is not
         // fatal — a slightly stale answer beats no answer — but it is recorded.
-        match self.ask_for_pass(true) {
+        match self.ask_for_pass(super::worker_wire::PassKind::Serving) {
             // No pass: the worker is mid-collection, or the window has not elapsed.
             // Both are normal and both mean "answer from what is there".
             Ok(None) | Ok(Some(_)) => {}
@@ -1591,8 +1602,8 @@ mod worker_routing_tests {
             Ok(())
         }
 
-        fn freshen(&self, budgeted: bool) -> Result<Response, String> {
-            if budgeted {
+        fn freshen(&self, kind: super::super::worker_wire::PassKind) -> Result<Response, String> {
+            if kind.budgeted() {
                 *self.budgeted.lock().unwrap() += 1;
             } else {
                 *self.collecting.lock().unwrap() += 1;
@@ -2530,9 +2541,9 @@ impl PassSource for LocalPassSource {
         Ok(())
     }
 
-    fn freshen(&self, budgeted: bool) -> Result<super::worker_wire::Response, String> {
+    fn freshen(&self, kind: super::worker_wire::PassKind) -> Result<super::worker_wire::Response, String> {
         use super::worker_main::PassRunner as _;
-        Ok(self.runner.lock().unwrap().freshen(budgeted))
+        Ok(self.runner.lock().unwrap().freshen(kind))
     }
 
     /// Nothing to stop: this one runs in the caller's thread, so by the time anyone can
