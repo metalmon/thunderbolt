@@ -47,38 +47,52 @@ fn load_folders(state_base: &Path) -> Vec<FolderSpec> {
     let Ok(text) = std::fs::read_to_string(folders_file(state_base)) else {
         return Vec::new();
     };
-    serde_json::from_str::<Vec<StoredFolder>>(&text)
-        .map(|stored| {
-            stored
-                .into_iter()
-                .map(|folder| FolderSpec {
-                    // A list written before names existed calls each folder by its label.
-                    name: folder.name.unwrap_or_else(|| folder.label.clone()),
-                    // ⚠⚠ Негодная метка чинится ПРИ ЗАГРУЗКЕ, а не только при добавлении:
-                    // список мог быть записан до того, как правило появилось. Таких строк
-                    // ровно две — `..` и `.` (см. `config::label_is_usable`), — и обе
-                    // адресуют каталог выше того, к которому приклеены, то есть решают,
-                    // что БУДЕТ ЗАПИСАНО, а не только что прочитано.
-                    //
-                    // ⚠ Смена метки означает, что документы этой папки станут сиротами и
-                    // соберутся заново. Для этих двух строк это и есть правильный исход:
-                    // ключи с такой меткой не разрешались ни в один корень и так.
-                    label: if super::config::label_is_usable(&folder.label) {
-                        folder.label
-                    } else {
-                        tracing::warn!(
-                            target: "volt_file_search",
-                            label = %folder.label,
-                            "сохранённая метка папки не годится в сегмент пути — папка будет собрана заново"
-                        );
-                        label_for(&folder.path, None, &[])
-                    },
-                    path: folder.path,
-                    enabled: folder.enabled,
-                })
-                .collect()
+    let Ok(stored) = serde_json::from_str::<Vec<StoredFolder>>(&text) else {
+        return Vec::new();
+    };
+    // ⚠⚠ Сперва собираем ВСЕ годные метки, и только потом чиним негодные. Плохая
+    // запись может стоять ПЕРЕД той, с чьей меткой её починка столкнётся, так что
+    // «занятые по ходу дела» этого случая не ловят.
+    //
+    // Цена столкновения — не косметика: метка это и префикс ключа документа, и то,
+    // по чему идёт отбор включённых папок. Две папки с одной меткой означают, что
+    // документы ВЫКЛЮЧЕННОЙ достижимы через метку включённой, то есть выключатель
+    // пробит. Нашла это проверка безопасности на уже отправленном коммите.
+    let mut taken: Vec<String> = stored
+        .iter()
+        .filter(|folder| super::config::label_is_usable(&folder.label))
+        .map(|folder| folder.label.clone())
+        .collect();
+    stored
+        .into_iter()
+        .map(|folder| FolderSpec {
+            // A list written before names existed calls each folder by its label.
+            name: folder.name.clone().unwrap_or_else(|| folder.label.clone()),
+            // ⚠ Негодная метка чинится ПРИ ЗАГРУЗКЕ, а не только при добавлении: список
+            // мог быть записан до того, как правило появилось. Таких строк ровно две —
+            // `..` и `.` (см. `config::label_is_usable`), — и обе адресуют каталог выше
+            // того, к которому приклеены, то есть решают, что БУДЕТ ЗАПИСАНО.
+            //
+            // ⚠ Смена метки означает, что документы этой папки станут сиротами и
+            // соберутся заново. Для этих двух строк это и есть правильный исход: ключи
+            // с такой меткой не разрешались ни в один корень и так.
+            label: if super::config::label_is_usable(&folder.label) {
+                folder.label
+            } else {
+                tracing::warn!(
+                    target: "volt_file_search",
+                    label = %folder.label,
+                    "сохранённая метка папки не годится в сегмент пути — папка будет собрана заново"
+                );
+                let taken_now: Vec<&str> = taken.iter().map(String::as_str).collect();
+                let fixed = label_for(&folder.path, None, &taken_now);
+                taken.push(fixed.clone());
+                fixed
+            },
+            path: folder.path,
+            enabled: folder.enabled,
         })
-        .unwrap_or_default()
+        .collect()
 }
 
 /// Written on every change. A failure here does not refuse the change the user
@@ -1704,6 +1718,61 @@ mod worker_routing_tests {
         // ровно поэтому применить его надо один раз.
         search.run_one_pass().expect("pass");
         search
+    }
+
+    /// Список папок, записанный как есть, чтобы проверить ЧТЕНИЕ, а не запись.
+    fn write_folders(state: &tempfile::TempDir, json: &str) {
+        std::fs::write(folders_file(state.path()), json).expect("folders.json");
+    }
+
+    /*
+     * ⚠⚠ Метка — это и префикс ключа документа, и то, по чему идёт отбор включённых
+     * папок. Две папки с одной меткой означают, что документы ВЫКЛЮЧЕННОЙ достижимы
+     * через метку включённой: выключатель пробит. Первая редакция починки звала
+     * `label_for(.., &[])` — с пустым списком занятых, — и столкновение было
+     * достижимо. Нашла это проверка безопасности на уже отправленном коммите.
+     */
+    #[test]
+    fn a_repaired_label_does_not_collide_with_a_good_one_that_comes_after_it() {
+        // ⚠ Плохая запись стоит ПЕРВОЙ: «занятые по ходу дела» этот случай не ловят,
+        // потому что годная метка, с которой она столкнётся, ещё не встретилась.
+        let state = tempfile::tempdir().expect("state");
+        write_folders(
+            &state,
+            r#"[
+                {"label": "..", "path": "C:\\odin\\Документы", "enabled": false},
+                {"label": "Документы", "path": "C:\\dva\\Документы", "enabled": true}
+            ]"#,
+        );
+
+        let folders = load_folders(state.path());
+
+        assert_eq!(folders.len(), 2);
+        assert_ne!(
+            folders[0].label, folders[1].label,
+            "починенная метка столкнулась с чужой — выключатель пробит"
+        );
+        assert!(super::super::config::label_is_usable(&folders[0].label));
+    }
+
+    #[test]
+    fn two_repaired_labels_with_the_same_basename_stay_apart() {
+        let state = tempfile::tempdir().expect("state");
+        write_folders(
+            &state,
+            r#"[
+                {"label": "..", "path": "C:\\odin\\Отчёты", "enabled": true},
+                {"label": ".", "path": "C:\\dva\\Отчёты", "enabled": true}
+            ]"#,
+        );
+
+        let folders = load_folders(state.path());
+
+        assert_eq!(folders.len(), 2);
+        assert_ne!(folders[0].label, folders[1].label, "две починки дали одну метку");
+        for folder in &folders {
+            assert!(super::super::config::label_is_usable(&folder.label), "{}", folder.label);
+        }
     }
 
     #[test]
