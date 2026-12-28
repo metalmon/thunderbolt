@@ -7,7 +7,6 @@
 //! state directory are decided before any index is opened, and they are the
 //! part a test can pin without a corpus on disk.
 
-use std::fmt;
 use std::path::{Component, Path, PathBuf};
 
 /// One folder the user named for file search, as glossa's `--root LABEL=PATH`.
