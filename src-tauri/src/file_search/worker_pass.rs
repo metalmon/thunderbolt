@@ -174,6 +174,67 @@ impl GlossaRunner {
             .collect()
     }
 
+    /// Чем ответить на отказ пересборки: отклонением или поломкой.
+    ///
+    /// ⭐ Недоступная папка разбирается ТИПОМ, а не разбором текста, и это тот
+    /// случай, молчать о котором хуже всего: отказ случается ровно при пересборке по
+    /// отставшей схеме (`force: false`, то есть `wipe_in_prospect` зависит только от
+    /// версии схемы), а пока схема отстала, выдача читает старые байты по новым
+    /// правилам разбора.
+    ///
+    /// ⚠ Ищется ПО ЦЕПИ, а не только в верхнем слое: сегодня glossa отдаёт его
+    /// голым, но один `.context()` у них по дороге — и поиск в верхнем слое начал бы
+    /// молча отвечать «поломка». Отдельной функцией ровно затем, чтобы разбор можно
+    /// было проверить, не подстраивая отставшую схему и мёртвую шару.
+    fn sweep_refusal(why: &anyhow::Error) -> Response {
+        let declined = why
+            .chain()
+            .find_map(|cause| cause.downcast_ref::<glossa::index::store::RebuildDeclined>());
+        match declined {
+            Some(declined) => {
+                tracing::warn!(
+                    target: "volt_file_search",
+                    unreachable = declined.unreadable.join(", "),
+                    total = declined.total,
+                    "rebuild declined while roots are unreadable"
+                );
+                Response::Declined {
+                    // ⚠ У них это поле зовётся `unreadable`, а у нас «недоступные»:
+                    // словарь наш — «не прочиталось» мы держим для ФАЙЛОВ, а папка
+                    // целиком не открывается. Перевод здесь, один раз.
+                    unreachable: declined.unreadable.clone(),
+                    total: declined.total,
+                }
+            }
+            None => {
+                tracing::error!(target: "volt_file_search", why = %why, "sweep FAILED");
+                Response::Failed(why.to_string())
+            }
+        }
+    }
+
+    /// Приёмник хода для одного запроса: он пишет в трубу под его идентификатором
+    /// и гаснет вместе с ним (`Reporter::close`).
+    ///
+    /// ⚠⚠ Доля считается ТОЛЬКО по `Indexing`, и обход её не показывает, хотя тики у
+    /// него есть. `Scanning` на 10 из 10 — это 100 %, а следующая за ней `Indexing`
+    /// на 1 из 100 — 1 %: рейка, которая пятится, врёт хуже пунктира. Поэтому фазам
+    /// без честной доли знаменатель обнуляется ЗДЕСЬ, один раз на обе работы, а не
+    /// повторяется правилом в окне и в интерфейсе — повторённое правило расходится.
+    ///
+    /// ⚠ Замыкание обязано быть `'static` (их `Sink` — это
+    /// `Arc<dyn Fn(Progress) + Send + Sync>`), поэтому докладчик клонируется внутрь,
+    /// а не одалживается.
+    fn sink_of(report: &Reporter) -> glossa::index::progress::Sink {
+        let reporting = report.clone();
+        std::sync::Arc::new(move |p: glossa::index::progress::Progress| {
+            let total = matches!(p.phase, glossa::index::progress::Phase::Indexing)
+                .then_some(p.total)
+                .flatten();
+            reporting.tick(p.done, total);
+        })
+    }
+
     fn report(outcome: Outcome, started: SystemTime, budgeted: bool, unreachable: Option<Vec<(String, String)>>) -> Response {
         let elapsed_ms = started.elapsed().map(|d| d.as_millis()).unwrap_or_default();
         match outcome {
@@ -325,7 +386,7 @@ impl PassRunner for GlossaRunner {
         Ok(())
     }
 
-    fn freshen(&mut self, kind: PassKind) -> Response {
+    fn freshen(&mut self, kind: PassKind, report: &Reporter) -> Response {
         let budgeted = kind.budgeted();
         if self.roots.is_empty() {
             return Response::Failed(String::from("no roots set"));
@@ -378,12 +439,26 @@ impl PassRunner for GlossaRunner {
             // ⚠ Без окна намеренно: папку только что добавили, и пропустить проход
             // «окно не истекло» значило бы заставить человека ждать следующего.
             match self.queue.as_ref() {
-                Some(queue) => Self::outcome_of(queue.submit(
+                Some(queue) => {
+                    // ⭐ Ход первого сбора — ради этого приёмник и проведён сюда. Самая
+                    // долгая работа из всех рисовала пунктир, пока куда более короткая
+                    // сверка рисовала меру.
+                    //
+                    // ⚠⚠ Ставится на ОЧЕРЕДЬ, а не на работу: иначе никак — `submit`
+                    // приёмника не принимает, его читает сам `run_pass`. Значит он
+                    // переживёт этот запрос и достанется проходу их службы, у которого
+                    // запроса нет. Это безопасно ровно одним: докладчик гаснет вместе
+                    // со своим запросом, и протёкший приёмник становится пустышкой.
+                    // Снять его здесь было бы нельзя — своего приёмника у них нет, а
+                    // `None` стёр бы и тот, что поставит следующий запрос.
+                    queue.with_progress(Self::sink_of(report));
+                    Self::outcome_of(queue.submit(
                     glossa::index::worker::Job::Pass {
                         budget: glossa::index::store::DiscoveryBudget::Unbounded,
                     },
-                    glossa::index::worker::Priority::Scheduled,
-                )),
+                        glossa::index::worker::Priority::Scheduled,
+                    ))
+                }
                 None => return Response::Failed(String::from("no roots set")),
             }
         };
@@ -408,21 +483,7 @@ impl PassRunner for GlossaRunner {
                 let Some(_guard) = glossa::index::lock::try_index_lock(&self.state_base) else {
                     return Response::Contended;
                 };
-                // ⚠⚠ Доля считается ТОЛЬКО по `Indexing`, и обход её не показывает,
-                // хотя тики у него есть. `Scanning` на 10 из 10 — это 100 %, а
-                // следующая за ней `Indexing` на 1 из 100 — 1 %: рейка, которая
-                // пятится, врёт хуже пунктира. Поэтому фазам без честной доли
-                // знаменатель обнуляется здесь, один раз, а не повторяется правилом
-                // в окне и в интерфейсе — повторённое правило расходится.
-                //
-                // ⚠ Замыкание обязано быть `'static` (их `Sink` — это
-                // `Arc<dyn Fn(Progress) + Send + Sync>`), поэтому докладчик
-                // клонируется внутрь, а не одалживается.
-                let reporting = report.clone();
-                let sink: glossa::index::progress::Sink = std::sync::Arc::new(move |p: glossa::index::progress::Progress| {
-                    let total = matches!(p.phase, glossa::index::progress::Phase::Indexing).then_some(p.total).flatten();
-                    reporting.tick(p.done, total);
-                });
+                let sink = Self::sink_of(report);
                 match glossa::index::store::index_dir_at_locked_with_progress(&roots, &self.state_base, false, Some(&sink)) {
                     Ok(stats) => {
                         tracing::info!(
@@ -462,10 +523,7 @@ impl PassRunner for GlossaRunner {
                             unreachable: None,
                         })
                     }
-                    Err(why) => {
-                        tracing::error!(target: "volt_file_search", why = %why, "sweep FAILED");
-                        Response::Failed(why.to_string())
-                    }
+                    Err(why) => Self::sweep_refusal(&why),
                 }
             }
             Some(wanted) => self.reindex_one(&roots, &wanted),
@@ -641,7 +699,7 @@ mod tests {
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
         runner.set_roots(roots_of(&dir)).expect("набор корней принят");
         assert!(runner.serving.is_none(), "nothing is built until a pass asks");
-        let _ = runner.freshen(PassKind::Serving);
+        let _ = runner.freshen(PassKind::Serving, &Reporter::discarding());
         assert!(runner.serving.is_some(), "the serving freshener is kept for the window");
         runner.set_roots(roots_of(&dir)).expect("набор корней принят");
         assert!(runner.serving.is_none(), "a new root set gets its own instance");
@@ -661,7 +719,7 @@ mod tests {
         let ignore = state.path().join(".glossa").join("ignore");
         assert!(ignore.exists(), "seeded on the first root set");
         fs::remove_dir_all(state.path().join(".glossa")).expect("corpus deleted");
-        let _ = runner.freshen(PassKind::Collecting);
+        let _ = runner.freshen(PassKind::Collecting, &Reporter::discarding());
         assert!(ignore.exists(), "a pass puts the whitelist back");
     }
 
@@ -674,17 +732,65 @@ mod tests {
         let state = tempfile::tempdir().expect("state");
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
         runner.set_roots(roots_of(&dir)).expect("набор корней принят");
-        match runner.freshen(PassKind::Collecting) {
+        match runner.freshen(PassKind::Collecting, &Reporter::discarding()) {
             Response::Done(summary) => assert_eq!(summary.documents, 3),
             other => panic!("expected a finished pass, got {other:?}"),
         }
     }
 
     #[test]
+    fn a_rebuild_declined_over_an_unreadable_folder_is_not_reported_as_a_breakage() {
+        // ⚠⚠ «С индексом беда» и «подними шару» — разные дела для человека и разный
+        // уровень в журнале. Отказ приезжает типом; проверяется РАЗБОР, потому что
+        // подстраивать отставшую схему и мёртвую шару ради этого не нужно.
+        let declined = anyhow::Error::new(glossa::index::store::RebuildDeclined {
+            unreadable: vec![String::from("шара")],
+            total: 3,
+        });
+
+        assert_eq!(
+            GlossaRunner::sweep_refusal(&declined),
+            Response::Declined {
+                unreachable: vec![String::from("шара")],
+                total: 3
+            }
+        );
+    }
+
+    #[test]
+    fn a_refusal_found_under_a_context_layer_is_still_a_refusal() {
+        // ⚠ Сегодня glossa отдаёт его голым. Один `.context()` у них по дороге — и
+        // поиск в верхнем слое начал бы молча отвечать «поломка», а человек получил
+        // бы абзац по-английски вместо имени папки.
+        let wrapped = anyhow::Context::context(
+            Err::<(), _>(anyhow::Error::new(glossa::index::store::RebuildDeclined {
+                unreadable: vec![String::from("шара")],
+                total: 1,
+            })),
+            "пересборка индекса",
+        )
+        .expect_err("это отказ");
+
+        assert!(matches!(
+            GlossaRunner::sweep_refusal(&wrapped),
+            Response::Declined { .. }
+        ));
+    }
+
+    #[test]
+    fn any_other_failure_stays_a_failure() {
+        let broken = anyhow::anyhow!("диск отвалился");
+        assert!(matches!(
+            GlossaRunner::sweep_refusal(&broken),
+            Response::Failed(_)
+        ));
+    }
+
+    #[test]
     fn a_pass_without_roots_says_so_instead_of_pretending() {
         let state = tempfile::tempdir().expect("state");
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
-        assert!(matches!(runner.freshen(PassKind::Serving), Response::Failed(_)));
+        assert!(matches!(runner.freshen(PassKind::Serving, &Reporter::discarding()), Response::Failed(_)));
     }
 
     /// Корень, которого нет, — то же для `read_dir`, что отвалившаяся шара.
@@ -709,7 +815,7 @@ mod tests {
         // нет: окно спрашивает его по своему кругу, а проходы ведёт их служба.
         let (_state, mut runner) = runner_over_a_missing_root();
 
-        let unreachable = match runner.freshen(PassKind::Roots) {
+        let unreachable = match runner.freshen(PassKind::Roots, &Reporter::discarding()) {
             Response::Done(summary) => summary.unreachable,
             other => panic!("expected an answer, got {other:?}"),
         };
@@ -734,7 +840,7 @@ mod tests {
         // ожидающий вызов инструмента не должен платить за диагностику.
         let (_state, mut runner) = runner_over_a_missing_root();
 
-        match runner.freshen(PassKind::Serving) {
+        match runner.freshen(PassKind::Serving, &Reporter::discarding()) {
             Response::Done(summary) => assert_eq!(summary.unreachable, None, "выдача корни не проверяет"),
             other => panic!("expected a finished pass, got {other:?}"),
         }

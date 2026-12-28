@@ -898,6 +898,12 @@ impl FileSearch {
             super::worker_wire::Response::Contended if budgeted => Ok(None),
             super::worker_wire::Response::Contended => Err(String::from("another process is indexing")),
             super::worker_wire::Response::Acknowledged => Err(String::from("worker acknowledged instead of passing")),
+            // ⚠ Проход пересборкой не является и отклонён быть не может. Вариант
+            // назван поимённо, а не собран в `_`: появись у рабочего новый ответ,
+            // пусть компилятор спросит про него здесь, а не отдаст молча «отказ».
+            super::worker_wire::Response::Declined { .. } => {
+                Err(String::from("worker declined a pass as if it were a rebuild"))
+            }
             super::worker_wire::Response::Failed(why) => Err(why),
         }
     }
@@ -1041,6 +1047,16 @@ impl FileSearch {
             super::worker_wire::Response::Acknowledged => {
                 Err(String::from("worker acknowledged instead of sweeping"))
             }
+            // ⚠ Просьба о сверке остаётся взведённой: её возвращает на место
+            // `run_one_pass` по любому отказу, и для этого она нужнее всего. Шара
+            // поднимется — следующий проход пересборку доделает, а до тех пор
+            // карточка папки говорит, почему она не открывается.
+            super::worker_wire::Response::Declined { unreachable, total } => Err(format!(
+                "пересборка отклонена: не открывается папок — {} из {} ({})",
+                unreachable.len(),
+                total,
+                unreachable.join(", ")
+            )),
             super::worker_wire::Response::Failed(why) => Err(why),
         }
     }
@@ -2625,7 +2641,13 @@ impl PassSource for LocalPassSource {
 
     fn freshen(&self, kind: super::worker_wire::PassKind) -> Result<super::worker_wire::Response, String> {
         use super::worker_main::PassRunner as _;
-        Ok(self.runner.lock().unwrap().freshen(kind))
+        // В никуда: этот источник исполняет проход в потоке вызывающего, трубы у
+        // него нет и докладывать по построению некому.
+        Ok(self
+            .runner
+            .lock()
+            .unwrap()
+            .freshen(kind, &super::worker_main::Reporter::discarding()))
     }
 
     /// Nothing to stop: this one runs in the caller's thread, so by the time anyone can
