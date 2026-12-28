@@ -29,6 +29,18 @@ const COLLECTION_BUDGET: Duration = Duration::from_secs(60 * 60);
 pub struct GlossaRunner {
     state_base: PathBuf,
     roots: Vec<Root>,
+    /// Очередь glossa — ОДНА на процесс, и в этом вся суть.
+    ///
+    /// ⚠⚠ Строится ЛЕНИВО, на первом приходе корней, и это не оптимизация.
+    /// `Worker::spawn` берёт корни при построении, а проход по ПУСТОМУ набору
+    /// читает каждый документ как «departed label» и удаляет его. Охраны
+    /// `roots.is_empty()` в их пути прохода нет, они это подтвердили. Рабочий же
+    /// получает корни отдельным запросом, уже после запуска.
+    ///
+    /// ⚠ `spawn`, а не `inline`: «a real worker thread, for a host that outlives
+    /// one command» — наш рабочий именно такой. Очередь сериализует всё, что
+    /// трогает индекс в этом процессе, так что двух захватчиков замка не бывает.
+    queue: Option<std::sync::Arc<glossa::index::worker::Worker>>,
     /// ⚠ Long-lived on purpose: glossa's window lives in the instance (`last_ms`),
     /// so a freshener built per call has no window and every query would re-walk the
     /// tree. Rebuilt only when the root set changes, because `roots` is a field with
@@ -45,6 +57,7 @@ impl GlossaRunner {
         Self {
             state_base,
             roots: Vec::new(),
+            queue: None,
             serving: None,
         }
     }
@@ -62,9 +75,26 @@ impl GlossaRunner {
         }
     }
 
+    /// Долгоживущий свежильщик выдачи — ОКНО живёт в нём.
+    ///
+    /// ⚠⚠ Именно поэтому проход выдачи не подаётся в очередь напрямую. Окно
+    /// `min_rescan` есть только у `Freshener::due_now` (`freshen.rs:370-374`), а
+    /// `Worker::submit` его не имеет: `run_pass` всегда обходит все корни, снимая
+    /// времена правки каталогов. Голая подача означала бы, что КАЖДЫЙ поиск платит
+    /// полный stat-обход шары.
+    ///
+    /// ⭐ Но свежильщик отдаёт работу ОЧЕРЕДИ (`with_worker`): окно проверяется до
+    /// подачи, а трогает индекс одна и та же очередь, что и всё остальное.
     fn serving(&mut self) -> &Freshener {
+        let roots = self.roots.clone();
+        let state_base = self.state_base.clone();
+        let queue = self.queue.clone();
         self.serving.get_or_insert_with(|| {
-            Freshener::new(self.roots.clone(), &self.state_base).with_lock_timeout(LOCK_WAIT)
+            let freshener = Freshener::new(roots, &state_base).with_lock_timeout(LOCK_WAIT);
+            match queue {
+                Some(queue) => freshener.with_worker(queue),
+                None => freshener,
+            }
         })
     }
 
@@ -81,6 +111,27 @@ impl GlossaRunner {
     /// вовсе: небюджетный проход заводят сдвиг поколения или перезапуск, которых
     /// может не быть часами. Решает `PassKind`, и склеить эти два факта он больше
     /// не даёт.
+    /// Исход работы, отданной очереди, в тех же терминах, что у прохода без неё.
+    ///
+    /// ⚠ `wait_for_completion`, а не `wait(срок)`: у первого срока нет вовсе, и
+    /// только поэтому `Done::TimedOut` до нас не доходит. Он значит «перестал ждать
+    /// ВЫЗЫВАЮЩИЙ», а работа при этом продолжается и допишет результат — сам автор
+    /// зовёт это «a timeout ends the WAIT, not the WORK». Сложить его с `Contended`
+    /// («ничего не прошло») было бы враньём противоположного знака, поэтому он
+    /// отображается в отмену, как и у них.
+    fn outcome_of(ticket: glossa::index::worker::Ticket) -> Outcome {
+        use glossa::index::worker::Done;
+        match ticket.wait_for_completion() {
+            Done::Passed(stats) => Outcome::Ran(stats),
+            Done::Contended => Outcome::Contended,
+            Done::Cancelled | Done::TimedOut => Outcome::Cancelled,
+            Done::Failed(why) => Outcome::Failed(why),
+            // Работа прошла, но статистики у неё нет: для нас это проход, не
+            // сдвинувший ничего.
+            Done::Ran(_) => Outcome::Ran(glossa::index::store::IndexStats::default()),
+        }
+    }
+
     fn unreachable_roots(&self) -> Vec<(String, String)> {
         glossa::root::unreadable_roots(&self.roots)
             .into_iter()
@@ -196,6 +247,22 @@ impl PassRunner for GlossaRunner {
             return Err(format!("набор папок не принят: {named}"));
         }
         self.roots = wanted;
+        // ⚠ Первый набор СТРОИТ очередь, дальнейшие её только обновляют: пересборка
+        // потеряла бы и очередь, и окно, и ничего взамен не дала бы.
+        match self.queue.as_ref() {
+            Some(queue) => {
+                if let Err(why) = queue.set_roots(self.roots.clone()) {
+                    tracing::error!(target: "volt_file_search", why = %why, "очередь не приняла набор корней");
+                    return Err(format!("набор папок не принят очередью: {why}"));
+                }
+            }
+            None => {
+                self.queue = Some(std::sync::Arc::new(glossa::index::worker::Worker::spawn(
+                    self.roots.clone(),
+                    self.state_base.clone(),
+                )));
+            }
+        }
         // ⚠⚠ The whitelist glossa's own `kb` seeds and the library path does not.
         // Without it `*` drops nothing and an installer sitting in the corpus is read
         // as text. Per root, because `seed_if_absent` steps aside for a root carrying
@@ -238,12 +305,22 @@ impl PassRunner for GlossaRunner {
         let outcome = if budgeted {
             self.serving().freshen(None)
         } else {
-            // One-shot, to convergence: the job nobody waits on.
-            Freshener::new(self.roots.clone(), &self.state_base)
-                .with_lock_timeout(LOCK_WAIT)
-                .with_discovery_budget(COLLECTION_BUDGET)
-                .until_converged()
-                .freshen(None)
+            // ⭐ Первый сбор идёт В ОЧЕРЕДЬ небюджетным проходом, и это стало
+            // возможно только в 0.5.15: `Job::Pass { budget }` появился там же, где
+            // починили зашитый бюджет — «`until_converged()` was honoured on the
+            // no-worker branch and silently discarded on the worker one».
+            //
+            // ⚠ Без окна намеренно: папку только что добавили, и пропустить проход
+            // «окно не истекло» значило бы заставить человека ждать следующего.
+            match self.queue.as_ref() {
+                Some(queue) => Self::outcome_of(queue.submit(
+                    glossa::index::worker::Job::Pass {
+                        budget: glossa::index::store::DiscoveryBudget::Unbounded,
+                    },
+                    glossa::index::worker::Priority::Scheduled,
+                )),
+                None => return Response::Failed(String::from("no roots set")),
+            }
         };
         Self::report(outcome, started, budgeted, unreachable)
     }
