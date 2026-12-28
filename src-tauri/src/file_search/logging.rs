@@ -34,10 +34,24 @@ const LOG_SUFFIX: &str = "log";
 
 /// What is recorded unless `VOLT_FILE_SEARCH_LOG` says otherwise. `info` for
 /// glossa and for our own pass bookkeeping; everything else at `warn`, except the one crate that floods.
-/// ⚠⚠ `pdf_oxide` is named and silenced; everyone else keeps `warn`. On a corpus with
-/// PDFs it emits a warning per malformed object, and a real log came back 80 lines of
-/// "Dictionary used where Stream expected" around ONE line of ours — a log that answers
-/// "what is the index doing" cannot be 98 % somebody else's parser.
+/// ⚠⚠ `pdf_oxide` is named and silenced OUTRIGHT; everyone else keeps `warn`. On a
+/// corpus with PDFs it emits a warning per malformed object, and a real log came back
+/// 80 lines of "Dictionary used where Stream expected" around ONE line of ours — a log
+/// that answers "what is the index doing" cannot be 98 % somebody else's parser.
+///
+/// ⚠⚠ `off`, not `error`, and the difference was measured on a PRODUCTION log, not
+/// reasoned about. `error` silenced the flood that existed when this was written and
+/// let the next one straight through: `pdf_oxide::document: Both methods failed.
+/// Standard: Invalid PDF: Catalog missing /Pages entry, Scan: …` is logged at ERROR,
+/// and on a customer's corpus it was the majority of every screen. The rule had aged
+/// out of its own justification.
+///
+/// Nothing actionable is lost, and that is why `off` is honest here rather than lazy:
+/// the line carries NO path — `log::error!("Both methods failed. Standard: {}, Scan:
+/// {}", e, scan_err)` in `document.rs` — so it cannot tell anyone WHICH document is
+/// broken. The same file reaches us twice over with its identity attached: glossa logs
+/// it as `permanent read failure … path=…`, and it arrives structurally in
+/// `IndexStats::errors`, which we carry to the folder's card.
 ///
 /// ⚠ The first cut of this fix dropped the catch-all to `error` instead, which was
 /// lazier and wrong: that silences `tantivy` too — dirty index, held lock, segment
@@ -46,7 +60,7 @@ const LOG_SUFFIX: &str = "log";
 ///
 /// glossa and our own target stay at `info`, so the pass reports itself and glossa's
 /// own warnings arrive — including the schema-version one.
-const DEFAULT_FILTER: &str = "glossa=info,volt_file_search=info,pdf_oxide=error,warn";
+const DEFAULT_FILTER: &str = "glossa=info,volt_file_search=info,pdf_oxide=off,warn";
 
 /// Set once the subscriber is installed, so a caller can tell the user where to look.
 static LOG_DIR: OnceLock<PathBuf> = OnceLock::new();
@@ -103,6 +117,70 @@ pub fn install(state_base: &Path) {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    /// Куда пишет подписчик в тесте — общий буфер, который можно прочитать.
+    #[derive(Clone, Default)]
+    struct Collected(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl Write for Collected {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Collected {
+        type Writer = Collected;
+
+        fn make_writer(&'a self) -> Self::Writer {
+            self.clone()
+        }
+    }
+
+    /*
+     * ⚠⚠ Проверяется ПОВЕДЕНИЕ фильтра, а не его текст. Дефект, из-за которого этот
+     * тест появился, был именно разошедшимся утверждением: константа говорила
+     * «pdf_oxide заглушен», а стояло `pdf_oxide=error`, и ошибки проходили. На
+     * производственном журнале заказчика они составили большинство каждого экрана.
+     * Сравнение строки с ожидаемой строкой этого не поймало бы — оно поймало бы
+     * только опечатку.
+     */
+    #[test]
+    fn the_default_filter_drops_pdf_oxide_entirely_and_keeps_ours() {
+        let collected = Collected::default();
+        let subscriber = Registry::default()
+            .with(EnvFilter::new(DEFAULT_FILTER))
+            .with(
+                tracing_subscriber::fmt::layer()
+                    .with_ansi(false)
+                    .with_writer(collected.clone()),
+            );
+
+        tracing::subscriber::with_default(subscriber, || {
+            // ⚠ ERROR, а не WARN: прошлый фильтр глушил только то, что ниже.
+            tracing::error!(target: "pdf_oxide", "Both methods failed. Standard: Invalid PDF");
+            tracing::warn!(target: "glossa", "permanent read failure; skipping");
+            tracing::info!(target: "volt_file_search", "pass started");
+        });
+
+        let written = String::from_utf8(collected.0.lock().unwrap().clone()).expect("utf-8");
+        assert!(
+            !written.contains("Both methods failed"),
+            "строка pdf_oxide доехала до журнала: {written}"
+        );
+        assert!(
+            written.contains("permanent read failure"),
+            "предупреждение glossa обязано остаться: {written}"
+        );
+        assert!(
+            written.contains("pass started"),
+            "наша собственная строка обязана остаться: {written}"
+        );
+    }
 
     #[test]
     fn the_appender_writes_a_dated_file_under_the_directory_it_is_given() {
