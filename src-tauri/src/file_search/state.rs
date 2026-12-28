@@ -6,9 +6,8 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
@@ -22,20 +21,12 @@ fn folders_file(state_base: &Path) -> PathBuf {
     state_base.join("folders.json")
 }
 
-/// Миллисекунды от эпохи. ⚠ Для расписания, не для показа.
-fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|since| since.as_millis() as u64)
-        .unwrap_or(0)
-}
-
-/// Доля календарного времени, которую обслуживание тратит на вопрос «что изменилось».
+/// Как часто спрашивать, открываются ли папки.
 ///
-/// ⭐ Их умолчание, а не наше число. Эта ручка у glossa и появилась для встраивателя,
-/// который «нашёл наш проход навязчивым и унёс его в низкоприоритетный процесс», —
-/// то есть для нас. Выдумывать своё значение поверх готового ответа автора незачем.
-const DUTY_PCT: u32 = glossa::index::freshness::DEFAULT_DUTY_PCT;
+/// ⚠ Доли календарного времени у этого цикла нет, и это не упущение: `PassKind::Roots`
+/// — один `read_dir` на корень, без обхода. Считать проценты от стоимости нечего, а
+/// `interval_for` со своим `DUTY_PCT` ушли вместе с проходом, который они мерили.
+const ROOT_CHECK_EVERY: Duration = Duration::from_secs(60);
 
 
 /// The folders this installation was told to search. A list that did not
@@ -347,14 +338,6 @@ pub struct FileSearch {
     unreadable: Mutex<Vec<UnreadableFile>>,
     /// Метка папки → почему она не открылась. Пустой — всё открывается.
     unreachable: Mutex<HashMap<String, String>>,
-    /// Когда в последний раз у рабочего ПРОСИЛИ проход, в мс от эпохи; 0 — ни разу.
-    ///
-    /// Служит одному: обслуживающий поток отсчитывает от последнего прохода, ЧЕЙ БЫ
-    /// ОН НИ БЫЛ, а не от своего прошлого тика. ⚠ Иначе активный пользователь, чьи
-    /// запросы и так гонят проход перед каждой выдачей, получал бы сверху ещё и
-    /// обслуживание — обход каталогов на шаре в 62 тысячи папок стоит дорого, а
-    /// окно самой glossa от этого не спасает: оно 2 с, а наш интервал от 60 с.
-    last_pass_at: AtomicU64,
     /// Откуда читается ход идущего прохода. Взята у источника при подключении.
     progress: Mutex<Option<super::worker_wire::ProgressCell>>,
     /// The folder list is a DESIRED state and this is its version: every change
@@ -402,7 +385,6 @@ impl FileSearch {
             updated_at: Mutex::new(None),
             unreadable: Mutex::new(Vec::new()),
             unreachable: Mutex::new(HashMap::new()),
-            last_pass_at: AtomicU64::new(0),
             progress: Mutex::new(None),
             generation: Mutex::new(0),
             indexed: Mutex::new(0),
@@ -858,12 +840,6 @@ impl FileSearch {
     /// the worker failed to start.
     fn ask_for_pass(&self, kind: super::worker_wire::PassKind) -> Result<Option<super::worker_wire::PassSummary>, String> {
         let outcome = self.ask_for_pass_holding_the_source(kind);
-        // ⚠ Отмечаем ПОПЫТКУ, а не успех, и здесь — в единственном месте, через
-        // которое проходят оба вызывающих. Обслуживающий поток отсчитывает отсюда,
-        // и отметить только успех значило бы ходить снова и снова по шаре, которая
-        // отвечает отказом: занятый замок — ровно тот случай, когда повторять надо
-        // не чаще, а реже.
-        self.last_pass_at.store(now_ms(), Ordering::Relaxed);
         self.collect_debris();
         outcome
     }
@@ -1197,69 +1173,51 @@ impl FileSearch {
             std::thread::sleep(pause);
             pause *= 3;
         }
-        // ⚠ И после провала всех попыток тоже. Самая частая причина отказа стартового
-        // сбора — замок, который ещё держит рабочий прошлого запуска; он отпустится
-        // сам, и обслуживание ровно для того и есть, чтобы этого дождаться. Не
-        // запускать его здесь значило бы оставить поиск отставшим до перезапуска —
-        // та же тихая поломка, от которой здесь четыре попытки.
-        self.keep_fresh();
+        // ⚠ И после провала всех попыток тоже: догнать индекс — забота их службы в
+        // рабочем процессе, а наблюдать за корнями надо и тогда, когда стартовый сбор
+        // не состоялся. Самая частая причина его отказа — замок, который ещё держит
+        // рабочий прошлого запуска, и он отпустится сам.
+        self.watch_roots();
     }
 
-    /// Держать индекс свежим, пока никто не спрашивает.
+    /// Спрашивать, открываются ли папки вообще.
     ///
-    /// ⚠⚠ Работает по-прежнему РАБОЧИЙ ПРОЦЕСС: этот поток только спрашивает. Проход
-    /// внутри окна — измеренный отказ (он отъедал диск и ронял предполёт проверки
-    /// артефактов ложной ошибкой), и ровно поэтому его вынесли. Здесь окно шлёт тот же
-    /// `Freshen { budgeted: true }`, что и обычный запрос, — нового вида работы нет.
+    /// ⚠⚠ Всё, что осталось от нашего обслуживания. Проходы свежести ведёт теперь
+    /// `Freshness::run` в рабочем процессе — её расписание, её доля нагрузки, её
+    /// очередь. Но корни она не проверяет, а шару, отвалившуюся при ОТКРЫТОМ
+    /// приложении, не замечает больше никто: сбор заводят сдвиг поколения или
+    /// перезапуск, а выдача проверять не может — `read_dir` по мёртвой шаре съел бы
+    /// весь её трёхсекундный бюджет. Удалить этот цикл заодно со своим обслуживанием
+    /// значило бы вернуть «недоступная папка выглядит как пустая» — дефект, который
+    /// эта же поставка и закрыла.
     ///
-    /// ⭐ Служба свежести самой glossa (`index::freshness::Freshness`) сюда не годится,
-    /// и это выяснилось ревью: `with_worker` у неё нет (метод на `Freshener`, поле
-    /// приватное), а без него её цикл и ждущая выдача — два захватчика одного замка в
-    /// одном процессе, «и поиск проигрывает» (`freshen.rs:201`). Её механизмы сделаны
-    /// для хозяина, у которого выдача и обслуживание в ОДНОМ процессе; у нас они
-    /// разнесены, и это разнесение делает их ненужными. Берём из неё ровно одно —
-    /// арифметику интервала, которую дублировать нельзя по их же словам.
-    fn keep_fresh(self: &Arc<Self>) {
+    /// ⭐ Прохода здесь нет: `PassKind::Roots` отвечает одним `read_dir` на корень, не
+    /// трогая ни замка, ни очереди. Поэтому цикл дешёвый и поэтому он ровный.
+    fn watch_roots(self: &Arc<Self>) {
         let state = Arc::clone(self);
-        std::thread::spawn(move || {
-            let mut cost = Duration::ZERO;
-            loop {
-                let due_in = glossa::index::freshness::interval_for(cost, DUTY_PCT);
-                let since = Duration::from_millis(now_ms().saturating_sub(state.last_pass_at.load(Ordering::Relaxed)));
-                match due_in.checked_sub(since) {
-                    // Ещё рано — досыпаем остаток, и ровно поэтому поток не опрашивает
-                    // часы по таймеру. ⚠ Проснувшись, остаток считаем ЗАНОВО: запрос
-                    // пользователя, случившийся во время сна, отметку сдвинул, а сон
-                    // укоротить нечему — его можно только удлинить.
-                    Some(left) if !left.is_zero() => std::thread::sleep(left),
-                    _ => cost = state.freshness_tick(),
-                }
+        std::thread::spawn(move || loop {
+            std::thread::sleep(ROOT_CHECK_EVERY);
+            // Ответа нет — оставляем прежний. Самая частая причина молчания здесь:
+            // проход уже идёт, а вставать за ним в очередь нельзя — сбор идёт до
+            // схождения, то есть до часа.
+            if let Some(unreachable) = state.roots_that_do_not_open() {
+                *state.unreachable.lock().unwrap() = unreachable;
             }
         });
     }
 
-    /// Один тик обслуживания: попросить бюджетный проход и вернуть, сколько он стоил.
-    ///
-    /// Стоимость меряем сами: в ответе `PassSummary` длительности нет, а интервал
-    /// выводится именно из неё.
-    fn freshness_tick(&self) -> Duration {
-        let started = Instant::now();
-        // ⚠ Отказ здесь — не событие: занятый замок, идущий сбор и «окно не истекло»
-        // все выглядят так и все нормальны. Громко жаловаться на них значило бы
-        // наполнить журнал шумом ровно в том случае, который задуман.
-        //
-        // ⭐ `Maintenance`, а не `Serving`: проход такой же бюджетный, но ЖДАТЬ его
-        // некому, и поэтому он единственный, кто проверяет, открываются ли корни.
-        // Шару, отвалившуюся при открытом приложении, замечает только он: сбор
-        // заводят сдвиг поколения или перезапуск, а выдача проверять не может —
-        // `read_dir` по мёртвой шаре съел бы весь её трёхсекундный бюджет.
-        match self.ask_for_pass(super::worker_wire::PassKind::Maintenance) {
-            Ok(_) => {}
+    /// Какие папки не открываются, как `(метка, причина)`; `None` — спросить не вышло.
+    fn roots_that_do_not_open(&self) -> Option<HashMap<String, String>> {
+        match self.ask_for_pass(super::worker_wire::PassKind::Roots) {
+            // ⚠ `None` в ответе значит «не собирали», и для этого вида работы это
+            // невозможно: собрать корни — вся его работа. Отказ прочитается как отказ.
+            Ok(Some(summary)) => summary.unreachable.map(|roots| roots.into_iter().collect()),
+            Ok(None) => None,
             Err(why) => {
-                tracing::debug!(target: "volt_file_search", why = %why, "обслуживающий проход не состоялся")
+                tracing::debug!(target: "volt_file_search", why = %why, "корни не опрошены");
+                None
             }
         }
-        started.elapsed()
     }
 
     /// One pass, reporting whether it changed anything.
@@ -1644,6 +1602,8 @@ mod worker_routing_tests {
     struct FakeWorker {
         budgeted: Arc<Mutex<usize>>,
         collecting: Arc<Mutex<usize>>,
+        /// Сколько раз спросили ОДНИ корни, без прохода.
+        root_checks: Arc<Mutex<usize>>,
         root_pushes: Arc<Mutex<usize>>,
         stops: Arc<Mutex<usize>>,
         sweeps: Arc<Mutex<usize>>,
@@ -1667,6 +1627,17 @@ mod worker_routing_tests {
         }
 
         fn freshen(&self, kind: super::super::worker_wire::PassKind) -> Result<Response, String> {
+            // Как у настоящего рабочего: у этого вида прохода нет вовсе, и считать
+            // его бюджетным значило бы спрятать ровно то, что тесты ниже проверяют.
+            if kind == super::super::worker_wire::PassKind::Roots {
+                *self.root_checks.lock().unwrap() += 1;
+                return Ok(Response::Done(PassSummary {
+                    documents: 0,
+                    did_work: false,
+                    unreadable: None,
+                    unreachable: Some(self.unreachable.lock().unwrap().clone()),
+                }));
+            }
             if kind.budgeted() {
                 *self.budgeted.lock().unwrap() += 1;
             } else {
@@ -1775,30 +1746,38 @@ mod worker_routing_tests {
         }
     }
 
+
+
+
     #[test]
-    fn a_maintenance_tick_asks_for_the_same_budgeted_pass_a_query_does() {
-        // ⚠ Нового вида работы обслуживание не вводит: рабочий получает ровно тот
-        // запрос, что и при обычной выдаче. Иначе у прохода появился бы второй вид,
-        // который надо отдельно продумывать в протоколе, в журнале и в отчёте.
+    fn checking_the_roots_asks_for_no_pass_at_all() {
+        // ⚠⚠ Вопрос о корнях и отделился затем, чтобы перестать платить проходом за
+        // ответ на него. Наше обслуживание ушло, проходы ведёт их служба со своей
+        // долей нагрузки — проход, добавленный здесь, лёг бы поверх её расписания, и
+        // обход шары пошёл бы чаще, чем они отмерили.
         let state = tempfile::tempdir().expect("state");
         let dir = corpus();
         let fake = FakeWorker::default();
         let search = FileSearch::new(state.path().to_path_buf());
         search.attach_pass_source(Box::new(fake.clone()));
-        search.add(dir.path(), None).expect("folder added");
+        let folder = search.add(dir.path(), None).expect("folder added");
+        *fake.unreachable.lock().unwrap() = vec![(folder.label.clone(), String::from("Отказано в доступе"))];
 
-        search.freshness_tick();
+        let answer = search.roots_that_do_not_open().expect("корни опрошены");
 
-        assert_eq!(*fake.budgeted.lock().unwrap(), 1, "просьба — бюджетный проход");
-        assert_eq!(*fake.collecting.lock().unwrap(), 0, "и не сбор");
+        assert_eq!(answer.get(&folder.label).map(String::as_str), Some("Отказано в доступе"));
+        assert_eq!(*fake.root_checks.lock().unwrap(), 1, "спрошены корни");
+        assert_eq!(*fake.budgeted.lock().unwrap(), 0, "и ни одного бюджетного прохода");
+        assert_eq!(*fake.collecting.lock().unwrap(), 0, "и ни одного сбора");
         assert_eq!(*fake.sweeps.lock().unwrap(), 0, "и не сверка");
     }
 
     #[test]
-    fn a_maintenance_tick_leaves_rather_than_waits_for_a_pass_in_flight() {
-        // ⚠⚠ Тик обязан уйти, а не встать в очередь на мьютексе. Очередь на этом
-        // самом мьютексе — дефект, который в этой поставке уже являлся: сбор идёт до
-        // схождения, то есть до часа, и ждущий его тик держал бы поток всё это время.
+    fn a_root_check_steps_aside_rather_than_waiting_for_a_pass_in_flight() {
+        // ⚠⚠ Опрос обязан уйти, а не встать в очередь на мьютексе источника. Очередь
+        // на этом самом мьютексе — дефект, который в этой поставке уже являлся: сбор
+        // идёт до схождения, то есть до часа, и ждущий его цикл простоял бы всё это
+        // время, а ответ всё равно устарел бы к своему приходу.
         let state = tempfile::tempdir().expect("state");
         let dir = corpus();
         let fake = FakeWorker::default();
@@ -1807,31 +1786,12 @@ mod worker_routing_tests {
         search.add(dir.path(), None).expect("folder added");
 
         let held = search.pass_source.lock().unwrap();
-        search.freshness_tick();
+        let answer = search.roots_that_do_not_open();
         drop(held);
 
-        // Наблюдаемое, а не «не упало»: прохода не было, и вызов всё-таки вернулся.
-        assert_eq!(*fake.budgeted.lock().unwrap(), 0, "проход не состоялся");
-    }
-
-    #[test]
-    fn any_pass_moves_the_maintenance_countdown() {
-        // Обслуживание отсчитывает от последнего прохода, ЧЕЙ БЫ ОН НИ БЫЛ. Иначе
-        // активный пользователь платил бы обходом дважды: раз за свой запрос и раз за
-        // тик, который про этот запрос не знает.
-        let state = tempfile::tempdir().expect("state");
-        let dir = corpus();
-        let search = FileSearch::new(state.path().to_path_buf());
-        search.attach_pass_source(Box::new(FakeWorker::default()));
-        search.add(dir.path(), None).expect("folder added");
-        assert_eq!(search.last_pass_at.load(Ordering::Relaxed), 0, "до прохода отсчёта нет");
-
-        search.run_one_pass().expect("pass");
-
-        assert!(
-            search.last_pass_at.load(Ordering::Relaxed) > 0,
-            "проход по требованию обязан сдвинуть отсчёт обслуживания"
-        );
+        // Наблюдаемое, а не «не упало»: рабочего не спросили, и вызов всё-таки вернулся.
+        assert!(answer.is_none(), "ответа нет — прежний остаётся на месте");
+        assert_eq!(*fake.root_checks.lock().unwrap(), 0, "рабочего не спросили");
     }
 
     #[test]
@@ -2126,7 +2086,7 @@ mod worker_routing_tests {
     }
 
     #[test]
-    fn reading_an_edited_document_answers_the_NEW_text_without_any_tool_call() {
+    fn reading_an_edited_document_answers_the_new_text_without_any_tool_call() {
         // ⚠⚠ Центральный тест всей работы, и он на НАСТОЯЩЕЙ glossa (`for_tests`),
         // потому что подделка доказала бы подделку: весь вопрос в том, видит ли
         // манифест правку «на месте».
@@ -2562,7 +2522,7 @@ mod worker_routing_tests {
     }
 
     #[test]
-    fn forgetting_everything_during_a_pass_REFUSES_instead_of_deleting_under_it() {
+    fn forgetting_everything_during_a_pass_refuses_instead_of_deleting_under_it() {
         // ⚠⚠ Найдено ревью безопасности, и это был заново внесённый вчерашний
         // дефект: первая редакция `forget_everything` игнорировала исход `forget`
         // и сносила каталог ПОД ЖИВЫМ рабочим. Соседний тест этого не ловил,
@@ -2660,8 +2620,7 @@ impl PassSource for LocalPassSource {
                     path: folder.path.to_string_lossy().into_owned(),
                 })
                 .collect(),
-        );
-        Ok(())
+        )
     }
 
     fn freshen(&self, kind: super::worker_wire::PassKind) -> Result<super::worker_wire::Response, String> {

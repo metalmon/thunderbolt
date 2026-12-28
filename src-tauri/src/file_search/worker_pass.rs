@@ -36,6 +36,19 @@ pub struct GlossaRunner {
     /// one command» — наш рабочий именно такой. Очередь сериализует всё, что
     /// трогает индекс в этом процессе, так что двух захватчиков замка не бывает.
     queue: Option<std::sync::Arc<glossa::index::worker::Worker>>,
+    /// Их служба свежести: расписание, доля нагрузки и цикл — всё их.
+    ///
+    /// ⚠⚠ Своего обслуживания у нас больше нет. Мы писали его 26.12 только потому,
+    /// что их служба тогда была недостижима: корни у неё были зашиты без сеттера, а
+    /// остановка не отменяла идущую работу. 0.5.15 сняла обе причины
+    /// (`Freshness::set_roots`, `Worker::stop` с отменой прохода), и держать своё
+    /// стало незачем — `interval_for` мы брали ровно потому, что остальное взять
+    /// было нельзя.
+    ///
+    /// ⚠ Приёмника хода ей НЕ даём, и это не упущение. Её проход идёт сам по себе,
+    /// без запроса, а окно читает трубу только пока ждёт ответа на свой — запись
+    /// хода в этот момент осталась бы без читателя. См. `Reporter::close`.
+    service: Option<std::sync::Arc<glossa::index::freshness::Freshness>>,
     /// ⚠ Long-lived on purpose: glossa's window lives in the instance (`last_ms`),
     /// so a freshener built per call has no window and every query would re-walk the
     /// tree. Rebuilt only when the root set changes, because `roots` is a field with
@@ -47,12 +60,37 @@ pub struct GlossaRunner {
 /// инструмент `index` самой glossa на том же месте (`mcp.rs:1607`).
 const ONE_FILE_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
+impl Drop for GlossaRunner {
+    /// Остановить обслуживание прежде, чем процесс уйдёт.
+    ///
+    /// ⚠⚠ Брошенный проход держит `index.lock` и молча ломает следующий запуск —
+    /// ради этого здесь всё и написано. С 0.5.15 `Worker::stop` отменяет ИДУЩИЙ
+    /// проход на его же чекпойнтах (пакетные работы дорабатывают: у них чекпойнтов
+    /// нет, и защищены они отсутствием параметра, а не меткой).
+    ///
+    /// ⚠ Без `join`, намеренно. Присоединяться не к чему: поток службы либо спит
+    /// между проходами и не держит ничего, либо сидит в проходе, который мы только
+    /// что отменили. А хозяин даёт нам на уход 400 мс и потом убивает — join,
+    /// который в них не уложится, не спасёт, зато может их и съесть.
+    fn drop(&mut self) {
+        if let Some(service) = self.service.as_ref() {
+            service
+                .stop_flag()
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        if let Some(queue) = self.queue.as_ref() {
+            queue.stop();
+        }
+    }
+}
+
 impl GlossaRunner {
     pub fn new(state_base: PathBuf) -> Self {
         Self {
             state_base,
             roots: Vec::new(),
             queue: None,
+            service: None,
             serving: None,
         }
     }
@@ -121,12 +159,11 @@ impl GlossaRunner {
     /// шаре висит до таймаута SMB, то есть десятки секунд, а выдача — это ожидающий
     /// вызов инструмента с тремя секундами на всё.
     ///
-    /// ⚠⚠ Сбор и обслуживание зовут ОБА, хотя бюджет прохода у них разный. Первая
-    /// редакция цепляла проверку к `!budgeted`, и из-за этого обслуживание её не
-    /// делало — а значит шара, отвалившаяся при открытом приложении, не замечалась
-    /// вовсе: небюджетный проход заводят сдвиг поколения или перезапуск, которых
-    /// может не быть часами. Решает `PassKind`, и склеить эти два факта он больше
-    /// не даёт.
+    /// ⚠⚠ Зовут двое: сбор — заодно, по дороге; `PassKind::Roots` — только за этим,
+    /// без прохода вовсе. Первая редакция цепляла проверку к `!budgeted`, и из-за
+    /// этого шара, отвалившаяся при ОТКРЫТОМ приложении, не замечалась вовсе:
+    /// небюджетный проход заводят сдвиг поколения или перезапуск, которых может не
+    /// быть часами. Решает `PassKind`, и склеить эти два факта он больше не даёт.
     fn unreachable_roots(&self) -> Vec<(String, String)> {
         glossa::root::unreadable_roots(&self.roots)
             .into_iter()
@@ -244,18 +281,38 @@ impl PassRunner for GlossaRunner {
         self.roots = wanted;
         // ⚠ Первый набор СТРОИТ очередь, дальнейшие её только обновляют: пересборка
         // потеряла бы и очередь, и окно, и ничего взамен не дала бы.
-        match self.queue.as_ref() {
-            Some(queue) => {
-                if let Err(why) = queue.set_roots(self.roots.clone()) {
-                    tracing::error!(target: "volt_file_search", why = %why, "очередь не приняла набор корней");
-                    return Err(format!("набор папок не принят очередью: {why}"));
+        match self.service.as_ref() {
+            // ⚠ ОДИН вызов, не два: их `Freshness::set_roots` сам пробрасывает набор
+            // в очередь (`freshen.rs:235-237`). Второй был бы лишней работой и лишним
+            // местом, где можно рассинхронизировать два объекта.
+            Some(service) => {
+                if let Err(why) = service.set_roots(self.roots.clone()) {
+                    tracing::error!(target: "volt_file_search", why = %why, "служба не приняла набор корней");
+                    return Err(format!("набор папок не принят: {why}"));
                 }
+                // Подтянуть ближайший проход вместо ожидания интервала. ⚠ Не мгновенно:
+                // действует не раньше `event_floor`.
+                service.event_flag().raise();
             }
             None => {
-                self.queue = Some(std::sync::Arc::new(glossa::index::worker::Worker::spawn(
+                let queue = std::sync::Arc::new(glossa::index::worker::Worker::spawn(
                     self.roots.clone(),
                     self.state_base.clone(),
-                )));
+                ));
+                let service = std::sync::Arc::new(
+                    glossa::index::freshness::Freshness::new(self.roots.clone(), &self.state_base)
+                        // ⭐ Их умолчание, не наше число: ручка и появилась для
+                        // встраивателя, который счёл проход навязчивым, — то есть для нас.
+                        .with_duty_pct(glossa::index::freshness::DEFAULT_DUTY_PCT)
+                        .with_worker(std::sync::Arc::clone(&queue)),
+                );
+                let looping = std::sync::Arc::clone(&service);
+                std::thread::spawn(move || {
+                    let stop = looping.stop_flag();
+                    looping.run(&stop);
+                });
+                self.queue = Some(queue);
+                self.service = Some(service);
             }
         }
         // ⚠⚠ The whitelist glossa's own `kb` seeds and the library path does not.
@@ -272,6 +329,19 @@ impl PassRunner for GlossaRunner {
         let budgeted = kind.budgeted();
         if self.roots.is_empty() {
             return Response::Failed(String::from("no roots set"));
+        }
+        // ⚠⚠ Раньше здесь шёл обслуживающий проход, и корни проверялись заодно с ним.
+        // Проходы теперь ведёт их служба, а этот вопрос остался нашим — и он сам по
+        // себе: ни обхода, ни замка, ни работы в очереди. Поэтому ответ собирается
+        // ДО всего прочего и минует `report` — у работы, которой нет, нет ни
+        // длительности, ни бюджета, и писать о ней в журнал нечего.
+        if kind == PassKind::Roots {
+            return Response::Done(PassSummary {
+                documents: 0,
+                did_work: false,
+                unreadable: None,
+                unreachable: Some(self.unreachable_roots()),
+            });
         }
         // ⚠⚠ Seeded before EVERY pass, not only when the roots change. `seed_if_absent`
         // is an existence check, so this costs nothing when the file is there — and it
@@ -532,7 +602,7 @@ mod tests {
         let dir = corpus(1);
         let state = tempfile::tempdir().expect("state");
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
-        runner.set_roots(roots_of(&dir));
+        runner.set_roots(roots_of(&dir)).expect("набор корней принят");
         assert!(
             state.path().join(".glossa").join("ignore").exists(),
             "the worker seeds before its first pass"
@@ -569,11 +639,11 @@ mod tests {
         let dir = corpus(2);
         let state = tempfile::tempdir().expect("state");
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
-        runner.set_roots(roots_of(&dir));
+        runner.set_roots(roots_of(&dir)).expect("набор корней принят");
         assert!(runner.serving.is_none(), "nothing is built until a pass asks");
         let _ = runner.freshen(PassKind::Serving);
         assert!(runner.serving.is_some(), "the serving freshener is kept for the window");
-        runner.set_roots(roots_of(&dir));
+        runner.set_roots(roots_of(&dir)).expect("набор корней принят");
         assert!(runner.serving.is_none(), "a new root set gets its own instance");
     }
 
@@ -587,7 +657,7 @@ mod tests {
         let dir = corpus(1);
         let state = tempfile::tempdir().expect("state");
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
-        runner.set_roots(roots_of(&dir));
+        runner.set_roots(roots_of(&dir)).expect("набор корней принят");
         let ignore = state.path().join(".glossa").join("ignore");
         assert!(ignore.exists(), "seeded on the first root set");
         fs::remove_dir_all(state.path().join(".glossa")).expect("corpus deleted");
@@ -603,7 +673,7 @@ mod tests {
         let dir = corpus(3);
         let state = tempfile::tempdir().expect("state");
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
-        runner.set_roots(roots_of(&dir));
+        runner.set_roots(roots_of(&dir)).expect("набор корней принят");
         match runner.freshen(PassKind::Collecting) {
             Response::Done(summary) => assert_eq!(summary.documents, 3),
             other => panic!("expected a finished pass, got {other:?}"),
@@ -621,28 +691,35 @@ mod tests {
     fn runner_over_a_missing_root() -> (tempfile::TempDir, GlossaRunner) {
         let state = tempfile::tempdir().expect("state");
         let mut runner = GlossaRunner::new(state.path().to_path_buf());
-        runner.set_roots(vec![WireRoot {
-            label: String::from("шара"),
-            path: state.path().join("нет-такой-папки").display().to_string(),
-        }]);
+        runner
+            .set_roots(vec![WireRoot {
+                label: String::from("шара"),
+                path: state.path().join("нет-такой-папки").display().to_string(),
+            }])
+            .expect("набор корней принят");
         (state, runner)
     }
 
     #[test]
-    fn maintenance_notices_a_root_that_has_gone_away() {
+    fn the_root_check_notices_a_root_that_has_gone_away() {
         // ⚠⚠ Ради этого вид работы и заведён. Проверка корней цеплялась к
         // `!budgeted`, то есть делалась только сбором, — а сбор заводят сдвиг
         // поколения или перезапуск. Шара, отвалившаяся при ОТКРЫТОМ приложении, не
-        // замечалась поэтому вовсе: обслуживание ходит каждые пару минут, но проход
-        // просит бюджетный и под старое условие не попадало.
+        // замечалась поэтому вовсе. Теперь это отдельный вопрос, и прохода у него
+        // нет: окно спрашивает его по своему кругу, а проходы ведёт их служба.
         let (_state, mut runner) = runner_over_a_missing_root();
 
-        let unreachable = match runner.freshen(PassKind::Maintenance) {
+        let unreachable = match runner.freshen(PassKind::Roots) {
             Response::Done(summary) => summary.unreachable,
-            other => panic!("expected a finished pass, got {other:?}"),
+            other => panic!("expected an answer, got {other:?}"),
         };
 
-        let named = unreachable.expect("обслуживание обязано проверить корни");
+        // ⚠⚠ И прохода при этом не было ВОВСЕ — наблюдаемо, а не на слово: бюджетный
+        // проход строит долгоживущий свежильщик выдачи, и он остался непостроенным.
+        // Без этой строки вопрос о корнях мог бы тихо вернуться к проходу, который
+        // лёг бы поверх расписания их службы и удвоил stat-обход шары.
+        assert!(runner.serving.is_none(), "вопрос о корнях прохода не заводит");
+        let named = unreachable.expect("вопрос о корнях обязан их проверить");
         assert_eq!(named.len(), 1, "ровно один недоступный корень");
         assert_eq!(named[0].0, "шара", "назван меткой, а не путём");
         // Причину несём как есть, от ОС: «нет доступа» и «сети нет» — разные
