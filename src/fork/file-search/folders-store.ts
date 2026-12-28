@@ -41,9 +41,14 @@ export type FolderView = {
 }
 
 /**
- * One indexing pass. It covers every folder at once, so there is one of these,
- * and it carries no count: the native pass reports no progress, so the line
- * above the list says that it is working, not how far along it is.
+ * One indexing pass. It covers every folder at once, so there is one of these —
+ * and that is why the rail lives in the section header rather than on a card: the
+ * native side reports progress for the PASS, with no split per folder.
+ *
+ * ⚠ This comment used to end "it carries no count: the native pass reports no
+ * progress". That stopped being true when the sink crossed the process boundary,
+ * and the field right below it has said otherwise ever since. Kept as a note
+ * because the stale half outlived the change by three days in plain sight.
  */
 export type IndexingStatus = {
   running: boolean
