@@ -166,14 +166,36 @@ impl GlossaRunner {
 }
 
 impl PassRunner for GlossaRunner {
-    fn set_roots(&mut self, roots: Vec<WireRoot>) {
-        self.roots = roots
+    fn set_roots(&mut self, roots: Vec<WireRoot>) -> Result<(), String> {
+        let wanted: Vec<Root> = roots
             .into_iter()
             .map(|root| Root {
                 label: root.label,
                 path: PathBuf::from(root.path),
             })
             .collect();
+        // ⚠⚠ Судим НАБОР их же функцией, а не каждую метку своей. `unusable_labels`
+        // ловит четыре вещи, и две из них правилом на одну метку не поймать вовсе:
+        // две папки под ОДНОЙ меткой (пишут одни ключи, выигрывает обошедшая
+        // последней) и пустую метку рядом с именованной (ключ без префикса
+        // неотличим от ключа, чья метка больше не разрешается). Первую из них у нас
+        // нашла проверка безопасности — и нашла ПОСЛЕ отправки, потому что я
+        // рассуждал про починку одной записи вместо операции над множеством.
+        //
+        // ⚠ Отказываем НАБОРОМ, не отбрасывая негодные: так же поступает их
+        // `set_roots`, и прежний набор остаётся живым. Выбросить одну папку из пяти
+        // значило бы искать по четырём, не сказав об этом.
+        let unusable = glossa::root::unusable_labels(&wanted);
+        if !unusable.is_empty() {
+            let named = unusable
+                .iter()
+                .map(|(label, why)| format!("«{label}» {why}"))
+                .collect::<Vec<_>>()
+                .join("; ");
+            tracing::error!(target: "volt_file_search", unusable = %named, "набор корней отвергнут");
+            return Err(format!("набор папок не принят: {named}"));
+        }
+        self.roots = wanted;
         // ⚠⚠ The whitelist glossa's own `kb` seeds and the library path does not.
         // Without it `*` drops nothing and an installer sitting in the corpus is read
         // as text. Per root, because `seed_if_absent` steps aside for a root carrying
@@ -181,6 +203,7 @@ impl PassRunner for GlossaRunner {
         self.seed_roots();
         // The window belongs to the old root set; a new one needs its own instance.
         self.serving = None;
+        Ok(())
     }
 
     fn freshen(&mut self, kind: PassKind) -> Response {
@@ -367,6 +390,64 @@ mod tests {
             label: String::from("корпус"),
             path: dir.path().to_string_lossy().into_owned(),
         }]
+    }
+
+    /*
+     * ⚠⚠ Эти два случая правилом на ОДНУ метку не поймать: они про НАБОР. Первый —
+     * две папки под одной меткой — у нас нашла проверка безопасности, и нашла после
+     * отправки, потому что я рассуждал про починку одной записи, а не про операцию
+     * над множеством. Теперь набор судит их же `unusable_labels`, и у отказа есть
+     * ответ в проводе.
+     */
+    #[test]
+    fn two_roots_under_one_label_are_refused_as_a_set() {
+        // Две папки под одной меткой пишут ОДНИ ключи: выигрывает обошедшая последней,
+        // а документы другой молча заменяются.
+        let state = tempfile::tempdir().expect("state");
+        let one = tempfile::tempdir().expect("one");
+        let two = tempfile::tempdir().expect("two");
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+
+        let outcome = runner.set_roots(vec![
+            WireRoot {
+                label: String::from("Документы"),
+                path: one.path().to_string_lossy().into_owned(),
+            },
+            WireRoot {
+                label: String::from("Документы"),
+                path: two.path().to_string_lossy().into_owned(),
+            },
+        ]);
+
+        assert!(outcome.is_err(), "набор с одной меткой на двоих обязан быть отвергнут");
+        assert!(runner.roots.is_empty(), "отвергнутый набор не должен был примениться");
+    }
+
+    #[test]
+    fn a_label_that_is_not_one_segment_is_refused() {
+        let state = tempfile::tempdir().expect("state");
+        let dir = tempfile::tempdir().expect("dir");
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+
+        let outcome = runner.set_roots(vec![WireRoot {
+            label: String::from("team/docs"),
+            path: dir.path().to_string_lossy().into_owned(),
+        }]);
+
+        assert!(outcome.is_err(), "вложенная метка не разрешается ни в один корень");
+    }
+
+    #[test]
+    fn a_usable_set_is_taken() {
+        // Обратная сторона: отказ обязан быть узким, иначе поиск просто перестанет
+        // работать, и виноват будет сторож.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus(1);
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+
+        runner.set_roots(roots_of(&dir)).expect("годный набор принимается");
+
+        assert_eq!(runner.roots.len(), 1);
     }
 
     #[test]
