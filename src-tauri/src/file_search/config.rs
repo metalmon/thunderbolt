@@ -41,6 +41,25 @@ impl FolderSpec {
     }
 }
 
+/// Годится ли строка в метку по правилу glossa: один обычный путевой сегмент.
+///
+/// ⚠⚠ Их проверка (`root::ensure_label_is_unambiguous`) стоит ТОЛЬКО в `parse_root_arg`,
+/// то есть на пути CLI. Мы строим `Root` литералом, так что до нас она не доезжает: в
+/// библиотечных местах негодная метка даёт `continue` (`manifest.rs:230`) и
+/// `debug_assert` (`store.rs:1462`), в выпуске пустой. Для встраивателя это не отказ, а
+/// молчаливая переиндексация папки и ключи, не разрешающиеся ни в один корень.
+/// Поэтому правило держим у себя. ⚠ Их `label_is_path_safe` — `pub(crate)`, спросить
+/// нельзя даже при желании.
+///
+/// ⭐ Прогнано нашей же логикой против их правила: негодны РОВНО две строки — `..` и `.`
+/// целиком. `team/docs` уже разбирается заменой разделителей, а `...`, `отчёт..2026` и
+/// `..документы` законны, потому что остаются одним обычным сегментом.
+pub(crate) fn label_is_usable(label: &str) -> bool {
+    !label.is_empty()
+        && !label.contains(['/', '\\', ':'])
+        && Path::new(label).components().all(|c| matches!(c, Component::Normal(_)))
+}
+
 /// A label is one key segment, so a separator inside it would invent a level of
 /// nesting that does not exist. Flattened rather than rejected: the person is
 /// naming a folder, not writing a path, and refusing their name over a slash
@@ -59,10 +78,12 @@ fn basename_of(path: &Path) -> String {
         .map(|name| name.to_string_lossy().into_owned())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| flatten_separators(&path.to_string_lossy()));
-    if base.is_empty() {
-        "folder".to_owned()
-    } else {
+    // ⚠ Не только пустая: путь `..` отдаёт `file_name() == None`, запасной путь даёт
+    // обратно `..`, и это негодная метка (см. `label_is_usable`).
+    if label_is_usable(&base) {
         base
+    } else {
+        "folder".to_owned()
     }
 }
 
@@ -83,7 +104,11 @@ fn basename_of(path: &Path) -> String {
 pub fn label_for(path: &Path, name: Option<&str>, taken: &[&str]) -> String {
     let base = name
         .map(flatten_separators)
-        .filter(|candidate| !candidate.is_empty())
+        // ⚠ `label_is_usable`, а не `!is_empty()`: человек, назвавший папку `..` или `.`,
+        // даёт строку непустую, но негодную — она адресует каталог ВЫШЕ того, к которому
+        // приклеена, а приклеивается метка и к корпусу, и к зеркалу заметок. То есть
+        // решает, что будет записано, а не только что прочитано.
+        .filter(|candidate| label_is_usable(candidate))
         .unwrap_or_else(|| basename_of(path));
     if !taken.iter().any(|label| label == &base) {
         return base;
@@ -103,6 +128,48 @@ pub fn state_dir(app_data: &Path) -> PathBuf {
 mod tests {
     use super::*;
     use std::path::{Path, PathBuf};
+
+    /*
+     * ⚠⚠ glossa 0.5.15 требует от метки одного обычного путевого сегмента, но проверяет
+     * это ТОЛЬКО в `parse_root_arg` — на пути CLI. Мы строим `Root` литералом, значит
+     * негодная метка не отвергается, а молча переиндексирует папку, и её ключи не
+     * разрешаются ни в один корень. Правило поэтому держим у себя, и вот ему тесты.
+     */
+    #[test]
+    fn a_name_of_two_dots_does_not_become_the_label() {
+        // `..` адресует каталог ВЫШЕ того, к которому метка приклеена, а приклеивается
+        // она и к корпусу, и к зеркалу заметок — то есть решает, что будет ЗАПИСАНО.
+        let label = label_for(Path::new(r"D:\Работа\Документы"), Some(".."), &[]);
+
+        assert_ne!(label, "..");
+        assert!(label_is_usable(&label), "запасная метка обязана быть годной: {label}");
+    }
+
+    #[test]
+    fn a_name_of_one_dot_does_not_become_the_label() {
+        let label = label_for(Path::new(r"D:\Работа\Документы"), Some("."), &[]);
+
+        assert_ne!(label, ".");
+        assert!(label_is_usable(&label));
+    }
+
+    #[test]
+    fn dots_that_are_merely_part_of_a_name_are_left_alone() {
+        // ⚠ Обратная сторона: правило обязано быть узким. Это законные сегменты, и
+        // переименовывать их значило бы отбирать у человека имя ни за что.
+        for name in ["...", "отчёт..2026", "..документы"] {
+            let label = label_for(Path::new(r"D:\Работа\Документы"), Some(name), &[]);
+            assert_eq!(label, name, "имя {name} законно и должно остаться");
+        }
+    }
+
+    #[test]
+    fn a_path_that_is_only_dots_still_yields_a_usable_label() {
+        // `file_name()` у такого пути — `None`, и запасной путь отдавал обратно `..`.
+        let label = label_for(Path::new(".."), None, &[]);
+
+        assert!(label_is_usable(&label), "{label}");
+    }
 
     #[test]
     fn label_comes_from_the_directory_name_when_none_was_given() {
