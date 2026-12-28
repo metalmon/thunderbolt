@@ -107,6 +107,16 @@ pub fn install(state_base: &Path) {
         .unwrap_or_else(|| EnvFilter::new(DEFAULT_FILTER));
     // No ANSI: the reader is a text file, and escape codes in it are noise a person
     // has to look past.
+    //
+    // ⚠⚠ Время здесь UTC — умолчание `tracing_subscriber`, и менять его на местное
+    // БЕЗ ОГОВОРКИ нельзя. glossa свои метки сделала местными со смещением (28.12), и
+    // соблазн сделать так же очевиден: читает журнал человек, живущий в своём часовом
+    // поясе. Но `time` отказывается определять местное смещение в многопоточном
+    // процессе, поэтому таймер, считающий его НА КАЖДОЕ СОБЫТИЕ, начнёт печатать
+    // пустую метку с того мгновения, как поднимется первый наш поток — а их тут
+    // хватает: рабочий, опрос корней, стартовый сбор. Лекарство их же: прочитать
+    // смещение ОДИН раз, здесь, до любого `spawn`, и отдать таймеру готовое
+    // (`OffsetTime::new(offset, Rfc3339)`). Пока этого нет — пусть будет честный UTC.
     let layer = tracing_subscriber::fmt::layer().with_ansi(false).with_writer(appender);
     if Registry::default().with(filter).with(layer).try_init().is_ok() {
         let _ = LOG_DIR.set(dir);
