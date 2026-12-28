@@ -46,6 +46,15 @@ pub struct Reporter {
     out: SharedOutput,
     id: u64,
     last: std::sync::Arc<std::sync::Mutex<Option<std::time::Instant>>>,
+    /// Открыт ли ещё запрос, которому этот докладчик принадлежит.
+    ///
+    /// ⚠⚠ Без этого признака ход мог бы уйти в трубу, когда её НИКТО не читает, и
+    /// рабочий встал бы на записи, держа `index.lock`. Дорога туда такая: свежильщик
+    /// ставит приёмник воркеру только если он у него есть (`freshen.rs:395-397`) и
+    /// чужой НЕ снимает, а у прохода обслуживания запроса нет вовсе — окно сидит в
+    /// `request()` лишь пока ждёт ответа на свой. Протёкший докладчик становится
+    /// пустышкой, и записи без читателя не случается ни при каком стечении.
+    open: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// Выход рабочего. Делится между циклом и приёмником — см. [`Reporter`].
@@ -70,7 +79,17 @@ impl Reporter {
             out,
             id,
             last: std::sync::Arc::new(std::sync::Mutex::new(None)),
+            open: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
         }
+    }
+
+    /// Запрос отвечен — докладчик больше не пишет.
+    ///
+    /// ⚠ Зовётся ПОСЛЕ ответа, а не вместо него: ход, успевший встать в очередь на
+    /// мьютекс выхода до этого момента, допишется, и это правильно — он всё ещё про
+    /// тот запрос, которого окно ждало.
+    fn close(&self) {
+        self.open.store(false, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// Доложить ход, если с прошлого раза прошло достаточно.
@@ -81,6 +100,11 @@ impl Reporter {
     /// и существует, чтобы не допустить. Ход не событие: не записался — проход
     /// дописывается, а судьбу соединения решит запись ответа, которая это уже умеет.
     pub fn tick(&self, done: u64, total: Option<u64>) {
+        // ⚠⚠ Первым делом, до троттла: приёмник, протёкший на проход без запроса,
+        // обязан молчать, а не писать в трубу, которую некому слить.
+        if !self.open.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         {
             let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
             let now = std::time::Instant::now();
@@ -109,12 +133,15 @@ pub fn run_worker(input: impl BufRead, output: SharedOutput, runner: &mut dyn Pa
         if line.trim().is_empty() {
             continue;
         }
+        let mut reporter: Option<Reporter> = None;
         let (id, answer) = match decode::<Request>(&line) {
             // ⚠ Докладчик получает ТОТ ЖЕ выход и живёт один запрос: троттл имеет
             // смысл внутри прохода, а между проходами сбрасывать его не надо.
             Ok(Envelope { id, body }) => {
                 let report = Reporter::new(std::sync::Arc::clone(&output), id);
-                (id, handle(body, runner, &report))
+                let answer = handle(body, runner, &report);
+                reporter = Some(report);
+                (id, answer)
             }
             Err(why) => (UNREADABLE_ID, Some(Response::Failed(why.to_string()))),
         };
@@ -124,6 +151,12 @@ pub fn run_worker(input: impl BufRead, output: SharedOutput, runner: &mut dyn Pa
             let mut out = output.lock().unwrap_or_else(|e| e.into_inner());
             out.write_all(encode(&Envelope { id, body }).as_bytes())?;
             out.flush()?;
+        }
+        // ⚠ Ответ ушёл — всё, что этот докладчик мог сказать, он сказал. Дальше окно
+        // трубу не читает до следующего запроса, так что любая его запись была бы
+        // записью без читателя.
+        if let Some(report) = reporter.as_ref() {
+            report.close();
         }
         if stop {
             break;
@@ -269,6 +302,41 @@ mod tests {
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn a_reporter_whose_request_is_answered_writes_nothing_more() {
+        // ⚠⚠ Это защита не от неряшливости, а от зависания С ЗАМКОМ В РУКАХ. Приёмник
+        // хода ставится воркеру тем свежильщиком, у которого он есть, и чужой НЕ
+        // снимается (`freshen.rs:395-397`). Значит докладчик, привязанный к запросу,
+        // протекает на следующий проход — а у прохода обслуживания запроса нет, и трубу
+        // в этот момент не читает никто. Запись без читателя заполнит буфер и остановит
+        // рабочего, который держит `index.lock`.
+        //
+        // ⚠ Два РАЗНЫХ докладчика, по одному тику каждому, и ни одного повторного:
+        // первая редакция этого теста делала тик, потом `close`, потом второй тик — и
+        // была зелена со снятым предохранителем, потому что второй тик отсекался
+        // ТРОТТЛОМ. Проверка, зелёная по построению, хуже отсутствующей.
+        fn one_tick(closed: bool) -> usize {
+            let bytes = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let sink: SharedOutput = std::sync::Arc::new(std::sync::Mutex::new(Box::new(
+                Collecting(std::sync::Arc::clone(&bytes)),
+            )));
+            let report = Reporter::new(sink, 1);
+            if closed {
+                report.close();
+            }
+            report.tick(1, Some(10));
+            let written = bytes.lock().unwrap().len();
+            written
+        }
+
+        assert!(one_tick(false) > 0, "пока запрос открыт, докладчик писать обязан");
+        assert_eq!(
+            one_tick(true),
+            0,
+            "погашенный докладчик дописал в трубу, которую некому читать"
+        );
     }
 
     #[test]
