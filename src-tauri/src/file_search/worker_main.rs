@@ -18,7 +18,7 @@ use super::worker_wire::{decode, encode, Envelope, FromWorker, PassKind, PassPro
 pub trait PassRunner {
     /// Replace the root set. Rebuilding whatever state that needs is the runner's
     /// business, not the loop's.
-    fn set_roots(&mut self, roots: Vec<WireRoot>);
+    fn set_roots(&mut self, roots: Vec<WireRoot>) -> Result<(), String>;
     /// Run one pass. [`PassKind`] carries both of the decisions it implies.
     fn freshen(&mut self, kind: PassKind) -> Response;
     /// Сверить с диском по содержимому. `None` — вся база, иначе один документ.
@@ -234,10 +234,13 @@ fn handle(request: Request, runner: &mut dyn PassRunner, report: &Reporter) -> O
     match request {
         Request::Freshen(kind) => Some(runner.freshen(kind)),
         Request::Reindex { path } => Some(runner.reindex(path, report)),
-        Request::SetRoots(roots) => {
-            runner.set_roots(roots);
-            Some(Response::Acknowledged)
-        }
+        Request::SetRoots(roots) => Some(match runner.set_roots(roots) {
+            Ok(()) => Response::Acknowledged,
+            // ⚠ Отказ набора — именно ОТКАЗ, а не подтверждение с жалобой в журнал.
+            // Молчаливое принятие было бы fail-open: окно считало бы, что папки
+            // приняты, и искало бы по прежнему набору, ничего об этом не сказав.
+            Err(why) => Response::Failed(why),
+        }),
         Request::Shutdown => None,
     }
 }
@@ -259,8 +262,9 @@ mod tests {
     }
 
     impl PassRunner for Spy {
-        fn set_roots(&mut self, roots: Vec<WireRoot>) {
+        fn set_roots(&mut self, roots: Vec<WireRoot>) -> Result<(), String> {
             self.roots = roots;
+            Ok(())
         }
 
         fn freshen(&mut self, kind: PassKind) -> Response {
