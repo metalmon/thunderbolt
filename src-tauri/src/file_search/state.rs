@@ -54,7 +54,25 @@ fn load_folders(state_base: &Path) -> Vec<FolderSpec> {
                 .map(|folder| FolderSpec {
                     // A list written before names existed calls each folder by its label.
                     name: folder.name.unwrap_or_else(|| folder.label.clone()),
-                    label: folder.label,
+                    // ⚠⚠ Негодная метка чинится ПРИ ЗАГРУЗКЕ, а не только при добавлении:
+                    // список мог быть записан до того, как правило появилось. Таких строк
+                    // ровно две — `..` и `.` (см. `config::label_is_usable`), — и обе
+                    // адресуют каталог выше того, к которому приклеены, то есть решают,
+                    // что БУДЕТ ЗАПИСАНО, а не только что прочитано.
+                    //
+                    // ⚠ Смена метки означает, что документы этой папки станут сиротами и
+                    // соберутся заново. Для этих двух строк это и есть правильный исход:
+                    // ключи с такой меткой не разрешались ни в один корень и так.
+                    label: if super::config::label_is_usable(&folder.label) {
+                        folder.label
+                    } else {
+                        tracing::warn!(
+                            target: "volt_file_search",
+                            label = %folder.label,
+                            "сохранённая метка папки не годится в сегмент пути — папка будет собрана заново"
+                        );
+                        label_for(&folder.path, None, &[])
+                    },
                     path: folder.path,
                     enabled: folder.enabled,
                 })
