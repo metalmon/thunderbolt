@@ -20,7 +20,10 @@ pub trait PassRunner {
     /// business, not the loop's.
     fn set_roots(&mut self, roots: Vec<WireRoot>) -> Result<(), String>;
     /// Run one pass. [`PassKind`] carries both of the decisions it implies.
-    fn freshen(&mut self, kind: PassKind) -> Response;
+    ///
+    /// ⚠ Докладчик нужен и здесь, не только сверке: первый сбор папки — самая
+    /// долгая работа из всех, и до 0.5.15 ход от неё было взять негде.
+    fn freshen(&mut self, kind: PassKind, report: &Reporter) -> Response;
     /// Сверить с диском по содержимому. `None` — вся база, иначе один документ.
     fn reindex(&mut self, path: Option<String>, report: &Reporter) -> Response;
 }
@@ -232,7 +235,7 @@ fn pipe_is_closed(why: &anyhow::Error) -> bool {
 /// `None` means "answered, and the loop is over" — only `Shutdown` says that.
 fn handle(request: Request, runner: &mut dyn PassRunner, report: &Reporter) -> Option<Response> {
     match request {
-        Request::Freshen(kind) => Some(runner.freshen(kind)),
+        Request::Freshen(kind) => Some(runner.freshen(kind, report)),
         Request::Reindex { path } => Some(runner.reindex(path, report)),
         Request::SetRoots(roots) => Some(match runner.set_roots(roots) {
             Ok(()) => Response::Acknowledged,
@@ -267,11 +270,15 @@ mod tests {
             Ok(())
         }
 
-        fn freshen(&mut self, kind: PassKind) -> Response {
+        fn freshen(&mut self, kind: PassKind, report: &Reporter) -> Response {
             if kind.budgeted() {
                 self.budgeted_calls += 1;
             } else {
                 self.unbudgeted_calls += 1;
+                // Там же, где настоящий проход зовёт приёмник очереди. Подделка
+                // тикает ОДИН раз: троттл всё равно съел бы второй, а проверяется
+                // здесь провод, а не частота.
+                report.tick(1, Some(2));
             }
             Response::Done(PassSummary {
                 documents: self.roots.len(),
@@ -397,6 +404,25 @@ mod tests {
 
     fn line(id: u64, body: Request) -> String {
         encode(&Envelope { id, body })
+    }
+
+    #[test]
+    fn the_first_collection_reports_its_progress_under_its_own_id() {
+        // ⚠⚠ Докладчик был проведён только до сверки, и первый сбор папки — самая
+        // долгая работа из всех — рисовал пунктир, пока куда более короткая сверка
+        // рисовала меру. Проверяется ПРОВОД, а не glossa: подделка тикает ровно
+        // там, где настоящий проход зовёт приёмник очереди.
+        let (all, _) = drive_lines(&[
+            line(77, Request::Freshen(PassKind::Collecting)),
+            line(78, Request::Shutdown),
+        ]);
+
+        let progress: Vec<_> = all
+            .iter()
+            .filter(|envelope| matches!(envelope.body, FromWorker::Progress(_)))
+            .collect();
+        assert_eq!(progress.len(), 1, "ход от сбора приехал");
+        assert_eq!(progress[0].id, 77, "под идентификатором своего запроса, а не чужим");
     }
 
     #[test]
