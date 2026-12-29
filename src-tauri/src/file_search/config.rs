@@ -192,10 +192,33 @@ mod tests {
 
     /// A key is `label/relpath`, so a separator inside the label would invent a
     /// level of nesting that does not exist.
+    /// Абсолютный путь к каталогу — в написании ТОЙ системы, где идёт тест.
+    ///
+    /// ⚠⚠ Четыре теста ниже были написаны путями Windows (`E:\glossa\kb-notes`) и на
+    /// Linux падали: обратная косая там не разделитель, поэтому `file_name` отдаёт всю
+    /// строку целиком, и метка выводилась не из имени каталога. Поймал это ПЕРВЫЙ ЖЕ
+    /// прогон в CI 29.12.2026 — до него Rust-тесты гонялись только на машине
+    /// разработчика, то есть ровно на Windows, и допущение держалось невидимым. Сборка
+    /// у нас при этом и под Linux, и под Android.
+    ///
+    /// ⚠ Путь именно АБСОЛЮТНЫЙ, а не относительный: относительный прошёл бы везде, но
+    /// проверял бы не то — в продукт путь приходит от системного выбора папки.
+    fn dir(parts: &[&str]) -> PathBuf {
+        let mut path = if cfg!(windows) {
+            PathBuf::from(r"E:\")
+        } else {
+            PathBuf::from("/srv")
+        };
+        for part in parts {
+            path.push(part);
+        }
+        path
+    }
+
     #[test]
     fn a_name_with_separators_is_flattened() {
         assert_eq!(
-            label_for(Path::new(r"E:\x"), Some(r"Отдел/кадры\2026"), &[]),
+            label_for(&dir(&["x"]), Some(r"Отдел/кадры\2026"), &[]),
             "Отдел кадры 2026"
         );
     }
@@ -203,7 +226,7 @@ mod tests {
     #[test]
     fn a_blank_name_falls_back_to_the_directory() {
         assert_eq!(
-            label_for(Path::new(r"E:\glossa\kb-notes"), Some("   "), &[]),
+            label_for(&dir(&["glossa", "kb-notes"]), Some("   "), &[]),
             "kb-notes"
         );
     }
@@ -211,21 +234,22 @@ mod tests {
     #[test]
     fn a_taken_label_gets_a_suffix() {
         assert_eq!(
-            label_for(Path::new(r"E:\Б\Документы"), None, &["Документы"]),
+            label_for(&dir(&["Б", "Документы"]), None, &["Документы"]),
             "Документы 2"
         );
         assert_eq!(
-            label_for(Path::new(r"E:\x"), Some("Записки"), &["Записки"]),
+            label_for(&dir(&["x"]), Some("Записки"), &["Записки"]),
             "Записки 2"
         );
     }
 
     #[test]
     fn state_dir_sits_next_to_the_installation() {
-        assert_eq!(
-            state_dir(Path::new(r"C:\Users\u\AppData\Roaming\Volt")),
-            PathBuf::from(r"C:\Users\u\AppData\Roaming\Volt\glossa")
-        );
+        // ⚠ Проверяется ИМЯ подкаталога, и это не придирка: сменить его — значит
+        // осиротить каждый уже собранный индекс. Сам путь строится соединением, иначе
+        // тест проверял бы разделитель своей системы, а не наше решение.
+        let app_data = dir(&["Users", "u", "AppData", "Roaming", "Volt"]);
+        assert_eq!(state_dir(&app_data), app_data.join("glossa"));
     }
 
 }
