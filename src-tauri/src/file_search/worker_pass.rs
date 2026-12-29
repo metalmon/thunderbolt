@@ -49,6 +49,18 @@ pub struct GlossaRunner {
     /// без запроса, а окно читает трубу только пока ждёт ответа на свой — запись
     /// хода в этот момент осталась бы без читателя. См. `Reporter::close`.
     service: Option<std::sync::Arc<glossa::index::freshness::Freshness>>,
+    /// Вотчер файловой системы. ⚠⚠ ДЕРЖИТСЯ, а не бросается: по их словам,
+    /// «dropping it unregisters every watch». Брошенный компилируется и молчит.
+    ///
+    /// ⭐ Зачем он вообще, хотя проход и так сходится: интервал службы выводится из
+    /// СТОИМОСТИ прохода — `cost × 49` при доле 2 %, с потолком в час. На корпусе в
+    /// тысячу документов это 40–60 минут, и ровно столько правка файла «на месте»
+    /// ждала бы следующего прохода. Заказчик это и заметил. Их формулировка точна:
+    /// «correctness is the pass's job; the watcher buys latency».
+    ///
+    /// ⚠ Событие прохода НЕ запускает: оно лишь подтягивает ближайший, и не раньше
+    /// порога, который держит долю нагрузки в пределах 25 % при любой частоте правок.
+    watcher: Option<glossa::index::watch::RootWatcher>,
     /// ⚠ Long-lived on purpose: glossa's window lives in the instance (`last_ms`),
     /// so a freshener built per call has no window and every query would re-walk the
     /// tree. Rebuilt only when the root set changes, because `roots` is a field with
@@ -91,6 +103,7 @@ impl GlossaRunner {
             roots: Vec::new(),
             queue: None,
             service: None,
+            watcher: None,
             serving: None,
         }
     }
@@ -172,6 +185,49 @@ impl GlossaRunner {
                 (label, why.to_string())
             })
             .collect()
+    }
+
+    /// Поднять вотчер и СКАЗАТЬ по каждой папке, следится ли она.
+    ///
+    /// ⚠⚠ Отчёт пишется в журнал, а не выводится: «эта папка не следится» — не беда,
+    /// а устройство. Сетевые шары не следятся НАМЕРЕННО: уведомления по SMB и NFS
+    /// доставляются ненадёжно, а частичная доставка хуже полного отсутствия, потому
+    /// что выглядит работающей. Такие папки держит расписание, которое сходится само.
+    ///
+    /// ⚠ На Windows это покрывает и то написание шары, которое шарой не выглядит:
+    /// подключённый сетевой диск (`Z:`) отвечает `DRIVE_REMOTE` и считается сетевым
+    /// наравне с `\\server\share`. Решает это их `fs_detect`, до того как `notify`
+    /// вообще спросят, — своей догадки тут быть не должно.
+    ///
+    /// ⚠ `warn` только для ЛОКАЛЬНОЙ папки, которой не хватило наблюдения: это
+    /// единственный отказ, у которого есть лекарство (на Linux — `max_user_watches`).
+    fn start_watching(
+        roots: &[Root],
+        state_base: &PathBuf,
+        flag: glossa::index::freshness::EventFlag,
+    ) -> glossa::index::watch::RootWatcher {
+        let (watcher, reports) =
+            glossa::index::watch::start(roots, state_base, flag, &glossa::fs_detect::SysFsDetector);
+        for report in &reports {
+            if report.watched {
+                tracing::info!(target: "volt_file_search", root = %report.label, kind = ?report.kind, "folder is watched");
+            } else if matches!(report.kind, glossa::fs_detect::FsKind::Local) {
+                tracing::warn!(
+                    target: "volt_file_search",
+                    root = %report.label,
+                    why = report.reason.as_deref().unwrap_or("unknown"),
+                    "a LOCAL folder could not be watched; it keeps the scheduled pass"
+                );
+            } else {
+                tracing::info!(
+                    target: "volt_file_search",
+                    root = %report.label,
+                    kind = ?report.kind,
+                    "folder is not watched by design; it keeps the scheduled pass"
+                );
+            }
+        }
+        watcher
     }
 
     /// Чем ответить на отказ пересборки: отклонением или поломкой.
@@ -354,6 +410,11 @@ impl PassRunner for GlossaRunner {
                 // Подтянуть ближайший проход вместо ожидания интервала. ⚠ Не мгновенно:
                 // действует не раньше `event_floor`.
                 service.event_flag().raise();
+                // ⚠⚠ Вотчер ПЕРЕСОЗДА�ётся: он зарегистрирован на прежние папки, и без
+                // этого новая папка осталась бы без наблюдения, а убранная — под ним.
+                // Прежний снимается тем, что его роняет присваивание.
+                let flag = service.event_flag();
+                self.watcher = Some(Self::start_watching(&self.roots, &self.state_base, flag));
             }
             None => {
                 let queue = std::sync::Arc::new(glossa::index::worker::Worker::spawn(
@@ -372,6 +433,11 @@ impl PassRunner for GlossaRunner {
                     let stop = looping.stop_flag();
                     looping.run(&stop);
                 });
+                self.watcher = Some(Self::start_watching(
+                    &self.roots,
+                    &self.state_base,
+                    service.event_flag(),
+                ));
                 self.queue = Some(queue);
                 self.service = Some(service);
             }
@@ -784,6 +850,54 @@ mod tests {
             GlossaRunner::sweep_refusal(&broken),
             Response::Failed(_)
         ));
+    }
+
+    #[test]
+    fn the_watcher_sees_an_edit_that_moves_no_directory_entry() {
+        // ⚠⚠ Ради этого он и заведён. Правка файла «на месте» не двигает ни одной
+        // записи каталога, поэтому до вотчера она ждала СЛЕДУЮЩЕГО прохода службы, а
+        // его интервал выводится из стоимости прохода: на тысяче документов это
+        // 40–60 минут. Заказчик это и увидел на своём корпусе.
+        //
+        // ⚠ Не сон, а ожидание события со сроком: спящий тест зелен от быстрой машины.
+        let dir = corpus(1);
+        let state = tempfile::tempdir().expect("state");
+        let roots = vec![Root {
+            label: String::from("корпус"),
+            path: dir.path().to_path_buf(),
+        }];
+        let flag = glossa::index::freshness::EventFlag::new();
+        let _watcher = GlossaRunner::start_watching(&roots, &state.path().to_path_buf(), flag.clone());
+
+        std::fs::write(dir.path().join("заметка-0.md"), "# Заголовок
+
+Правка на месте.
+").expect("edit");
+
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while !flag.is_raised() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        assert!(flag.is_raised(), "вотчер не заметил правку за 10 с");
+    }
+
+    #[test]
+    fn the_watcher_is_held_rather_than_dropped() {
+        // ⚠⚠ Их слова: «dropping it unregisters every watch». Брошенный вотчер
+        // компилируется, ничего не ломает и молча не работает — поэтому проверяется
+        // не вызов, а ХРАНЕНИЕ.
+        let dir = corpus(1);
+        let state = tempfile::tempdir().expect("state");
+        let mut runner = GlossaRunner::new(state.path().to_path_buf());
+
+        runner
+            .set_roots(vec![WireRoot {
+                label: String::from("корпус"),
+                path: dir.path().display().to_string(),
+            }])
+            .expect("набор принят");
+
+        assert!(runner.watcher.is_some(), "вотчер обязан пережить вызов");
     }
 
     #[test]
