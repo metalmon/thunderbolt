@@ -138,7 +138,7 @@ mod tests {
     fn a_name_of_two_dots_does_not_become_the_label() {
         // `..` адресует каталог ВЫШЕ того, к которому метка приклеена, а приклеивается
         // она и к корпусу, и к зеркалу заметок — то есть решает, что будет ЗАПИСАНО.
-        let label = label_for(Path::new(r"D:\Работа\Документы"), Some(".."), &[]);
+        let label = label_for(&dir(&["Работа", "Документы"]), Some(".."), &[]);
 
         assert_ne!(label, "..");
         assert!(label_is_usable(&label), "запасная метка обязана быть годной: {label}");
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn a_name_of_one_dot_does_not_become_the_label() {
-        let label = label_for(Path::new(r"D:\Работа\Документы"), Some("."), &[]);
+        let label = label_for(&dir(&["Работа", "Документы"]), Some("."), &[]);
 
         assert_ne!(label, ".");
         assert!(label_is_usable(&label));
@@ -157,7 +157,7 @@ mod tests {
         // ⚠ Обратная сторона: правило обязано быть узким. Это законные сегменты, и
         // переименовывать их значило бы отбирать у человека имя ни за что.
         for name in ["...", "отчёт..2026", "..документы"] {
-            let label = label_for(Path::new(r"D:\Работа\Документы"), Some(name), &[]);
+            let label = label_for(&dir(&["Работа", "Документы"]), Some(name), &[]);
             assert_eq!(label, name, "имя {name} законно и должно остаться");
         }
     }
@@ -172,10 +172,7 @@ mod tests {
 
     #[test]
     fn label_comes_from_the_directory_name_when_none_was_given() {
-        assert_eq!(
-            label_for(Path::new(r"D:\Работа\Документы"), None, &[]),
-            "Документы"
-        );
+        assert_eq!(label_for(&dir(&["Работа", "Документы"]), None, &[]), "Документы");
     }
 
     /// ⚠ The whole point of taking a name at all. The label PREFIXES every
@@ -185,7 +182,7 @@ mod tests {
     #[test]
     fn a_given_name_becomes_the_label() {
         assert_eq!(
-            label_for(Path::new(r"E:\glossa\kb-notes"), Some("Записки"), &[]),
+            label_for(&dir(&["glossa", "kb-notes"]), Some("Записки"), &[]),
             "Записки"
         );
     }
