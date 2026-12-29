@@ -109,7 +109,12 @@ export const LivingRail = ({ label, progress, className }: LivingRailProps) => {
     >
       <div
         className={cn(
-          'flex items-baseline gap-2 text-[length:var(--font-size-xs)]',
+          // ⚠ `sm`, а не `xs`, и это РАЗМЕР ИЗ ОБРАЗЦА, а не вкус: в
+          // `dev-local/design/living-rail.html` строка рейки 12 px — ровно столько же,
+          // сколько путь под именем папки и правая колонка карточки. Встроена она была
+          // на `xs` (10 px на настольном), то есть на шаг мельче всего, рядом с чем
+          // стоит, — и единственное живое на экране оказалось самым мелким на нём.
+          'flex items-baseline gap-2 text-[length:var(--font-size-sm)]',
           failed ? 'text-destructive' : 'text-muted-foreground',
         )}
       >
