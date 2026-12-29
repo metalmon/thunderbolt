@@ -20,7 +20,7 @@ const folder = (over: Partial<FolderView> = {}): FolderView => ({
   ...over,
 })
 
-const idle = { running: false, progress: null }
+const idle = { running: false, progress: null, blockedBy: [] }
 
 beforeEach(() => {
   useFileSearchFoldersStore.setState({ folders: [], status: idle })
