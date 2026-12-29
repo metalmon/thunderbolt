@@ -94,6 +94,20 @@ type FileSearchFoldersState = {
    * desktop machine is not reported as "this build has no file search".
    */
   failure: string | null
+  /**
+   * Ответил ли рабочий хоть раз. До этого список пуст ПОТОМУ ЧТО НЕ СПРАШИВАЛИ, а не
+   * потому что папок нет.
+   *
+   * ⚠⚠ Без этого страница объявляла вывод раньше, чем узнавала факт: список приходит
+   * межпроцессным вызовом, а отрисовка идёт сразу, и первые миллисекунды человек
+   * видел «Папок пока нет» — при том, что папки у него есть. Заказчик это и заметил:
+   * «моргнул экран недоступности». Ноль папок и «ещё не спрашивали» — разные вещи,
+   * и различие теперь несёт поле, а не догадка читающего.
+   *
+   * ⚠ Ставится ОДИН раз и больше не снимается. Снимать на каждую перезагрузку значило
+   * бы гасить список при каждом возврате в раздел — то же мигание, только наоборот.
+   */
+  loaded: boolean
   /** Read both the list and the pass from the native side. */
   reload: () => Promise<void>
   add: (path: string, name?: string) => Promise<void>
@@ -114,20 +128,23 @@ export const useFileSearchFoldersStore = create<FileSearchFoldersState>((set, ge
   status: idle,
   available: true,
   failure: null,
+  loaded: false,
   reload: async () => {
     try {
       const [folders, status] = await Promise.all([
         invoke<FolderView[]>('file_search_folders'),
         invoke<IndexingStatus>('file_search_status'),
       ])
-      set({ folders, status, available: true, failure: null })
+      set({ folders, status, available: true, failure: null, loaded: true })
     } catch (error) {
       // Tauri answers an unregistered command with "...not found". Anything
       // else is a build that HAS file search and a call that went wrong, and
       // saying "desktop only" there would be a lie about the cause.
       const message = error instanceof Error ? error.message : String(error)
       const absent = /not found|not allowed|unknown command/i.test(message)
-      set({ folders: [], status: idle, available: !absent, failure: absent ? null : message })
+      // ⚠ `loaded` и здесь: отказ — тоже ответ. Иначе страница молчала бы вечно про
+      // сборку без этих команд, вместо того чтобы сказать «только на компьютере».
+      set({ folders: [], status: idle, available: !absent, failure: absent ? null : message, loaded: true })
     }
   },
   add: async (path, name) => {

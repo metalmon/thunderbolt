@@ -29,7 +29,7 @@ const show = (
   progress: { done: number; total: number | null } | null = null,
   blockedBy: string[] = [],
 ) => {
-  useFileSearchFoldersStore.setState({ folders, status: { running, progress, blockedBy }, available })
+  useFileSearchFoldersStore.setState({ folders, status: { running, progress, blockedBy }, available, loaded: true })
   return render(<FileSearchSettingsPage />)
 }
 
@@ -53,6 +53,34 @@ describe('the file-search settings page', () => {
      макросы локализации подменены тождеством и отдают msgid. Первая редакция этих
      четырёх искала русский — и две «зелёные» были зелены по построению, потому что
      искали строку, которой в этой среде не бывает вовсе. */
+  it('⚠⚠ до ответа рабочего страница МОЛЧИТ, а не говорит «папок пока нет»', () => {
+    // Список приходит межпроцессным вызовом, а отрисовка идёт сразу. До 29.12 человек
+    // с папками видел при каждом первом заходе вспышку «Папок пока нет» — нашёл заказчик.
+    // Ноль папок и «ещё не спрашивали» — разные вещи.
+    useFileSearchFoldersStore.setState({
+      folders: [],
+      status: { running: false, progress: null, blockedBy: [] },
+      available: true,
+      loaded: false,
+    })
+    render(<FileSearchSettingsPage />)
+
+    expect(screen.queryByText('No folders yet')).toBeNull()
+    expect(screen.queryByText('File search is only available in the desktop app')).toBeNull()
+  })
+
+  it('после ответа пустота называется пустотой', () => {
+    useFileSearchFoldersStore.setState({
+      folders: [],
+      status: { running: false, progress: null, blockedBy: [] },
+      available: true,
+      loaded: true,
+    })
+    render(<FileSearchSettingsPage />)
+
+    expect(screen.getByText('No folders yet')).toBeTruthy()
+  })
+
   it('⚠⚠ папка, которая не открылась, названа В СПИСКЕ, а не только в карточке', () => {
     // Строку сканируют глазами; до 29.12 лежащая папка была в списке неотличима от
     // живой, и причину приходилось искать, открыв карточку. Рейка рваная — четвёртая

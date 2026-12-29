@@ -12,7 +12,7 @@ import { useFileSearchFolders } from '../folders-store'
  * them, which row's card is open, and the refusal the native side gave.
  */
 export const useFileSearchSettingsState = () => {
-  const { folders, status, available, failure, add, remove, rename, setEnabled } = useFileSearchFolders()
+  const { folders, status, available, failure, loaded, add, remove, rename, setEnabled } = useFileSearchFolders()
   const [openLabel, setOpenLabel] = useState<string | null>(null)
   // Which panel is open: a card, the create form, or the rename form.
   const [form, setForm] = useState<'create' | 'rename' | null>(null)
@@ -56,6 +56,7 @@ export const useFileSearchSettingsState = () => {
     folders,
     status,
     available,
+    loaded,
     // ⚠ Два разных отказа, и у каждого своё место. Одно значение на двоих
     // рисовалось СРАЗУ И В ФОРМЕ, И НА СТРАНИЦЕ за ней — наблюдение
     // заказчика 23.12.2026.
