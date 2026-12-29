@@ -128,14 +128,19 @@ const FileSearchSettingsPage = () => {
             </StatusCard>
           )}
           <SettingsListBody className={settingsListBodyRowsClass}>
-            {!page.available && (
+            {/* ⚠⚠ Оба вывода — ТОЛЬКО после ответа рабочего. До него список пуст потому,
+                что не спрашивали, и «Папок пока нет» было бы утверждением вперёд факта:
+                человек с папками видел миллисекундную вспышку «пусто» при каждом первом
+                заходе в раздел. Пока ответа нет, страница молчит — это честнее любой
+                заглушки, и на миллисекундах незаметно. */}
+            {page.loaded && !page.available && (
               <EmptyState
                 icon={FolderSearch}
                 title={t`File search is only available in the desktop app`}
                 description={t`Open Volt on your computer to let the agent search your own folders.`}
               />
             )}
-            {page.available && page.folders.length === 0 && (
+            {page.loaded && page.available && page.folders.length === 0 && (
               <EmptyState
                 icon={FolderSearch}
                 title={t`No folders yet`}
