@@ -1,0 +1,93 @@
+name: Rust tests
+
+# Fork-only. Упущение, замеченное 29.12.2026: `cargo test --workspace` в репозитории
+# есть, но живёт в апстримном `ci.yml` и запускается ТОЛЬКО на push в `main` или на
+# pull request. У форка `main` — зеркало апстрима, и туда мы не пишем; патч-ветви и
+# `master` под эту задачу не попадают вовсе. То есть прогнать Rust-тесты было негде, и
+# они гонялись на рабочей машине — где линковка тестового бинаря просит несколько
+# гигабайт разом и её четыре раза подряд убивал сторож памяти.
+#
+# Своим файлом, а не правкой `ci.yml`: тот апстримный, и строка в нём конфликтовала бы
+# на каждой синхронизации. Этот не конфликтует никогда — его у апстрима нет.
+#
+# ⚠ Только по кнопке. Автозапуск на каждый push жёг бы квоту Actions, а гонять его
+# надо перед поставкой, а не на каждое сохранение.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Ветвь или метка, которую проверять'
+        required: false
+        default: 'master'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-test-${{ github.event.inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: cargo test --workspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # ⚠ `ref` приходит из входа и уходит в `checkout`. Это та самая подстановка
+      # ссылки, о которой предупреждают: произвольная ссылка здесь означала бы
+      # выполнение чужого кода. Здесь она безопасна по одной причине и её стоит
+      # назвать: `workflow_dispatch` доступен только тому, у кого уже есть право
+      # записи в репозиторий. В `run:` этот вход не попадает нигде.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || 'master' }}
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-registry-
+
+      - name: Cache cargo build
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/target
+          key: ${{ runner.os }}-rust-test-${{ hashFiles('src-tauri/Cargo.lock') }}-${{ hashFiles('src-tauri/src/**/*.rs') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-test-${{ hashFiles('src-tauri/Cargo.lock') }}-
+            ${{ runner.os }}-rust-test-
+
+      # Те же, что ставит апстримная rust-задача: Tauri линкуется с webkit2gtk и
+      # приятелями даже когда собираются одни тесты.
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
+
+      - name: cargo test
+        env:
+          CARGO_INCREMENTAL: 0
+          RUSTC_WRAPPER: ''
+        working-directory: src-tauri
+        # ⚠ `--workspace`, как у апстрима: `default-members` — только приложение, и
+        # местные плагины иначе остаются непроверенными.
+        run: cargo test --workspace
