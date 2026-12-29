@@ -81,7 +81,13 @@ rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] 
 # `--file-search-worker`, so still no second binary in the kit and still no port. It
 # used to run in this process; the pass was moved out so it can be demoted below the
 # window, which is what keeps an index pass from starving the interface.
-glossa = { git = "https://github.com/metalmon/glossa.git", rev = "8d195b5b9a6a482622690371bcd500842de1357d", default-features = false }
+# ⭐ `watch`: без него правка файла «на месте» ждёт следующего прохода службы, а его
+# интервал выводится из стоимости прохода — на тысяче документов это до часа. Их
+# же слова: «correctness is the pass's job; the watcher buys latency». Остальные
+# фичи намеренно не берём: `server` — это их MCP с tokio, у нас свой провод;
+# `graph` — для онтологий, которые будут позже; `notebook` — зеркало заметок,
+# которого мы не ведём.
+glossa = { git = "https://github.com/metalmon/glossa.git", rev = "8d195b5b9a6a482622690371bcd500842de1357d", default-features = false, features = ["watch"] }
 # Fork: glossa reports a pass through `tracing`, and linked in with no subscriber
 # installed it reports into nothing. Same crates glossa itself uses; the writer is a
 # file, because a Windows GUI build has no stderr to read.
