@@ -4362,6 +4362,10 @@ msgstr "Далее"
 msgid "Next question"
 msgstr "Следующий вопрос"
 
+#: src/fork/file-search/settings/index.tsx
+msgid "No access"
+msgstr "Нет доступа"
+
 #: src/components/ui/agent-selector/agent-selector.tsx
 msgid "No agents found"
 msgstr "Агенты не найдены"
@@ -4785,6 +4789,10 @@ msgstr "Открыть Otari"
 #: src/components/onboarding/onboarding-privacy-step.tsx
 msgid "Open Source"
 msgstr "Открытый код"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Open the log"
+msgstr "Открыть журнал"
 
 #: src/settings/app-version-section.tsx
 msgid "Open the store to check for updates."
@@ -5713,6 +5721,10 @@ msgstr "Поиск и содержимое страниц предоставля
 #: src/components/onboarding/onboarding-auth-step.tsx
 msgid "Search and work with your OneDrive files and documents."
 msgstr "Ищите и работайте с файлами и документами в OneDrive."
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Search answers may be inaccurate"
+msgstr "Ответы поиска могут быть неточными"
 
 #: src/search/palette/search-palette.tsx
 msgid "Search chats, models, skills, agents…"
@@ -6760,6 +6772,11 @@ msgstr "Отпечаток не совпадает. Проверьте отпе�
 #: src/lib/download.ts
 msgid "The folder to save into does not exist."
 msgstr "Папки для сохранения не существует."
+
+#. placeholder {0}: page.status.blockedBy.join(', ')
+#: src/fork/file-search/settings/index.tsx
+msgid "The index has not been rebuilt: no access to {0}. It will finish on its own once access is back."
+msgstr "Индекс не перестроен: нет доступа к {0}. Перестройка продолжится сама, когда доступ вернётся."
 
 #: src/fork/documents/found-document-paths.ts
 msgid "The index holds no text for this document"

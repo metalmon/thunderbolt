@@ -4600,6 +4600,10 @@ msgstr "Next"
 msgid "Next question"
 msgstr "Next question"
 
+#: src/fork/file-search/settings/index.tsx
+msgid "No access"
+msgstr "No access"
+
 #: src/components/ui/agent-selector/agent-selector.tsx
 msgid "No agents found"
 msgstr "No agents found"
@@ -5040,6 +5044,10 @@ msgstr "Open Otari"
 #: src/components/onboarding/onboarding-privacy-step.tsx
 msgid "Open Source"
 msgstr "Open Source"
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Open the log"
+msgstr "Open the log"
 
 #: src/settings/app-version-section.tsx
 msgid "Open the store to check for updates."
@@ -6044,6 +6052,10 @@ msgstr "Search and page content are provided by your connected Volt server."
 #: src/components/onboarding/onboarding-auth-step.tsx
 msgid "Search and work with your OneDrive files and documents."
 msgstr "Search and work with your OneDrive files and documents."
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Search answers may be inaccurate"
+msgstr "Search answers may be inaccurate"
 
 #: src/search/palette/search-palette.tsx
 msgid "Search chats, models, skills, agents…"
@@ -7091,6 +7103,11 @@ msgstr "The fingerprint doesn't match. Check the fingerprint shown on the new de
 #: src/lib/download.ts
 msgid "The folder to save into does not exist."
 msgstr "The folder to save into does not exist."
+
+#. placeholder {0}: page.status.blockedBy.join(', ')
+#: src/fork/file-search/settings/index.tsx
+msgid "The index has not been rebuilt: no access to {0}. It will finish on its own once access is back."
+msgstr "The index has not been rebuilt: no access to {0}. It will finish on its own once access is back."
 
 #: src/fork/documents/found-document-paths.ts
 msgid "The index holds no text for this document"

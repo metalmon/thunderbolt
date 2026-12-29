@@ -65,9 +65,19 @@ export type IndexingStatus = {
    * and the extraction that follows starts again at 1 %.
    */
   progress: { done: number; total: number | null } | null
+  /**
+   * Папки, из-за которых НЕ СОСТОЯЛАСЬ пересборка индекса, именами. Пусто — не
+   * отказывали.
+   *
+   * ⚠⚠ Не то же, что `unreachable` у папки, хотя причина общая: там про ОДНУ папку,
+   * здесь про весь индекс. Пересборка начинается с пустого манифеста, поэтому
+   * glossa отказывается её делать, пока хоть один корень не открывается, — и индекс
+   * остаётся на отставшей схеме целиком.
+   */
+  blockedBy: string[]
 }
 
-const idle: IndexingStatus = { running: false, progress: null }
+const idle: IndexingStatus = { running: false, progress: null, blockedBy: [] }
 
 type FileSearchFoldersState = {
   folders: FolderView[]

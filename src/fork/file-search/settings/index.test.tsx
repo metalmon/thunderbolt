@@ -27,8 +27,9 @@ const show = (
   running = false,
   available = true,
   progress: { done: number; total: number | null } | null = null,
+  blockedBy: string[] = [],
 ) => {
-  useFileSearchFoldersStore.setState({ folders, status: { running, progress }, available })
+  useFileSearchFoldersStore.setState({ folders, status: { running, progress, blockedBy }, available })
   return render(<FileSearchSettingsPage />)
 }
 
@@ -40,10 +41,52 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   mock.restore()
-  useFileSearchFoldersStore.setState({ folders: [], status: { running: false, progress: null }, available: true })
+  useFileSearchFoldersStore.setState({
+    folders: [],
+    status: { running: false, progress: null, blockedBy: [] },
+    available: true,
+  })
 })
 
 describe('the file-search settings page', () => {
+  /* ⚠⚠ Здесь и ниже проверяется АНГЛИЙСКИЙ исходник, а не русский перевод: в тестах
+     макросы локализации подменены тождеством и отдают msgid. Первая редакция этих
+     четырёх искала русский — и две «зелёные» были зелены по построению, потому что
+     искали строку, которой в этой среде не бывает вовсе. */
+  it('⚠⚠ папка, которая не открылась, названа В СПИСКЕ, а не только в карточке', () => {
+    // Строку сканируют глазами; до 29.12 лежащая папка была в списке неотличима от
+    // живой, и причину приходилось искать, открыв карточку. Рейка рваная — четвёртая
+    // фактура системы, «не вышло»; значения у неё нет, мерить нечего.
+    show([folder({ unreachable: 'Отказано в доступе' })])
+
+    expect(screen.getByText('No access')).toBeTruthy()
+  })
+
+  it('открывшаяся папка про доступ молчит', () => {
+    show([folder({ unreachable: null })])
+
+    expect(screen.queryByText('No access')).toBeNull()
+  })
+
+  it('⚠⚠ несостоявшаяся пересборка названа ОТДЕЛЬНО от папки, и сказано чем грозит', () => {
+    // Это другая беда, чем «папка не открылась»: строка говорит про ОДНУ папку,
+    // а отказ пересборки оставляет на старой схеме ВЕСЬ индекс — ответы по исправным
+    // папкам тоже ненадёжны. Без этого человек прочитал бы «одна выпала».
+    show([folder({ unreachable: 'Отказано в доступе' })], false, true, null, ['Шара'])
+
+    expect(screen.getByText('Search answers may be inaccurate')).toBeTruthy()
+    expect(screen.getByText(/Шара/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open the log' })).toBeTruthy()
+  })
+
+  it('без отказа пересборки карточки нет вовсе', () => {
+    // Случай редкий — только при отставшей схеме. В обычный день этого блока быть не
+    // должно, даже когда папка не открывается.
+    show([folder({ unreachable: 'Отказано в доступе' })])
+
+    expect(screen.queryByText('Search answers may be inaccurate')).toBeNull()
+  })
+
   it('⚠ отказ формы показан ОДИН раз, а не и в форме, и на странице', async () => {
     // Одно значение на двоих рисовало отказ дважды — снимок заказчика 23.12.2026.
     const refusal = 'Папка не добавлена'
@@ -56,7 +99,7 @@ describe('the file-search settings page', () => {
       if (command === 'file_search_folders') {
         return []
       }
-      return { running: false, progress: null }
+      return { running: false, progress: null, blockedBy: [] }
     }) as typeof core.invoke)
     show([])
 

@@ -4619,6 +4619,10 @@ msgstr "Suivant"
 msgid "Next question"
 msgstr "Question suivante"
 
+#: src/fork/file-search/settings/index.tsx
+msgid "No access"
+msgstr ""
+
 #: src/components/ui/agent-selector/agent-selector.tsx
 msgid "No agents found"
 msgstr "Aucun agent trouvé"
@@ -5058,6 +5062,10 @@ msgstr ""
 
 #: src/components/onboarding/onboarding-privacy-step.tsx
 msgid "Open Source"
+msgstr ""
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Open the log"
 msgstr ""
 
 #: src/settings/app-version-section.tsx
@@ -6063,6 +6071,10 @@ msgstr ""
 #: src/components/onboarding/onboarding-auth-step.tsx
 msgid "Search and work with your OneDrive files and documents."
 msgstr "Rechercher et travailler avec vos fichiers et documents OneDrive."
+
+#: src/fork/file-search/settings/index.tsx
+msgid "Search answers may be inaccurate"
+msgstr ""
 
 #: src/search/palette/search-palette.tsx
 msgid "Search chats, models, skills, agents…"
@@ -7110,6 +7122,11 @@ msgstr "L'empreinte ne correspond pas. Vérifiez l'empreinte affichée sur le no
 #: src/lib/download.ts
 msgid "The folder to save into does not exist."
 msgstr "Le dossier de destination n'existe pas."
+
+#. placeholder {0}: page.status.blockedBy.join(', ')
+#: src/fork/file-search/settings/index.tsx
+msgid "The index has not been rebuilt: no access to {0}. It will finish on its own once access is back."
+msgstr ""
 
 #: src/fork/documents/found-document-paths.ts
 msgid "The index holds no text for this document"

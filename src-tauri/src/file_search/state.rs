@@ -179,6 +179,20 @@ pub struct IndexingStatus {
     /// обход каталогов до взятия замка не присылает ни одного тика, и на сетевой
     /// шаре это минуты. Рисуется пунктиром, а не пустотой.
     pub progress: Option<super::worker_wire::PassProgress>,
+    /// Папки, из-за которых НЕ СОСТОЯЛАСЬ пересборка индекса, — ИМЕНАМИ, как их видит
+    /// человек. Пусто — не отказывали.
+    ///
+    /// ⚠⚠ Это другая беда, чем «папка не открывается», хотя причина у них общая.
+    /// Строка списка говорит про ОДНУ папку, и человек прочитает «одна выпала,
+    /// остальные в порядке». А отказ пересборки оставляет на старой схеме ВЕСЬ индекс:
+    /// выдача читает старые байты по новым правилам разбора, то есть ответы по
+    /// исправным папкам тоже ненадёжны. Этого строка сказать не может.
+    ///
+    /// ⚠ Имя у типа шире буквального смысла: он про индексирование вообще, а не про
+    /// идущий проход. Отдельной команды Tauri это поле не заводит намеренно —
+    /// `lib.rs` правят все патч-ветви, и новая команда там стоит конфликта на каждой
+    /// пересборке.
+    pub blocked_by: Vec<String>,
 }
 
 /// What one document's delivery carries to the webview.
@@ -340,6 +354,20 @@ pub struct FileSearch {
     unreachable: Mutex<HashMap<String, String>>,
     /// Откуда читается ход идущего прохода. Взята у источника при подключении.
     progress: Mutex<Option<super::worker_wire::ProgressCell>>,
+    /// Метки папок, из-за которых не состоялась пересборка индекса. `None` — не
+    /// отказывали, либо отказ снят удавшейся пересборкой.
+    ///
+    /// ⚠⚠ Это СОСТОЯНИЕ, а не событие, и живёт оно здесь именно поэтому. Пересборку
+    /// по отставшей схеме заводит старт приложения и бросает в фон; человек открывает
+    /// настройки через час, когда событие давно прошло. Хранить его «до первого
+    /// читателя» было бы тем же, что не хранить.
+    ///
+    /// ⚠⚠ Снимает ТОЛЬКО удавшаяся пересборка всей базы. Ни удаление названной папки,
+    /// ни её выключение отказа не снимают: следующий повтор увидит, что метки среди
+    /// недоступных больше нет, заведёт сверку, та пройдёт — и снимет. Путь снятия
+    /// ОДИН, и он у охраняемого значения. Условие, записанное словами тому, кто
+    /// значение читает, в этой работе не удержалось уже трижды.
+    rebuild_declined: Mutex<Option<Vec<String>>>,
     /// The folder list is a DESIRED state and this is its version: every change
     /// bumps it. A pass reconciles the index towards the latest one.
     ///
@@ -386,6 +414,7 @@ impl FileSearch {
             unreadable: Mutex::new(Vec::new()),
             unreachable: Mutex::new(HashMap::new()),
             progress: Mutex::new(None),
+            rebuild_declined: Mutex::new(None),
             generation: Mutex::new(0),
             indexed: Mutex::new(0),
             pass_running: Mutex::new(false),
@@ -709,7 +738,28 @@ impl FileSearch {
                 .unwrap()
                 .as_ref()
                 .and_then(|cell| *cell.lock().unwrap_or_else(|e| e.into_inner())),
+            blocked_by: self.names_of_blockers(),
         }
+    }
+
+    /// Имена папок, из-за которых отказала пересборка.
+    ///
+    /// ⚠ glossa отдаёт МЕТКИ, а человек видит ИМЯ, которое сам папке и дал. Перевод
+    /// делается здесь, один раз.
+    ///
+    /// ⚠ Метка, которой в списке больше нет, выпадает молча: папку удалили, и называть
+    /// её человеку незачем. Отказ при этом остаётся в силе — снимет его только
+    /// удавшаяся пересборка, и она же уберёт отсюда последнее имя.
+    fn names_of_blockers(&self) -> Vec<String> {
+        let Some(blockers) = self.rebuild_declined.lock().unwrap().clone() else {
+            return Vec::new();
+        };
+        let folders = self.folders.lock().unwrap();
+        blockers
+            .iter()
+            .filter_map(|label| folders.iter().find(|folder| &folder.label == label))
+            .map(|folder| folder.name.clone())
+            .collect()
     }
 
     /// Record that the folders changed. The page reads «indexing» from this alone,
@@ -1038,8 +1088,17 @@ impl FileSearch {
         };
         let source = guard.as_ref().ok_or("индексирующий рабочий не запущен")?;
         self.push_roots_if_changed(source.as_ref())?;
+        // Пересборка ВСЕЙ базы — только она ставит и снимает признак отказа. Один
+        // названный документ пересборкой не является и о состоянии индекса не говорит
+        // ничего.
+        let whole_base = path.is_none();
         match source.reindex(path)? {
-            super::worker_wire::Response::Done(summary) => Ok(summary),
+            super::worker_wire::Response::Done(summary) => {
+                if whole_base {
+                    *self.rebuild_declined.lock().unwrap() = None;
+                }
+                Ok(summary)
+            }
             super::worker_wire::Response::Contended => {
                 Err(String::from("индекс занят другим процессом — повторите позже"))
             }
@@ -1051,12 +1110,17 @@ impl FileSearch {
             // `run_one_pass` по любому отказу, и для этого она нужнее всего. Шара
             // поднимется — следующий проход пересборку доделает, а до тех пор
             // карточка папки говорит, почему она не открывается.
-            super::worker_wire::Response::Declined { unreachable, total } => Err(format!(
-                "пересборка отклонена: не открывается папок — {} из {} ({})",
-                unreachable.len(),
-                total,
-                unreachable.join(", ")
-            )),
+            super::worker_wire::Response::Declined { unreachable, total } => {
+                let named = unreachable.join(", ");
+                // ⚠ Признак ставится ДО возврата отказа: вызывающий получает `Err` и
+                // обязан его как-то обработать, а состояние должно пережить обработку.
+                *self.rebuild_declined.lock().unwrap() = Some(unreachable);
+                Err(format!(
+                    "пересборка отклонена: не открывается папок — {} из {} ({named})",
+                    named.split(", ").count(),
+                    total
+                ))
+            }
             super::worker_wire::Response::Failed(why) => Err(why),
         }
     }
@@ -1217,9 +1281,49 @@ impl FileSearch {
             // проход уже идёт, а вставать за ним в очередь нельзя — сбор идёт до
             // схождения, то есть до часа.
             if let Some(unreachable) = state.roots_that_do_not_open() {
+                let blockers_are_back = state.blockers_are_back(&unreachable);
                 *state.unreachable.lock().unwrap() = unreachable;
+                if blockers_are_back {
+                    state.retry_the_rebuild();
+                }
             }
         });
+    }
+
+    /// Вернулись ли папки, из-за которых отказала пересборка.
+    ///
+    /// ⚠ «Ни одной из названных среди недоступных» — а не «все открылись»: папку могли
+    /// за это время удалить или выключить, и тогда её вообще нет в наборе корней.
+    /// Спрашивать надо о препятствии, а не о папке.
+    fn blockers_are_back(&self, unreachable: &HashMap<String, String>) -> bool {
+        match self.rebuild_declined.lock().unwrap().as_ref() {
+            Some(blockers) => blockers.iter().all(|label| !unreachable.contains_key(label)),
+            None => false,
+        }
+    }
+
+    /// Повторить пересборку, не дожидаясь человека.
+    ///
+    /// ⚠⚠ Без этого «верните доступ» было бы ложью о последствии. Пересборку по
+    /// отставшей схеме заводит СТАРТ приложения, а `refresh_now` зовут ровно три места
+    /// и ни одного по таймеру: старт, добавление папки, ручная сверка. Служба свежести
+    /// тут не помогает — она ведёт проходы, а пересборка другая работа. То есть человек
+    /// поднял бы шару, а индекс остался бы отставшим до перезапуска, молча отдавая
+    /// старые байты по новым правилам разбора.
+    ///
+    /// ⚠ Идёт ПРЯМО В ЭТОМ потоке, а не в своём: так не бывает двух перекрывающихся
+    /// пересборок. Цена — список недоступных папок стоит неподвижно, пока идёт
+    /// пересборка, а она на большом корпусе до часа. Своим потоком цена была бы хуже:
+    /// вторая пересборка поверх идущей.
+    fn retry_the_rebuild(&self) {
+        if let Err(why) = self.request_sweep() {
+            tracing::debug!(target: "volt_file_search", why = %why, "повтор пересборки не заведён");
+            return;
+        }
+        tracing::info!(target: "volt_file_search", "папки открылись — повторяю пересборку");
+        if let Err(why) = self.refresh_now() {
+            tracing::warn!(target: "volt_file_search", why = %why, "повтор пересборки не удался");
+        }
     }
 
     /// Какие папки не открываются, как `(метка, причина)`; `None` — спросить не вышло.
@@ -1634,6 +1738,8 @@ mod worker_routing_tests {
         /// ни от чего. Поэтому поле за мьютексом, а не значением в конструкторе.
         unreadable: Arc<Mutex<Vec<(String, String)>>>,
         unreachable: Arc<Mutex<Vec<(String, String)>>>,
+        /// Чем ответить на сверку ВСЕЙ базы: `Some((метки, всего))` — отказом.
+        decline: Arc<Mutex<Option<(Vec<String>, usize)>>>,
     }
 
     impl PassSource for FakeWorker {
@@ -1669,7 +1775,13 @@ mod worker_routing_tests {
 
         fn reindex(&self, path: Option<String>) -> Result<Response, String> {
             *self.sweeps.lock().unwrap() += 1;
+            let whole_base = path.is_none();
             *self.last_sweep_path.lock().unwrap() = path;
+            if whole_base {
+                if let Some((unreachable, total)) = self.decline.lock().unwrap().clone() {
+                    return Ok(Response::Declined { unreachable, total });
+                }
+            }
             Ok(Response::Done(PassSummary {
                 documents: self.documents,
                 did_work: true,
@@ -1808,6 +1920,87 @@ mod worker_routing_tests {
         // Наблюдаемое, а не «не упало»: рабочего не спросили, и вызов всё-таки вернулся.
         assert!(answer.is_none(), "ответа нет — прежний остаётся на месте");
         assert_eq!(*fake.root_checks.lock().unwrap(), 0, "рабочего не спросили");
+    }
+
+    /// Папка добавлена, сверка всей базы отклонена названной папкой.
+    fn after_a_declined_rebuild(state: &tempfile::TempDir, dir: &tempfile::TempDir, fake: &FakeWorker) -> Arc<FileSearch> {
+        let search = Arc::new(FileSearch::new(state.path().to_path_buf()));
+        search.attach_pass_source(Box::new(fake.clone()));
+        let folder = search.add(dir.path(), None).expect("folder added");
+        *fake.decline.lock().unwrap() = Some((vec![folder.label.clone()], 1));
+        search.request_sweep().expect("сверка заведена");
+        assert!(search.run_one_pass().is_err(), "отклонённая пересборка — это отказ");
+        search
+    }
+
+    #[test]
+    fn a_declined_rebuild_remembers_which_folders_blocked_it() {
+        // ⚠⚠ Это СОСТОЯНИЕ, а не событие: пересборку заводит старт приложения и бросает
+        // в фон, а человек открывает настройки через час. Не запомнив, мы не смогли бы
+        // ни сказать ему, ни повторить.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+
+        let search = after_a_declined_rebuild(&state, &dir, &fake);
+
+        let blocked = search.rebuild_declined.lock().unwrap().clone().expect("отказ записан");
+        assert_eq!(blocked.len(), 1, "названа ровно одна папка");
+        assert_eq!(blocked[0], search.folders()[0].label, "и это та самая");
+    }
+
+    #[test]
+    fn only_a_finished_rebuild_of_the_whole_base_clears_the_block() {
+        // ⚠⚠ Путь снятия ОДИН и стоит у охраняемого значения. Один названный документ
+        // пересборкой не является и о состоянии индекса не говорит ничего — сняв отказ
+        // по нему, мы бы молча объявили индекс здоровым.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = after_a_declined_rebuild(&state, &dir, &fake);
+
+        search.ask_for_sweep(Some(String::from("один-документ"))).expect("один документ");
+        assert!(
+            search.rebuild_declined.lock().unwrap().is_some(),
+            "один документ отказа не снимает"
+        );
+
+        *fake.decline.lock().unwrap() = None;
+        search.ask_for_sweep(None).expect("пересборка прошла");
+
+        assert!(search.rebuild_declined.lock().unwrap().is_none(), "прошедшая пересборка снимает");
+    }
+
+    #[test]
+    fn the_rebuild_waits_for_the_named_folders_to_open_again() {
+        // ⚠⚠ Без повтора «верните доступ» было бы ложью о последствии: `refresh_now`
+        // зовут три места и ни одного по таймеру, так что индекс остался бы отставшим
+        // до перезапуска. Проверяется РЕШЕНИЕ повторять, а не сам проход: гонять
+        // пересборку в тесте значило бы мерить подделку.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = after_a_declined_rebuild(&state, &dir, &fake);
+        let blocked = search.folders()[0].label.clone();
+
+        let still_down: HashMap<String, String> =
+            [(blocked.clone(), String::from("Отказано в доступе"))].into_iter().collect();
+        assert!(!search.blockers_are_back(&still_down), "пока лежит — не повторяем");
+
+        assert!(search.blockers_are_back(&HashMap::new()), "открылась — повторяем");
+    }
+
+    #[test]
+    fn a_folder_that_never_failed_does_not_trigger_a_retry() {
+        // Обратная сторона: без отказа повторять нечего, и пустой список недоступных
+        // не должен читаться как «препятствия ушли».
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        search.add(dir.path(), None).expect("folder added");
+
+        assert!(!search.blockers_are_back(&HashMap::new()), "отказа не было — повторять нечего");
     }
 
     #[test]

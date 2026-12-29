@@ -3,7 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Folder, FolderSearch } from 'lucide-react'
+import { revealItemInDir } from '@tauri-apps/plugin-opener'
+import { appDataDir, join } from '@tauri-apps/api/path'
+import { Folder, FolderSearch, TriangleAlert } from 'lucide-react'
 
 import { DetailPanelSurface } from '@/components/detail-panel'
 import { IconTile } from '@/components/settings/icon-tile'
@@ -17,12 +19,29 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageCreateAction } from '@/components/ui/page-create-action'
 import { PageHeader } from '@/components/ui/page-header'
+import { StatusCard } from '@/components/ui/status-card'
 import { Switch } from '@/components/ui/switch'
 import { useFormatters } from '@/i18n/use-formatters'
 import { LivingRail } from '@/fork/ui/living-rail'
 import { FolderCard } from './folder-card'
 import { FolderForm } from './folder-form'
 import { useFileSearchSettingsState } from './use-file-search-settings'
+
+/**
+ * Показать журнал поиска по файлам в проводнике.
+ *
+ * ⭐ Той же дорогой, которой карточка папки открывает саму папку — плагин
+ * `opener`, разрешение `opener:default` в возможностях уже выдано.
+ *
+ * ⚠ Новой команды Tauri тут НЕТ намеренно, хотя каталог знает рабочая сторона:
+ * `src-tauri/src/lib.rs` правят все патч-ветви, и ещё одна команда в нём стоит
+ * конфликта на каждой пересборке master. Путь собирается здесь из тех же двух
+ * частей, из которых его складывает Rust (`config::state_dir` + `logging`).
+ */
+const showTheLog = async () => {
+  const dir = await join(await appDataDir(), 'glossa', 'logs')
+  await revealItemInDir(dir)
+}
 
 /**
  * Settings → File search. The folders the agent may search, each with its own
@@ -76,6 +95,38 @@ const FileSearchSettingsPage = () => {
             </div>
           </PageHeader>
           {page.failure && <p className="text-[length:var(--font-size-sm)] text-destructive">{page.failure}</p>}
+          {/* ⚠⚠ Беда НЕ та же, что у строки с «Нет доступа», хотя причина общая. Строка
+              говорит про одну папку, и человек прочитает «одна выпала, остальные в
+              порядке». Пересборка, которая не состоялась, оставляет на старой схеме ВЕСЬ
+              индекс — выдача читает старые байты по новым правилам разбора, то есть
+              ответы по исправным папкам тоже ненадёжны. Отсюда отдельная карточка.
+
+              ⚠ Случается редко: только когда схема индекса отстала, то есть после
+              подъёма пина glossa. В обычный день этого блока нет вовсе.
+
+              ⭐ `StatusCard` между заголовком и списком — страничный элемент приложения,
+              тем же местом и тем же видом раздел «Модели» показывает свой отказ
+              (`src/settings/models/index.tsx`). */}
+          {page.status.blockedBy.length > 0 && (
+            <StatusCard
+              icon={<TriangleAlert className="size-4 text-destructive" aria-hidden />}
+              title={t`Search answers may be inaccurate`}
+              description={
+                <Trans>
+                  The index has not been rebuilt: no access to {page.status.blockedBy.join(', ')}. It will finish on its
+                  own once access is back.
+                </Trans>
+              }
+            >
+              {/* ⚠ Журнал инженерный — по-английски, вперемешку со строками glossa.
+                  Предлагаем его потому, что в закрытом контуре карточку увидит тот, кто
+                  систему и ставил. Кнопка живёт ТОЛЬКО здесь: она появляется ровно
+                  тогда, когда журнал стоит читать. */}
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => void showTheLog()}>
+                <Trans>Open the log</Trans>
+              </Button>
+            </StatusCard>
+          )}
           <SettingsListBody className={settingsListBodyRowsClass}>
             {!page.available && (
               <EmptyState
@@ -110,6 +161,23 @@ const FileSearchSettingsPage = () => {
                   <IconTile>
                     <Folder className="size-5" aria-hidden="true" />
                   </IconTile>
+                }
+                /* ⭐ Рваная рейка — ЧЕТВЁРТАЯ фактура системы, «не вышло», описанная в
+                   одобренной анатомии (`dev-local/design/living-rail-anatomy.html`) и до
+                   сих пор не применённая ни разу. Папка, которая не открывается, — ровно
+                   её случай, и собственного значка тут заводить не надо.
+
+                   ⚠ Значения у неё нет и быть не может: мерить нечего.
+
+                   ⚠⚠ Слово — «Нет доступа», дословно из анатомии. Оно ни с чем не
+                   согласуется, и это важнее, чем кажется: «Недоступна» сломалось бы на
+                   каталоге, а род подлежащего мы не знаем. Я предлагал «Не открывается»
+                   как более точное к причине — заказчик оставил утверждённое, и верно:
+                   слово уже выбрано один раз, а разнобой в двух местах дороже оттенка. */
+                trailingIcon={
+                  folder.unreachable !== null ? (
+                    <LivingRail className="w-[170px]" label={<Trans>No access</Trans>} progress={{ kind: 'failed' }} />
+                  ) : undefined
                 }
                 trailing={
                   <Switch
