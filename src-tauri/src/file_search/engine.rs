@@ -31,7 +31,7 @@ mod tests {
     /// * `:249` — их собственный тест `get_source_file_raw_returns_original_docx`.
     ///
     /// Конвертация не выключена фичей: `pub mod convert` объявлен безусловно
-    /// (`lib.rs:5`), в `source.rs` нет ни одного `cfg(feature`, а наш `default-features =
+    /// (`lib.rs`, объявление модулей), в `source.rs` нет ни одного `cfg(feature`, а наш `default-features =
     /// false` убирает только `notebook`/`server`/`graph`. То есть в нашей сборке она живая.
     ///
     /// ⚠⚠ Цена ошибки: конвертация переименовывает файл, а цитата берёт имя из ПУТИ
