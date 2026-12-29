@@ -69,7 +69,7 @@ pub struct GlossaRunner {
 }
 
 /// Сколько ждём замок ради ОДНОГО документа. Число не наше: столько ждёт
-/// инструмент `index` самой glossa на том же месте (`mcp.rs:1607`).
+/// инструмент `index` самой glossa на том же месте (`mcp`, инструмент `index`).
 const ONE_FILE_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
 impl Drop for GlossaRunner {
@@ -124,7 +124,7 @@ impl GlossaRunner {
     /// Долгоживущий свежильщик выдачи — ОКНО живёт в нём.
     ///
     /// ⚠⚠ Именно поэтому проход выдачи не подаётся в очередь напрямую. Окно
-    /// `min_rescan` есть только у `Freshener::due_now` (`freshen.rs:370-374`), а
+    /// `min_rescan` есть только у `Freshener::due_now` (`freshen::Freshener::due_now`), а
     /// `Worker::submit` его не имеет: `run_pass` всегда обходит все корни, снимая
     /// времена правки каталогов. Голая подача означала бы, что КАЖДЫЙ поиск платит
     /// полный stat-обход шары.
@@ -400,7 +400,7 @@ impl PassRunner for GlossaRunner {
         // потеряла бы и очередь, и окно, и ничего взамен не дала бы.
         match self.service.as_ref() {
             // ⚠ ОДИН вызов, не два: их `Freshness::set_roots` сам пробрасывает набор
-            // в очередь (`freshen.rs:235-237`). Второй был бы лишней работой и лишним
+            // в очередь (`freshen::Freshness::set_roots`). Второй был бы лишней работой и лишним
             // местом, где можно рассинхронизировать два объекта.
             Some(service) => {
                 if let Err(why) = service.set_roots(self.roots.clone()) {
@@ -534,8 +534,8 @@ impl PassRunner for GlossaRunner {
     /// Сверка по СОДЕРЖИМОМУ — единственное, что видит правку файла «на месте».
     ///
     /// ⚠⚠ Гард берётся ЗДЕСЬ, а зовётся `_locked`-вариант — так же, как делает сама
-    /// glossa в `lazy_reindex_if_changed` (`mcp.rs:419-422`). Публичный `index_dir_at`
-    /// берёт замок сам и при занятом возвращает НУЛИ (`store.rs:2432-2437`) — успех,
+    /// glossa в `lazy_reindex_if_changed` (`mcp::lazy_reindex_if_changed`). Публичный `index_dir_at`
+    /// берёт замок сам и при занятом возвращает НУЛИ (`store::index_dir_at`) — успех,
     /// неотличимый от «ничего не менялось», и ровно тот дефект, который glossa чинит у
     /// себя в своём инструменте. Держа гард, мы отвечаем `Contended` честно.
     fn reindex(&mut self, path: Option<String>, report: &Reporter) -> Response {
@@ -572,7 +572,7 @@ impl PassRunner for GlossaRunner {
                             // в этой работе не удержался уже трижды.
                             //
                             // ⚠ Тот же комментарий утверждал, что сверка ошибок не
-                            // собирает вовсе. Это неверно: собирает (`store.rs:3619`).
+                            // собирает вовсе. Это неверно: собирает (`store::index_dir_at_locked`).
                             // Верно другое, и этого достаточно — её список покрывает
                             // только файлы, которых она КОСНУЛАСЬ, а инкрементальная
                             // сверка не трогает неизменившееся. Списком по корпусу он
@@ -600,7 +600,7 @@ impl PassRunner for GlossaRunner {
 
 impl GlossaRunner {
     /// Один документ. Ожидание замка ограничено тремя секундами — столько же, сколько
-    /// ждёт собственный инструмент glossa на том же месте (`mcp.rs:1607`).
+    /// ждёт собственный инструмент glossa на том же месте (`mcp`, инструмент `index`).
     fn reindex_one(&mut self, roots: &[glossa::root::Root], wanted: &str) -> Response {
         let index = match glossa::index::store::DocIndex::open_or_create_at(roots, &self.state_base) {
             Ok(index) => index,

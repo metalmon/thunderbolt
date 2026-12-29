@@ -79,7 +79,7 @@ impl PassKind {
 pub enum Request {
     /// One pass. Which of glossa's two jobs it is — and whether the roots are
     /// checked — both come from [`PassKind`]. Their distinction, their words
-    /// — see `freshen.rs:84-91`.
+    /// — see `freshen`, разбор двух работ.
     Freshen(PassKind),
     /// Replace the root set. The worker rebuilds its `Freshener` around it.
     SetRoots(Vec<WireRoot>),

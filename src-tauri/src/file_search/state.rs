@@ -439,12 +439,25 @@ impl FileSearch {
 
     pub fn folders(&self) -> Vec<FolderView> {
         let documents = self.documents.lock().unwrap().clone();
-        // ⚠⚠ Ни разу не «никогда», если индекс на диске есть. В памяти этот признак
-        // значит «проход завершился В ЭТОМ запуске», и при старте он пуст — отчего
-        // карточка готового индекса показывала «обновлено: никогда». Запасной ответ
-        // берётся у манифеста: время его последней записи и ЕСТЬ время, когда индекс
-        // последний раз менялся, и оно переживает перезапуск.
-        let updated_at = (*self.updated_at.lock().unwrap()).or_else(|| self.manifest_written_at());
+        // ⚠⚠ МАНИФЕСТ ПЕРВЫМ, и порядок здесь — весь смысл поля. «Обновлено» значит
+        // «когда изменился индекс», а это факт ДИСКА: манифест пишет тот, кто работу
+        // сделал, кем бы он ни был.
+        //
+        // Раньше первым стояло значение в памяти — «наш проход завершился в этом
+        // запуске». Пока проходы вело окно, разница не проявлялась. Теперь их ведёт
+        // служба glossa в рабочем процессе, в память окна она не попадает ничем, —
+        // и раз поставленное значение побеждало манифест НАВСЕГДА. Человек правил
+        // файл, вотчер срабатывал, служба переписывала манифест, а карточка
+        // показывала время, когда окно ходило в последний раз. Нашёл заказчик:
+        // «вотчер поднялся, но я не вижу в панели, что обновилось» — манифест на
+        // диске был свежее карточки на четыре часа.
+        //
+        // ⚠ Значение в памяти остаётся ЗАПАСНЫМ, а не выбрасывается: проход, который
+        // ничего не изменил, манифест не переписывает, и на корпусе, где ещё нечего
+        // менять, оно единственное, что у нас есть.
+        let updated_at = self
+            .manifest_written_at()
+            .or_else(|| *self.updated_at.lock().unwrap());
         let unreadable = self.unreadable.lock().unwrap().clone();
         let unreachable = self.unreachable.lock().unwrap().clone();
         self.folders
@@ -729,7 +742,7 @@ impl FileSearch {
                 || *self.generation.lock().unwrap() != *self.indexed.lock().unwrap(),
             // ⚠⚠ Ход ДОПОЛНЯЕТ «идёт», а не заменяет его. Тиков может не быть вовсе,
             // хотя работа идёт: обход каталогов до взятия замка не докладывает ничего
-            // (`store.rs:5302`), а на шаре это минуты. Поэтому старший признак —
+            // (`store::index_dir_at_locked_with_progress`), а на шаре это минуты. Поэтому старший признак —
             // `running`, и рейка при нём обязана быть, пусть пунктирной; ход только
             // наполняет её, когда мера появилась.
             progress: self
@@ -960,11 +973,11 @@ impl FileSearch {
 
     /// Отстала ли версия схемы индекса от той, что умеет нынешняя glossa.
     ///
-    /// ⚠⚠ Словами самой glossa (`store.rs:56-60`), отставший индекс «silently keeps
+    /// ⚠⚠ Словами самой glossa (`store::index_is_stale`), отставший индекс «silently keeps
     /// serving old bytes under the new schema's decoding rules» — и это ровно та
     /// невнятная огромная выдача, которую мы уже видели после подъёма пина.
     /// Мигрирует его ТОЛЬКО `index_dir_at_locked`; штатный проход свежести — нет, и
-    /// прямо об этом пишет (`store.rs:3592-3597`).
+    /// прямо об этом пишет (`store::index_dir_at_locked`).
     pub fn schema_is_stale(&self) -> bool {
         glossa::index::store::index_is_stale(&glossa::index::manifest::Manifest::load(&self.state_base))
     }
@@ -1059,7 +1072,7 @@ impl FileSearch {
     ///
     /// ⚠⚠ При ОТСТАВШЕЙ схеме отказывает: `index_one_file_locked_at` схему НЕ
     /// мигрирует, так что починить им отставший индекс невозможно — единственный
-    /// мигрирующий путь это `index_dir_at_locked` (словами glossa, `store.rs:56-60`).
+    /// мигрирующий путь это `index_dir_at_locked` (словами glossa у `store::index_is_stale`).
     /// Без этого отказа агент долбил бы по одному файлу по кругу, а индекс
     /// оставался бы отставшим.
     pub fn reindex_document(&self, path: String) -> Result<(), String> {
@@ -1491,7 +1504,7 @@ impl FileSearch {
     /// glossa renders a page for PDFs only — and took the chunk's text down with
     /// it, leaving the agent to work around its own reading tool.
     /// ⚠⚠ Перед ответом — сверка подписи, точно как у glossa перед её `read`
-    /// (`mcp.rs:1347`). Читаем мы ТЕМ ЖЕ `tools::read`, что и она; разница была
+    /// (`mcp`, сверка подписи перед `read`). Читаем мы ТЕМ ЖЕ `tools::read`, что и она; разница была
     /// ровно в этой одной строке перед ним — и именно она решает, отдаст ли чтение
     /// прошлую редакцию молча.
     ///
@@ -2001,6 +2014,45 @@ mod worker_routing_tests {
         search.add(dir.path(), None).expect("folder added");
 
         assert!(!search.blockers_are_back(&HashMap::new()), "отказа не было — повторять нечего");
+    }
+
+    #[test]
+    fn updated_comes_from_the_manifest_even_when_our_own_pass_is_newer() {
+        // ⚠⚠ «Обновлено» значит «когда изменился индекс», а это факт ДИСКА: манифест
+        // пишет тот, кто работу сделал. Раньше первым стояло значение в памяти —
+        // «наш проход завершился», — и, раз поставленное, оно побеждало манифест
+        // навсегда. Пока проходы вело окно, разницы не было. Теперь их ведёт служба
+        // glossa в рабочем процессе, в память окна она не попадает ничем: человек
+        // правил файл, вотчер срабатывал, манифест переписывался, а карточка
+        // показывала время последнего похода ОКНА. Нашёл заказчик.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        search.add(dir.path(), None).expect("folder added");
+
+        // Проход окна ставит отметку «сейчас».
+        search.run_one_pass().expect("pass");
+        let ours = search.folders()[0].updated_at.expect("наш проход отметился");
+
+        // А манифест на диске говорит про ДРУГОЕ, заведомо более раннее время.
+        const WRITTEN_AT_SECS: u64 = 1_700_000_000;
+        let glossa_dir = state.path().join(".glossa");
+        std::fs::create_dir_all(&glossa_dir).expect("mkdir");
+        std::fs::write(
+            glossa_dir.join("manifest.json"),
+            format!(r#"{{"files":{{}},"written_at":{WRITTEN_AT_SECS}}}"#),
+        )
+        .expect("manifest");
+
+        let shown = search.folders()[0].updated_at.expect("карточка называет время");
+
+        assert_eq!(
+            shown,
+            WRITTEN_AT_SECS * 1000,
+            "карточка обязана брать время у манифеста, а не у своего прохода"
+        );
+        assert_ne!(shown, ours, "иначе проверка ничего не значит");
     }
 
     #[test]
