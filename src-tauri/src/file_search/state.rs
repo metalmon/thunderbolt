@@ -28,6 +28,12 @@ fn folders_file(state_base: &Path) -> PathBuf {
 /// `interval_for` со своим `DUTY_PCT` ушли вместе с проходом, который они мерили.
 const ROOT_CHECK_EVERY: Duration = Duration::from_secs(60);
 
+/// Сколько отметка хода службы считается живой.
+///
+/// ⚠ Больше, чем шаг записи (полсекунды), и с запасом: один большой PDF молчит
+/// дольше. Меньше — рейка моргала бы на каждом долгом документе.
+const SERVICE_PASS_FRESH: Duration = Duration::from_secs(20);
+
 
 /// The folders this installation was told to search. A list that did not
 /// survive a restart would be worse than merely empty: the next pass's roots
@@ -733,6 +739,7 @@ impl FileSearch {
     }
 
     pub fn status(&self) -> IndexingStatus {
+        let service_pass = self.service_pass_progress();
         IndexingStatus {
             // ⚠ The line goes out when the INDEX has caught up, not merely when a pass
             // has run. Under the discovery budget one pass over a large folder leaves
@@ -746,21 +753,71 @@ impl FileSearch {
             // счётчики на старте равны, собирать при этом может час, а человек видит
             // тишину. Страница настроек вдобавок опрашивает состояние только пока
             // `running`, то есть именно стартовый проход она и не дожидалась.
+            // ⚠⚠ ТРЕТЬЕ слагаемое, и без него рейки не было вовсе в самом частом
+            // случае. Первые два — признаки ЭТОГО процесса, а проходы ведёт служба
+            // glossa в рабочем: человек правил файл, вотчер будил службу, та
+            // переиндексировала триста страниц — и всё это время раздел показывал
+            // покой, а потом число просто прыгало.
             running: *self.pass_running.lock().unwrap()
-                || *self.generation.lock().unwrap() != *self.indexed.lock().unwrap(),
+                || *self.generation.lock().unwrap() != *self.indexed.lock().unwrap()
+                || service_pass.is_some(),
             // ⚠⚠ Ход ДОПОЛНЯЕТ «идёт», а не заменяет его. Тиков может не быть вовсе,
             // хотя работа идёт: обход каталогов до взятия замка не докладывает ничего
             // (`store::index_dir_at_locked_with_progress`), а на шаре это минуты. Поэтому старший признак —
             // `running`, и рейка при нём обязана быть, пусть пунктирной; ход только
             // наполняет её, когда мера появилась.
+            // ⚠ Ход НАШЕГО прохода старше: он идёт по запросу, которого кто-то
+            // ждёт. Ход службы — запасной, и он же единственный, когда своего прохода
+            // нет.
             progress: self
                 .progress
                 .lock()
                 .unwrap()
                 .as_ref()
-                .and_then(|cell| *cell.lock().unwrap_or_else(|e| e.into_inner())),
+                .and_then(|cell| *cell.lock().unwrap_or_else(|e| e.into_inner()))
+                .or(service_pass),
             blocked_by: self.names_of_blockers(),
         }
+    }
+
+    /// Ход прохода, который ведёт СЛУЖБА в рабочем процессе, если он идёт.
+    ///
+    /// ⚠⚠ Файл, а не признак в памяти: работу делает чужой процесс, и сюда он не
+    /// присылает ничего. Признак занятости у их очереди приватен, поэтому рабочий
+    /// кладёт ход на диск рядом с манифестом, а мы читаем.
+    ///
+    /// ⚠ Отметка времени ОБЯЗАТЕЛЬНА. Файл гасит крючок завершения, но тот
+    /// срабатывает лишь на проходе, который что-то записал; проход, брошенный на
+    /// падении рабочего, оставил бы файл навсегда — и рейку вместе с ним. Отметка
+    /// старше `SERVICE_PASS_FRESH` читается как «уже не идёт».
+    ///
+    /// ⚠ Разбор руками, без serde: три числа, и заводить ради них тип с выводом
+    /// значило бы объявить этот файл частью договора. Он не договор, а подсказка:
+    /// непрочитанный — просто нет рейки.
+    fn service_pass_progress(&self) -> Option<super::worker_wire::PassProgress> {
+        let raw = std::fs::read_to_string(self.state_base.join(".glossa").join("volt-service-pass.json")).ok()?;
+        let number = |key: &str| -> Option<u64> {
+            let at = raw.find(key)? + key.len();
+            raw[at..]
+                .trim_start_matches([':', ' ', '"'])
+                .split([',', '}', '"'])
+                .next()?
+                .trim()
+                .parse()
+                .ok()
+        };
+        let at_ms = number("\"at_ms\"")?;
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_millis() as u64;
+        if now_ms.saturating_sub(at_ms) > SERVICE_PASS_FRESH.as_millis() as u64 {
+            return None;
+        }
+        Some(super::worker_wire::PassProgress {
+            done: number("\"done\"")?,
+            total: number("\"total\""),
+        })
     }
 
     /// Имена папок, из-за которых отказала пересборка.
@@ -1301,17 +1358,35 @@ impl FileSearch {
         let state = Arc::clone(self);
         std::thread::spawn(move || loop {
             std::thread::sleep(ROOT_CHECK_EVERY);
-            // Ответа нет — оставляем прежний. Самая частая причина молчания здесь:
-            // проход уже идёт, а вставать за ним в очередь нельзя — сбор идёт до
-            // схождения, то есть до часа.
-            if let Some(unreachable) = state.roots_that_do_not_open() {
-                let blockers_are_back = state.blockers_are_back(&unreachable);
-                *state.unreachable.lock().unwrap() = unreachable;
-                if blockers_are_back {
-                    state.retry_the_rebuild();
-                }
-            }
+            state.watch_tick();
         });
+    }
+
+    /// Один круг наблюдения. Тело вынесено из потока, чтобы его можно было ПРОВЕРИТЬ:
+    /// поток спит минуту, и охранять в нём нечего.
+    ///
+    /// ⚠ Первая редакция держала всё это внутри `loop`, и тест звал внутренние методы
+    /// по отдельности — то есть охранял кирпичи, а не проводку. Проверка мутацией это
+    /// и показала: вызов можно было убрать из цикла, и ни один тест не падал.
+    fn watch_tick(&self) {
+        // Ответа нет — оставляем прежний. Самая частая причина молчания здесь:
+        // проход уже идёт, а вставать за ним в очередь нельзя — сбор идёт до
+        // схождения, то есть до часа.
+        if let Some(unreachable) = self.roots_that_do_not_open() {
+            let blockers_are_back = self.blockers_are_back(&unreachable);
+            *self.unreachable.lock().unwrap() = unreachable;
+            if blockers_are_back {
+                self.request_sweep_after_access_returned();
+            }
+        }
+        // ⚠⚠ Доводим ЛЮБУЮ взведённую сверку, чьей бы она ни была. Повод её взвести
+        // есть у троих: человек нажал «сверить», старт нашёл отставшую схему, отказ
+        // вернул просьбу на место. А довести её было некому: все семь вызовов
+        // `refresh_now` ручные, ни одного по таймеру. Чаще всего она гибла на
+        // `Contended` — замок держал НАШ ЖЕ рабочий, его служба, — и инструмент уже
+        // успел ответить «Сверка запущена». Этот цикл — единственный таймер в
+        // процессе, и теперь обещание выполняется им.
+        self.finish_any_requested_sweep();
     }
 
     /// Вернулись ли папки, из-за которых отказала пересборка.
@@ -1339,14 +1414,30 @@ impl FileSearch {
     /// пересборок. Цена — список недоступных папок стоит неподвижно, пока идёт
     /// пересборка, а она на большом корпусе до часа. Своим потоком цена была бы хуже:
     /// вторая пересборка поверх идущей.
-    fn retry_the_rebuild(&self) {
-        if let Err(why) = self.request_sweep() {
-            tracing::debug!(target: "volt_file_search", why = %why, "повтор пересборки не заведён");
+    fn request_sweep_after_access_returned(&self) {
+        match self.request_sweep() {
+            Ok(()) => tracing::info!(target: "volt_file_search", "папки открылись — пересборка взведена"),
+            Err(why) => tracing::debug!(target: "volt_file_search", why = %why, "повтор пересборки не заведён"),
+        }
+    }
+
+    /// Довести взведённую сверку, если она есть.
+    ///
+    /// ⚠ Просьба ЧИТАЕТСЯ, а не снимается: снимает её сам проход, и только пройдя.
+    /// Отказ вернёт её на место, и следующий круг попробует снова — так она и
+    /// переживает занятый замок, который и был самой частой причиной её гибели.
+    ///
+    /// ⚠ Идёт В ЭТОМ потоке: сверка на большом корпусе до часа, и второй её
+    /// экземпляр поверх идущего был бы хуже, чем сдвинутый на круг опрос корней.
+    fn finish_any_requested_sweep(&self) {
+        if !*self.sweep_requested.lock().unwrap() {
             return;
         }
-        tracing::info!(target: "volt_file_search", "папки открылись — повторяю пересборку");
+        tracing::info!(target: "volt_file_search", "довожу взведённую сверку");
         if let Err(why) = self.refresh_now() {
-            tracing::warn!(target: "volt_file_search", why = %why, "повтор пересборки не удался");
+            // ⚠ Не `warn`: занятый замок здесь — самый обычный исход, а не беда.
+            // Просьба осталась взведённой, и следующий круг повторит.
+            tracing::debug!(target: "volt_file_search", why = %why, "сверка не прошла, попробую снова");
         }
     }
 
@@ -2137,6 +2228,94 @@ mod worker_routing_tests {
             Some(42),
             "манифест сменился — число обязано быть пересчитано, а не взято из памяти"
         );
+    }
+
+    /// Положить ход службы с заданным возрастом.
+    fn service_pass_written(state: &tempfile::TempDir, age: Duration, done: u64, total: &str) {
+        let dir = state.path().join(".glossa");
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let at_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64
+            - age.as_millis() as u64;
+        std::fs::write(
+            dir.join("volt-service-pass.json"),
+            format!(r#"{{"at_ms":{at_ms},"done":{done},"total":{total}}}"#),
+        )
+        .expect("ход службы");
+    }
+
+    #[test]
+    fn a_pass_of_the_service_lights_the_rail_too() {
+        // ⚠⚠ Рейки не было вовсе в самом частом случае: признаки «идёт» — оба
+        // внутрипроцессные, а проходы ведёт служба в ЧУЖОМ процессе. Человек правил
+        // файл, вотчер будил службу, та переиндексировала триста страниц, и всё это
+        // время раздел показывал покой, после чего число просто прыгало.
+        let state = tempfile::tempdir().expect("state");
+        let search = FileSearch::new(state.path().to_path_buf());
+        assert!(!search.status().running, "в покое рейки быть не должно");
+
+        service_pass_written(&state, Duration::from_millis(0), 7, "42");
+
+        let status = search.status();
+        assert!(status.running, "проход службы обязан зажигать рейку");
+        let progress = status.progress.expect("и приносить ход");
+        assert_eq!((progress.done, progress.total), (7, Some(42)));
+    }
+
+    #[test]
+    fn a_stale_mark_is_not_a_running_pass() {
+        // ⚠⚠ Файл гасит крючок завершения, но тот срабатывает только на проходе,
+        // который что-то ЗАПИСАЛ. Проход, брошенный на падении рабочего, оставил бы
+        // файл навсегда — и вечную рейку вместе с ним. Возраст отметки это закрывает.
+        let state = tempfile::tempdir().expect("state");
+        let search = FileSearch::new(state.path().to_path_buf());
+
+        service_pass_written(&state, SERVICE_PASS_FRESH + Duration::from_secs(5), 7, "42");
+
+        assert!(!search.status().running, "просроченная отметка — не идущий проход");
+    }
+
+    #[test]
+    fn a_requested_sweep_survives_a_busy_lock_and_is_finished_later() {
+        // ⚠⚠ Инструмент отвечает «Сверка запущена» СРАЗУ, а работа идёт фоном. Самым
+        // частым её исходом был `Contended` — замок держал наш же рабочий, его
+        // служба, — и просьба возвращалась на место, где её никто не подбирал: все
+        // семь вызовов `refresh_now` ручные. Человек получал обещание и тишину.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        search.add(dir.path(), None).expect("folder added");
+        search.request_sweep().expect("сверка взведена");
+
+        // ⚠ Через ТИК наблюдения, а не прямым вызовом: иначе охранялась бы функция,
+        // а не то, что цикл её зовёт. Проверка мутацией поймала ровно это.
+        search.watch_tick();
+
+        assert_eq!(*fake.sweeps.lock().unwrap(), 1, "взведённая сверка доведена");
+        assert!(
+            !*search.sweep_requested.lock().unwrap(),
+            "и снята, раз прошла"
+        );
+    }
+
+    #[test]
+    fn nothing_requested_means_nothing_is_driven() {
+        // Обратная сторона: цикл опроса корней не должен гонять сверку просто так —
+        // она до часа на большом корпусе.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let fake = FakeWorker::default();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(fake.clone()));
+        search.add(dir.path(), None).expect("folder added");
+
+        search.watch_tick();
+
+        assert_eq!(*fake.sweeps.lock().unwrap(), 0, "без просьбы сверки не бывает");
     }
 
     #[test]

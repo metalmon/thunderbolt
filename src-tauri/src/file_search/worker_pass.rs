@@ -187,6 +187,51 @@ impl GlossaRunner {
             .collect()
     }
 
+    /// Куда служба кладёт свой ход, чтобы его увидело окно.
+    ///
+    /// ⚠⚠ ФАЙЛ, а не труба, и это ядро решения. Приёмник, привязанный к запросу,
+    /// писать не может: у прохода службы запроса нет, трубу между запросами никто не
+    /// читает, и рабочий встал бы на записи, держа `index.lock`. Файл не ждёт
+    /// читателя. Запрет из §5 замысла («службе приёмник не даём») был про ТРУБУ и
+    /// остаётся в силе.
+    fn service_pass_file(state_base: &PathBuf) -> PathBuf {
+        state_base.join(".glossa").join("volt-service-pass.json")
+    }
+
+    /// Приёмник хода службы: пишет строку в файл, не чаще раза в полсекунды.
+    ///
+    /// ⚠⚠ Пишем ТОЛЬКО на `Indexing`, и это не экономия. Обход каталогов тикает по
+    /// каталогу и у безработного прохода отрабатывает за сотню миллисекунд — рейка
+    /// моргала бы при каждом проходе, которых теперь десятки в час. `Indexing` же
+    /// случается ровно тогда, когда есть что индексировать, и только у него есть
+    /// честный знаменатель. То же правило, по которому рейка рисует меру.
+    ///
+    /// ⚠ Отказ записи проглатывается: ход — не событие. Рабочий из-за него не должен
+    /// ни падать, ни задерживать проход, который держит замок.
+    fn service_progress_sink(state_base: PathBuf) -> glossa::index::progress::Sink {
+        let last = std::sync::Arc::new(std::sync::Mutex::new(None::<std::time::Instant>));
+        std::sync::Arc::new(move |p: glossa::index::progress::Progress| {
+            if !matches!(p.phase, glossa::index::progress::Phase::Indexing) {
+                return;
+            }
+            {
+                let mut last = last.lock().unwrap_or_else(|e| e.into_inner());
+                let now = std::time::Instant::now();
+                if last.is_some_and(|was| now.duration_since(was) < Duration::from_millis(500)) {
+                    return;
+                }
+                *last = Some(now);
+            }
+            let at_ms = SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|since| since.as_millis())
+                .unwrap_or(0);
+            let total = p.total.map(|t| t.to_string()).unwrap_or_else(|| String::from("null"));
+            let line = format!(r#"{{"at_ms":{at_ms},"done":{},"total":{total}}}"#, p.done);
+            let _ = std::fs::write(Self::service_pass_file(&state_base), line);
+        })
+    }
+
     /// Поднять вотчер и СКАЗАТЬ по каждой папке, следится ли она.
     ///
     /// ⚠⚠ Отчёт пишется в журнал, а не выводится: «эта папка не следится» — не беда,
@@ -308,13 +353,29 @@ impl GlossaRunner {
                     empty_mount_holds = stats.empty_mount_holds,
                     "pass finished"
                 );
+                // ⚠⚠ Коснулся ли проход вообще ХОТЬ ОДНОГО файла. По быстрому пути
+                // дирсига он сравнивает подписи каталогов и уходит, не открыв ни
+                // одного документа, — и тогда все три счётчика нули.
+                let looked_at_files = stats.added + stats.removed + stats.unchanged > 0;
                 Response::Done(PassSummary {
                     documents: stats.added + stats.unchanged,
                     // ⚠ NOT "the pass succeeded": glossa answers the same zeros for
                     // "already fresh" and "a peer held the lock". Usable to decide
                     // "there is more to do", never to record "the index is current".
                     did_work: stats.added + stats.removed > 0,
-                    unreadable: Some(stats.errors.clone()),
+                    // ⚠⚠ `None` — «не собирали», и для прохода, не тронувшего ни
+                    // одного файла, это единственный честный ответ: его пустой список
+                    // ошибок — не утверждение о корпусе. Раньше сюда безусловно шло
+                    // `Some(stats.errors)`, и ЛЮБОЙ безработный проход затирал список,
+                    // собранный настоящим. А безработных теперь большинство: каждый
+                    // поиск гонит проход свежести, и почти всякий раз менять нечего.
+                    // Человек видел «всё прочиталось» через минуту после того, как ему
+                    // назвали битый файл.
+                    //
+                    // ⭐ Тот же инвариант, что у сверки, и в третий раз в этой работе:
+                    // различие «не знаю» и «знаю, что пусто» несёт ТИП, а не
+                    // договорённость с читающим.
+                    unreadable: looked_at_files.then(|| stats.errors.clone()),
                     unreachable,
                 })
             }
@@ -421,12 +482,21 @@ impl PassRunner for GlossaRunner {
                     self.roots.clone(),
                     self.state_base.clone(),
                 ));
+                // ⚠⚠ Крючок завершения гасит ход СРАЗУ, не дожидаясь, пока отметка
+                // времени состарится. Он без аргументов (`Arc<dyn Fn()>`) и говорит
+                // ровно одно — «что-то записалось», — но этого и довольно: признак
+                // «идёт» снимается, а что именно сделано, окно узнаёт из манифеста.
+                let finished = Self::service_pass_file(&self.state_base);
+                queue.on_committed(std::sync::Arc::new(move || {
+                    let _ = std::fs::remove_file(&finished);
+                }));
                 let service = std::sync::Arc::new(
                     glossa::index::freshness::Freshness::new(self.roots.clone(), &self.state_base)
                         // ⭐ Их умолчание, не наше число: ручка и появилась для
                         // встраивателя, который счёл проход навязчивым, — то есть для нас.
                         .with_duty_pct(glossa::index::freshness::DEFAULT_DUTY_PCT)
-                        .with_worker(std::sync::Arc::clone(&queue)),
+                        .with_worker(std::sync::Arc::clone(&queue))
+                        .with_progress(Self::service_progress_sink(self.state_base.clone())),
                 );
                 let looping = std::sync::Arc::clone(&service);
                 std::thread::spawn(move || {
@@ -801,6 +871,45 @@ mod tests {
         match runner.freshen(PassKind::Collecting, &Reporter::discarding()) {
             Response::Done(summary) => assert_eq!(summary.documents, 3),
             other => panic!("expected a finished pass, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_pass_that_touched_no_file_says_nothing_about_unreadable_ones() {
+        // ⚠⚠ Пустой список ошибок у прохода, который НЕ ОТКРЫВАЛ файлов, — не
+        // утверждение о корпусе. А такие проходы теперь большинство: каждый поиск
+        // гонит проход свежести, тот уходит быстрым путём по подписи каталогов, и
+        // раньше его `Some([])` затирал список, собранный настоящим проходом.
+        // Человеку называли битый файл, а через минуту он видел «всё прочиталось».
+        let nothing = glossa::index::store::IndexStats::default();
+
+        let answer = GlossaRunner::report(Outcome::Ran(nothing), SystemTime::now(), true, None);
+
+        match answer {
+            Response::Done(summary) => assert!(
+                summary.unreadable.is_none(),
+                "проход, не тронувший файлов, обязан отвечать «не знаю»"
+            ),
+            other => panic!("ожидался готовый проход, пришло {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_pass_that_did_touch_files_reports_what_it_could_not_read() {
+        // Обратная сторона: иначе список не появился бы никогда.
+        let mut worked = glossa::index::store::IndexStats::default();
+        worked.unchanged = 3;
+        worked.errors = vec![(String::from("шара/битый.pdf"), String::from("InvalidData"))];
+
+        let answer = GlossaRunner::report(Outcome::Ran(worked), SystemTime::now(), true, None);
+
+        match answer {
+            Response::Done(summary) => {
+                let named = summary.unreadable.expect("проход смотрел файлы — обязан отчитаться");
+                assert_eq!(named.len(), 1);
+                assert_eq!(named[0].0, "шара/битый.pdf");
+            }
+            other => panic!("ожидался готовый проход, пришло {other:?}"),
         }
     }
 
