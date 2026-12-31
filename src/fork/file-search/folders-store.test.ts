@@ -5,7 +5,8 @@
 import * as core from '@tauri-apps/api/core'
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import type { FolderView } from './folders-store'
-import { hasSearchableFolder, useFileSearchFoldersStore } from './folders-store'
+import { renderHook } from '@testing-library/react'
+import { hasSearchableFolder, useFileSearchFolders, useFileSearchFoldersStore } from './folders-store'
 
 const folder = (over: Partial<FolderView> = {}): FolderView => ({
   label: 'docs',
@@ -27,6 +28,37 @@ beforeEach(() => {
 })
 
 afterEach(() => mock.restore())
+
+describe('опрос раздела', () => {
+  /*
+   * ⚠⚠ Раздел опрашивался ТОЛЬКО пока идёт наш проход. Это описывало мир, где
+   * проходы вело окно. Их забрала служба glossa в рабочем процессе — её работу
+   * признак `running` не поднимает, — и человек, открывший раздел, не видел
+   * обновления НИКОГДА: правка, вотчер за секунды, переписанный индекс, и
+   * неподвижный экран. Нашёл заказчик.
+   */
+  it('⚠⚠ спрашивает и в покое, не только во время нашего прохода', () => {
+    const ticks = spyOn(globalThis, 'setInterval')
+    spyOn(core, 'invoke').mockResolvedValue([] as never)
+    useFileSearchFoldersStore.setState({ status: idle })
+
+    renderHook(() => useFileSearchFolders())
+
+    const every = ticks.mock.calls.map((call) => call[1])
+    expect(every.length).toBeGreaterThan(0)
+    expect(every).toContain(5000)
+  })
+
+  it('во время прохода спрашивает чаще', () => {
+    const ticks = spyOn(globalThis, 'setInterval')
+    spyOn(core, 'invoke').mockResolvedValue([] as never)
+    useFileSearchFoldersStore.setState({ status: { running: true, progress: null, blockedBy: [] } })
+
+    renderHook(() => useFileSearchFolders())
+
+    expect(ticks.mock.calls.map((call) => call[1])).toContain(700)
+  })
+})
 
 describe('hasSearchableFolder', () => {
   it('не считает выключенную папку пригодной для поиска', () => {
