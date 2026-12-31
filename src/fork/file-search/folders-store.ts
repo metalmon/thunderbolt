@@ -192,9 +192,25 @@ export const hasSearchableFolder = (folders: FolderView[]): boolean => folders.s
 const passPollMs = 700
 
 /**
- * The folders and the one progress line, for the settings section. Reads once on
- * mount and then follows a running pass — the native side indexes in the
- * background, so the row's document count arrives after the row does.
+ * Как часто страница переспрашивает, когда НАШ проход не идёт.
+ *
+ * ⚠⚠ Раньше в покое она не спрашивала вовсе, и это стало неверным, когда проходы
+ * забрала служба glossa в рабочем процессе: её работу признак `running` не поднимает,
+ * потому что он про наш проход. Человек правил файл, вотчер срабатывал за секунды,
+ * индекс переписывался — а раздел, открытый у него на экране, не менялся НИКОГДА.
+ * Нашёл заказчик, уже после того как починили саму карточку: «переустановил, изменил
+ * файл и нихрена не изменилось».
+ *
+ * ⚠ Пять секунд, а не 700 мс: в покое это два дешёвых чтения — список папок и штамп
+ * манифеста, который к тому же закеширован по времени файла. Частить тут незачем,
+ * а молчать нельзя.
+ */
+const idlePollMs = 5000
+
+/**
+ * The folders and the one progress line, for the settings section. Reads on mount and
+ * keeps asking while the section is open: the index is kept current by a service in
+ * ANOTHER process, so nothing in this one marks the moment its work lands.
  */
 export const useFileSearchFolders = () => {
   const store = useFileSearchFoldersStore()
@@ -204,11 +220,11 @@ export const useFileSearchFolders = () => {
     void useFileSearchFoldersStore.getState().reload()
   }, [])
 
+  // ⚠ Опрос идёт ВСЕГДА, пока раздел открыт, — меняется только частота. Условие
+  // «только когда идёт наш проход» описывало мир, где проходы вело окно.
   useEffect(() => {
-    if (!running) {
-      return
-    }
-    const timer = setInterval(() => void useFileSearchFoldersStore.getState().reload(), passPollMs)
+    const every = running ? passPollMs : idlePollMs
+    const timer = setInterval(() => void useFileSearchFoldersStore.getState().reload(), every)
     return () => clearInterval(timer)
   }, [running])
 
