@@ -347,7 +347,15 @@ const STILL_COLLECTING: &str = "Индекс ещё собирается — п�
 pub struct FileSearch {
     folders: Mutex<Vec<FolderSpec>>,
     /// Documents per folder label, as the last pass left the index.
-    documents: Mutex<HashMap<String, usize>>,
+    /// Сколько документов у каждой папки, и ПРИ КАКОМ состоянии индекса сосчитано.
+    ///
+    /// ⚠⚠ Штамп обязателен. Раньше это была голая карта, и записывал её ровно один
+    /// вызов — наш проход. Пока проходы вело окно, этого хватало. Теперь их ведёт
+    /// служба glossa в чужом процессе, и число замирало до тех пор, пока окно не
+    /// сходит само: человек добавлял файлы, вотчер их индексировал, а карточка
+    /// показывала прежнее N. Штамп — это (время правки, длина) манифеста, то есть
+    /// единственный доступный окну признак «индекс менялся».
+    documents: Mutex<(Option<(std::time::SystemTime, u64)>, HashMap<String, usize>)>,
     updated_at: Mutex<Option<u64>>,
     unreadable: Mutex<Vec<UnreadableFile>>,
     /// Метка папки → почему она не открылась. Пустой — всё открывается.
@@ -409,7 +417,7 @@ impl FileSearch {
     pub fn new(state_base: PathBuf) -> Self {
         Self {
             folders: Mutex::new(load_folders(&state_base)),
-            documents: Mutex::new(HashMap::new()),
+            documents: Mutex::new((None, HashMap::new())),
             updated_at: Mutex::new(None),
             unreadable: Mutex::new(Vec::new()),
             unreachable: Mutex::new(HashMap::new()),
@@ -438,7 +446,7 @@ impl FileSearch {
     }
 
     pub fn folders(&self) -> Vec<FolderView> {
-        let documents = self.documents.lock().unwrap().clone();
+        let documents = self.documents_now();
         // ⚠⚠ МАНИФЕСТ ПЕРВЫМ, и порядок здесь — весь смысл поля. «Обновлено» значит
         // «когда изменился индекс», а это факт ДИСКА: манифест пишет тот, кто работу
         // сделал, кем бы он ни был.
@@ -561,7 +569,7 @@ impl FileSearch {
             save_folders(&self.state_base, &folders);
         }
         self.bump_generation();
-        self.documents.lock().unwrap().remove(label);
+        self.documents.lock().unwrap().1.remove(label);
         let outcome = self.forget();
         // ⚠ Removal WAITS for the index to agree. A plain `refresh_now` returns early
         // when another pass is running — right for a toggle, wrong here: a person who
@@ -638,7 +646,7 @@ impl FileSearch {
         } else {
             tracing::info!(target: "volt_file_search", "идёт проход — индекс будет удалён при следующем запуске");
         }
-        self.documents.lock().unwrap().clear();
+        self.documents.lock().unwrap().1.clear();
         *self.updated_at.lock().unwrap() = None;
         self.unreadable.lock().unwrap().clear();
         self.unreachable.lock().unwrap().clear();
@@ -1029,7 +1037,10 @@ impl FileSearch {
             std::fs::remove_dir_all(&self.state_base).map_err(|error| error.to_string())?;
         }
         self.folders.lock().unwrap().clear();
-        self.documents.lock().unwrap().clear();
+        // ⚠ И карту, и штамп: каталог состояния только что снесён, так что прежний
+        // штамп ни к чему не относится, а «манифеста нет» означало бы «отдай, что
+        // помнишь» — то есть числа стёртого корпуса.
+        *self.documents.lock().unwrap() = (None, HashMap::new());
         self.mark_erased();
         Ok(())
     }
@@ -1388,7 +1399,11 @@ impl FileSearch {
             summary
         };
         let did_work = summary.did_work;
-        *self.documents.lock().unwrap() = self.count_per_folder();
+        // ⚠ Штамп сбрасывается, а не карта записывается: пересчёт сделает
+        // `documents_now` при ближайшем чтении, и сделает его ОДНИМ путём — тем же,
+        // которым подхватывается работа службы. Два пути сюда уже приводили к тому,
+        // что один из них отставал молча.
+        self.documents.lock().unwrap().0 = None;
         *self.updated_at.lock().unwrap() = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .ok()
@@ -1668,6 +1683,27 @@ impl FileSearch {
         }
         let engine = Engine::open(&folders, &self.state_base).map_err(|error| error.to_string())?;
         run(&engine)
+    }
+
+    /// Число документов, пересчитанное, если индекс с прошлого раза менялся.
+    ///
+    /// ⚠⚠ Признак изменения — штамп манифеста, и другого у окна нет: работу делает
+    /// служба в чужом процессе, она не шлёт сюда ничего. Пересчёт стоит открытия
+    /// индекса, поэтому он происходит ровно тогда, когда есть что пересчитывать;
+    /// в покое это один `stat`.
+    ///
+    /// ⚠ Манифеста нет вовсе — отдаём, что помним: так на свежем корпусе, где
+    /// проход ещё не дописал первую версию.
+    fn documents_now(&self) -> HashMap<String, usize> {
+        let stamp = std::fs::metadata(self.state_base.join(".glossa").join("manifest.json"))
+            .and_then(|meta| Ok((meta.modified()?, meta.len())))
+            .ok();
+        let mut cached = self.documents.lock().unwrap();
+        if stamp.is_some() && cached.0 != stamp {
+            let counted = self.count_per_folder();
+            *cached = (stamp, counted);
+        }
+        cached.1.clone()
     }
 
     /// How many documents each enabled folder has in the index, asked of the
@@ -2053,6 +2089,54 @@ mod worker_routing_tests {
             "карточка обязана брать время у манифеста, а не у своего прохода"
         );
         assert_ne!(shown, ours, "иначе проверка ничего не значит");
+    }
+
+    /// Положить манифест с заданным содержимым и вернуть папку с посчитанным числом.
+    fn with_manifest_saying(state: &tempfile::TempDir, written_at: u64) {
+        let dir = state.path().join(".glossa");
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        std::fs::write(
+            dir.join("manifest.json"),
+            format!(r#"{{"files":{{}},"written_at":{written_at}}}"#),
+        )
+        .expect("manifest");
+    }
+
+    #[test]
+    fn the_document_count_follows_the_index_not_our_own_pass() {
+        // ⚠⚠ Считал это ровно один вызов — наш проход. Пока проходы вело окно, этого
+        // хватало. Теперь их ведёт служба glossa в чужом процессе: человек правил
+        // корпус, вотчер его индексировал, а карточка показывала прежнее число, пока
+        // окно не сходит само. Признак «индекс менялся» у окна ровно один — штамп
+        // манифеста, и теперь число идёт за ним.
+        let state = tempfile::tempdir().expect("state");
+        let dir = corpus();
+        let search = FileSearch::new(state.path().to_path_buf());
+        search.attach_pass_source(Box::new(FakeWorker::default()));
+        let folder = search.add(dir.path(), None).expect("folder added");
+        with_manifest_saying(&state, 1_700_000_000);
+
+        // Заведомо чужое число, как будто его сосчитал прошлый проход.
+        *search.documents.lock().unwrap() = (
+            std::fs::metadata(state.path().join(".glossa").join("manifest.json"))
+                .and_then(|meta| Ok((meta.modified()?, meta.len())))
+                .ok(),
+            [(folder.label.clone(), 42usize)].into_iter().collect(),
+        );
+        assert_eq!(
+            search.folders()[0].documents,
+            Some(42),
+            "без изменений индекса число берётся из кеша, иначе проверка ниже ничего не значит"
+        );
+
+        // Индекс изменился — манифест переписан кем-то ДРУГИМ.
+        with_manifest_saying(&state, 1_700_000_777);
+
+        assert_ne!(
+            search.folders()[0].documents,
+            Some(42),
+            "манифест сменился — число обязано быть пересчитано, а не взято из памяти"
+        );
     }
 
     #[test]
